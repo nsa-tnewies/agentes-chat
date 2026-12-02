@@ -71,6 +71,9 @@ flowchart LR
   - reserves budget at the worst case;
   - resolves the key for the speech model's provider;
   - writes one usage row of kind `speech`. A failure settles at what was billed.
+  - `speech` joins `BUDGET_KINDS` (`engine/src/usage.ts`). The gateway's own spend check
+    (`gateway.ts`, `kind in ('agent', 'image')`) is hard-coded today, so it is changed to read `BUDGET_KINDS`.
+    Otherwise speech would slip past the budget. One list, so later kinds need one change, not two.
 - **`generate_speech` tool:** `engine/src/speech-tools.ts`, registered in the server and in `access.ts`.
   `GET …/speech/models` returns the models and their voices.
 - **Client and i18n:** activity and work-line labels, `ToolCalls.tsx` on the web and the phone, and every locale
@@ -127,6 +130,48 @@ flowchart LR
   - Foreground only, and never from a push.
 - **Several replies:** first in, first out, at most 3, dropping any older than 2 minutes. Typing, recording or Play
   stops the queue.
+
+## Why not rewrite upstream's voice code
+
+Speech out barely touches upstream's voice code. Voice messages are speech to text: a chain of server-level engines
+with the server's key (ADR 0100). Speech out goes through the Model Gateway like images, with the workspace's keys and
+budgets. From the voice feature we reuse only the audio player and the voice-message input.
+
+A rewrite would also cost us:
+
+- a fork-led rewrite can't go upstream;
+- upstream changes these files daily, so every sync would conflict;
+- upstream says "one PR per capability".
+
+## Path to live two-way voice (later)
+
+Live voice means talking over each other in a call, with streamed speech in and out and interruptions. It is not in
+these PRs, but the design must not block it.
+
+**Carries over unchanged:**
+- `agents.voice` and the speech catalog: the voice a call uses;
+- the provider interface (`generateSpeech?` and `listVoices?`), with a `streamSpeech?` added beside them;
+- `speakable.ts` cleaning and sentence segmenting, which streaming needs too (speak each sentence as the text
+  arrives);
+- gateway billing and the `speech` usage kind; live minutes become more usage rows;
+- the client's playback queue, interruption on typing or recording, autoplay unlock and phone audio session (D).
+
+**New pieces it would need**, each its own capability and ADR:
+
+1. **Streaming speech to text:** a realtime method on `SpeechEngine`, which ADR 0100 §4 already plans (for example
+   Voxtral realtime). On its own this also gives live dictation in the text box (upstream Discussion #1459).
+2. **Reply text streamed to the apps.** The gateway streams on the server (`onDelta`), but apps receive only the
+   finished message (ADR 0010), so it needs a delta event.
+3. **A live audio transport:** a WebSocket carrying audio frames first, which needs only what a self-hosted server
+   already has. WebRTC (with TURN) is only for when latency demands it.
+4. **Turn-taking:** end-of-turn detection and talking over the agent.
+5. **Agents that work for minutes:** speak the agent's "say now" line (ADR 0207) while tools run, so a call never
+   goes silent.
+
+**Guardrails in these PRs:**
+- segmenting stays server-authoritative and deterministic;
+- the provider interface stays a set of optional methods;
+- the cache is keyed by text, not only by message, so a live path can reuse it or skip it.
 
 ## Providers (checked 2026-12-02)
 
