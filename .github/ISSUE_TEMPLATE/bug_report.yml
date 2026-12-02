@@ -1,5 +1,6 @@
 name: Bug report
-description: Something is broken
+description: Something is broken in our fork or on our server
+title: "Bug: "
 labels: ["bug"]
 body:
   - type: textarea
@@ -12,18 +13,28 @@ body:
   - type: dropdown
     id: deployment
     attributes:
-      label: Deployment
+      label: Where does it happen
       options:
-        - agentes.chat Cloud
-        - Self-hosted
+        - Our server (chat.bullsgunn.store)
+        - Local dev (bun run dev)
+        - Desktop / phone app loading our server
         - Not applicable
     validations:
       required: true
+  - type: dropdown
+    id: upstream
+    attributes:
+      label: Also broken in stock agentes.chat?
+      description: If yes, it may be worth offering upstream (see TEAM.md, "Offering a change upstream").
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
   - type: input
     id: version
     attributes:
       label: Version
-      description: Self-hosted image tag (or `version` from `/api/health`), or the phone or desktop app version.
+      description: The team image tag (e.g. 0.1.21-team.1) or, in dev, the commit you are on.
   - type: textarea
     id: logs
     attributes:
