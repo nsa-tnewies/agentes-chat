@@ -5,7 +5,12 @@ name: Team checks
 # public repository. Larger runners are billed, so never name one here.
 on:
   pull_request:
-    branches: [team/main]
+    branches: [team/main, feat/voice]
+  # GitHub starts no pull_request runs for this fork (observed 2026-12-02; the owner account's Actions billing
+  # problem), while push runs work. A push run on a feature branch lands its "Team checks" on the same commit as
+  # the pull request, which satisfies the required check.
+  push:
+    branches: ['feat/**', 'fix/**', 'docs/**', 'ci/**', 'sync/**']
   workflow_dispatch:
 
 permissions:
