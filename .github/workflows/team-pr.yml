@@ -10,7 +10,8 @@ on:
   # problem), while push runs work. A push run on a feature branch lands its "Team checks" on the same commit as
   # the pull request, which satisfies the required check.
   push:
-    branches: ['feat/**', 'fix/**', 'docs/**', 'ci/**', 'sync/**']
+    # agentes/** is where agents push: agentes names an agent's branches agentes/<agent>/<topic>.
+    branches: ['feat/**', 'fix/**', 'docs/**', 'ci/**', 'sync/**', 'agentes/**']
   workflow_dispatch:
 
 permissions:
