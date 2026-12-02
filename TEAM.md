@@ -7,7 +7,7 @@ the changes we build for it. It is not an official agentes.chat build. The code 
 our image has a neutral name.
 
 How the code is written follows upstream: [CONTRIBUTING.md](CONTRIBUTING.md) and [CLAUDE.md](CLAUDE.md) (stack,
-migrations, env vars, i18n, ADRs). This file covers only how the team works in the fork.
+migrations, env vars, i18n, ADRs). This file covers only how our team works in the fork.
 
 ## Branches
 
