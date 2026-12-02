@@ -1,18 +1,28 @@
 name: Feature request
-description: Something agentes.chat should do
+description: Something our agentes.chat should do
+title: "Feature: "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What problem does this solve?
-      description: Describe the situation where you needed this, not just the feature itself.
+      description: Describe the situation where you needed it, not just the feature itself.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: Proposed behavior
-      description: What should happen? If other tools do this well, name them.
+      description: What should happen? If another tool does this well, name it.
     validations:
       required: true
+  - type: dropdown
+    id: upstream
+    attributes:
+      label: Also useful upstream?
+      description: If yes, it may be worth offering upstream (see TEAM.md, "Offering a change upstream").
+      options:
+        - "Yes"
+        - "No"
+        - Not sure

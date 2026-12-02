@@ -1,0 +1,3 @@
+# Default: ceevee reviews and approves everything.
+# Add more specific rules below as the team grows.
+*       @ceevee
