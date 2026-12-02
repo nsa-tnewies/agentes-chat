@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Adopt an upstream agentes.chat release into team/main through a pull request (TEAM.md, "Adopting a release").
+#   .team/sync v0.1.22
+# Merges the tag into a sync/<tag> branch off team/main (a merge, not a rebase, so team/main is never
+# force-pushed), pushes it and opens the pull request. Then disables any upstream workflow that came with it.
+# Needs: git remotes origin (this fork) and upstream (agentes-chat/agentes-chat), and gh signed in.
+set -euo pipefail
+tag=${1:?usage: .team/sync vX.Y.Z}
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "sync: expected a release tag like v0.1.22" >&2; exit 2; }
+repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+branch="sync/$tag"
+
+git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/agentes-chat/agentes-chat.git
+git fetch --no-tags upstream "refs/tags/$tag:refs/tags/$tag"
+git fetch origin team/main
+git switch -c "$branch" origin/team/main
+if ! git merge --no-ff -m "chore(team): adopt upstream $tag" "$tag"; then
+  echo "sync: conflicts. Resolve them, commit, then: git push -u origin $branch && gh pr create --base team/main" >&2
+  exit 1
+fi
+git push -u origin "$branch"
+gh pr create --repo "$repo" --base team/main --head "$branch" \
+  --title "chore(team): adopt upstream $tag" \
+  --body "Merges upstream release $tag into team/main. Read its release notes and new migrations before approving: https://github.com/agentes-chat/agentes-chat/releases/tag/$tag"
+
+# Keep the fork's main a plain mirror of upstream's.
+gh repo sync "$repo" --branch main || echo "sync: could not update main; run gh repo sync $repo --branch main" >&2
+
+# Upstream workflows publish to upstream's registry and need its secrets: only ours (team-*) run here.
+gh workflow list --repo "$repo" --all --json path,state -q '.[] | select(.state == "active") | .path' |
+  while read -r path; do
+    case $path in .github/workflows/team-*) ;; *) gh workflow disable --repo "$repo" "$path" && echo "disabled $path" ;; esac
+  done

@@ -1,0 +1,88 @@
+name: Team checks
+
+# Our checks for pull requests into team/main. Upstream's own workflows are disabled in this fork (they publish
+# to upstream's registry and need its secrets); see TEAM.md. Standard GitHub-hosted runners only: free on a
+# public repository. Larger runners are billed, so never name one here.
+on:
+  pull_request:
+    branches: [team/main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Team checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Our own commits add no database migrations: upstream renumbers its migrations, and one of ours would
+      # block rolling back to an upstream image. An upstream adoption (sync/* branch) brings upstream's own, and
+      # the label "migration-ok" records a team decision to carry one.
+      - name: No migrations of our own
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'sync/') && !contains(github.event.pull_request.labels.*.name, 'migration-ok')
+        run: |
+          added=$(git diff --name-only --diff-filter=A "origin/${{ github.base_ref }}...HEAD" -- packages/db/migrations)
+          if [ -n "$added" ]; then
+            echo "::error::This pull request adds migrations; see TEAM.md (label migration-ok overrides):"
+            echo "$added"
+            exit 1
+          fi
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Cache Bun downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - run: bun install --frozen-lockfile
+      - name: Lint and format
+        run: bun run lint
+      - name: Boundaries
+        if: success() || failure()
+        run: bun run check:boundaries
+      - name: Dependency licenses
+        if: success() || failure()
+        run: bun run check:licenses
+      - name: Typecheck
+        if: success() || failure()
+        run: bun run typecheck
+      - name: Build web and server
+        if: success() || failure()
+        run: bun run build
+      - name: Migrations are up to date with the schema
+        if: success() || failure()
+        timeout-minutes: 2
+        run: |
+          bun run db:generate ci-drift-check
+          test -z "$(git status --porcelain -- packages/db/migrations)"
+      # The tests of each app or package the pull request touches, one process each (upstream runs the web's DOM
+      # tests apart from the backend's). The full suite is upstream's; run `bun run ci:local` before a large change.
+      - name: Tests of what changed
+        if: success() || failure()
+        run: |
+          base="origin/${{ github.base_ref || 'team/main' }}"
+          dirs=$(git diff --name-only "$base...HEAD" -- apps packages | cut -d/ -f1-2 | sort -u)
+          status=0
+          for dir in $dirs; do
+            [ -d "$dir" ] || continue
+            if ! git ls-files "$dir" | grep -qE '\.test\.(ts|tsx)$'; then continue; fi
+            echo "::group::bun test $dir"
+            (bun test "$dir") || { echo "::error::Tests failed in $dir"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status

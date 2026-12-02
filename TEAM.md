@@ -1,0 +1,70 @@
+# Team fork of agentes.chat
+
+This is the [nsa-tnewies](https://github.com/nsa-tnewies) team's fork of
+[agentes.chat](https://github.com/agentes-chat/agentes-chat) by AGENTESCHAT, LLC: what our own server runs, plus
+the changes we build for it. It is not an official agentes.chat build. The code is AGPL-3.0-only
+([LICENSE](LICENSE), [NOTICE](NOTICE)), and the name and logo stay theirs ([TRADEMARKS.md](TRADEMARKS.md)), so
+our image has a neutral name.
+
+How the code is written follows upstream: [CONTRIBUTING.md](CONTRIBUTING.md) and [CLAUDE.md](CLAUDE.md) (stack,
+migrations, env vars, i18n, ADRs). This file covers only how the team works in the fork.
+
+## Branches
+
+| Branch | What it is | Who writes |
+| --- | --- | --- |
+| `main` | A plain mirror of upstream's `main` | Only `gh repo sync`; never commit here |
+| `team/main` | The upstream release we run, plus our commits. The default branch | Pull requests only |
+| `feat/<topic>` | One change, from `team/main` | People and agents |
+| `sync/<tag>` | Adopting an upstream release (`.team/sync`) | Whoever adopts it |
+| `upstream/<topic>` | A change offered upstream, from upstream's `main` | A person (see below) |
+
+## Making a change
+
+1. Branch from `team/main`, write the change and its tests, and run `bun run lint`, `bun run typecheck` and the
+   tests you touched (`bun run ci:local` runs everything).
+2. Open a pull request into `team/main`. **Team checks** run: lint, boundaries, licences, typecheck, build,
+   migration drift and the tests of what changed. One approval from someone else is needed to merge.
+3. **No migrations of our own** unless the team decides to carry one (label `migration-ok`). Upstream renumbers
+   its migrations as it merges, so one of ours collides on the next release and makes rolling back to an
+   upstream image unsafe. Prefer env vars, existing tables and JSON columns.
+
+Develop on your own machine: `bun install`, `cp .env.example .env`, a Postgres of your own with pgvector
+(`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=dev pgvector/pgvector:0.8.7-pg18`), then `bun run dev`
+([CONTRIBUTING.md](CONTRIBUTING.md)). Use your own model keys or the fake provider; never a production database
+or key.
+
+## Which app gets a change
+
+| Client | Gets our change? |
+| --- | --- |
+| Server, API, jobs | Yes, through our image |
+| Web app | Yes: the image serves it |
+| Desktop app (Mac, Windows) | Yes for the web UI: the official app loads the site from our server. Its native parts stay upstream's |
+| Phone apps (iPhone, Android) | Server behaviour only. Native UI changes need our own phone build (own name, icon and bundle ID, Apple Developer account); not planned. The installable web app shows our UI |
+
+## Agents
+
+Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
+push `feat/*` branches and open pull requests; the rules keep them off `team/main` and tags, and a person approves
+every merge. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
+anyone's own Mac.
+
+## Releases and images
+
+A person with admin rights tags `team/main` as `team-v<upstream version>-team.<n>`, for example
+`team-v0.1.21-team.1`. **Team image** builds the amd64 server image and pushes
+`ghcr.io/nsa-tnewies/chat:0.1.21-team.1`. Deploying it is done by the server's operator, not from here.
+
+## Adopting a release
+
+`.team/sync v0.1.22` merges the upstream tag into a `sync/v0.1.22` branch, opens the pull request, refreshes the
+`main` mirror and disables any upstream workflow that came with it. Read the release's notes and new
+migrations before approving. We adopt releases when we need them, not every day.
+
+## Offering a change upstream
+
+Upstream takes outside pull requests under its [CLA](CLA.md), which also lets AGENTESCHAT, LLC license the code
+commercially. Open an issue or discussion there before a large change. Put the change on a branch from upstream's
+`main` with commits a **person** authored: the CLA can't be accepted for a commit an agent made under its own
+account. Once upstream ships it, drop our copy at the next adoption.
