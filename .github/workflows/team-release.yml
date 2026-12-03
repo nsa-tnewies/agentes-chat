@@ -5,7 +5,8 @@ name: Team release
 # A person starts it from the Actions page, or an agent starts it through the API with the GitHub App's token:
 #   gh workflow run team-release.yml -f version=0.1.22-team.2
 # It checks the version's shape and that no team-v* tag with that version exists, tags team/main's tip
-# (which starts Team image), and prints the deploy command.
+# and starts Team image for that tag (a tag pushed with the workflow's own token starts no workflow by itself),
+# then prints the deploy command.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # start Team image
 
 jobs:
   release:
@@ -44,6 +46,11 @@ jobs:
             echo "version=$VERSION"
           } >> "$GITHUB_OUTPUT"
         id: tag
+      - name: Start Team image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh workflow run team-image.yml --repo "$GITHUB_REPOSITORY" --ref "team-v$VERSION"
       - name: Show the deploy command
         env:
           TIP: ${{ steps.tag.outputs.tip }}
