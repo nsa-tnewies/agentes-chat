@@ -43,7 +43,9 @@ jobs:
         id: diff
         run: |
           base="origin/${{ github.base_ref || 'team/main' }}"
-          files=$(git diff --name-only "$base...HEAD")
+          # What the pull request adds beyond team/main. For a pull request into team/main that is its whole diff; for
+          # one that updates feat/voice from team/main it leaves out what team/main already has (and checked).
+          files=$(comm -12 <(git diff --name-only "$base...HEAD" | sort) <(git diff --name-only origin/team/main HEAD | sort))
           printf '%s\n' "$files"
           # Prose only: nothing to build or test. Anything else (including this workflow) runs everything.
           if [ "${{ github.event_name }}" = pull_request ] && [ -n "$files" ] &&
