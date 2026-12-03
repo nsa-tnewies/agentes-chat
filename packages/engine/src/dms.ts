@@ -6,7 +6,7 @@ import { caches } from "./cache";
 import { wordsOf } from "./confidential";
 import { sha256 } from "./crypto";
 import { NotFoundError, ValidationError } from "./errors";
-import { publishChannelEvent, publishUserEvent } from "./events";
+import { publishChannelEvent, publishPlaceVisited, publishUserEvent } from "./events";
 import { followsThreadSql, threadReadAtSql } from "./follows";
 import { landedAfterSql } from "./message-place";
 import { type PreviewMeta, previewMediaKind, previewMeta, readableBody } from "./message-preview";
@@ -415,7 +415,7 @@ export async function listDms(db: Database, actorId: string, orgId: string, only
           // (reading the thread clears it here too).
           sql`(${messages.threadId} is null or ((${actorId} = any(${messages.mentionedUserIds})
               or ${followsThreadSql(orgId, actorId, sql`${messages.threadId}`)})
-            and ${landedAfterSql(messages, threadReadAtSql(actorId, sql`${messages.threadId}`))}))`,
+            and ${landedAfterSql(messages, threadReadAtSql(orgId, actorId, sql`${messages.threadId}`))}))`,
           // Nor one more unread (ADR 0091): it is silent.
           sql`${messages.meta}->>'mediaAfter' is null`,
         ),
@@ -497,6 +497,7 @@ export async function markChannelRead(
   if (member.kind === "dm") await publishChannelEvent(pubsub, read);
   // My other devices: the conversation stops looking unread there too.
   await publishUserEvent(pubsub, orgId, actorId, read);
+  await publishPlaceVisited(pubsub, orgId, actorId, { channelId, threadId: null, at });
 }
 
 /**

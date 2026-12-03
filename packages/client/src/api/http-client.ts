@@ -202,6 +202,7 @@ import type {
   MoveAgentsResult,
   MySuggestion,
   NewAgentSetup,
+  NotebookPage,
   NoticePrefs,
   NotificationCount,
   NotificationPage,
@@ -225,9 +226,11 @@ import type {
   ProblemReportPreview,
   Proposal,
   ReactionCount,
+  RecentPlace,
   Reminder,
   RemovalPreview,
   RightHandApprovals,
+  RightHandPlace,
   RoleMailLoss,
   RosterMember,
   Routine,
@@ -269,6 +272,7 @@ import type {
   SurfaceLinks,
   SurfaceNudge,
   SurfacePage,
+  TalkAsk,
   TaskManagerView,
   TaskOutput,
   TaskSteps,
@@ -413,8 +417,14 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         ),
       markThreadRead: (orgId, threadId) => request<void>(`${org(orgId)}/threads/${enc(threadId)}/read`, { json: {} }),
       unreadThreads: async (orgId) => (await request<{ count: number }>(`${org(orgId)}/unread-threads`)).count,
+      markAllThreadsRead: async (orgId) =>
+        (await request<{ count: number }>(`${org(orgId)}/unread-threads/read`, { json: {} })).count,
       unreadTasks: async (orgId) => (await request<{ tasks: UnreadTask[] }>(`${org(orgId)}/unread-tasks`)).tasks,
       unreadFiles: async (orgId) => (await request<{ files: UnreadFile[] }>(`${org(orgId)}/unread-files`)).files,
+    },
+    recents: {
+      list: async (orgId, limit) =>
+        (await request<{ places: RecentPlace[] }>(`${org(orgId)}/recents`, { query: { limit } })).places,
     },
     working: {
       list: async (orgId) => (await request<{ runs: WorkingRun[] }>(`${org(orgId)}/active-runs`)).runs,
@@ -1343,8 +1353,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<{ installation: GitHubAppInstallation }>(`${org(orgId)}/github-app/complete`, { json: input }),
       remove: (orgId, id) =>
         request<{ uninstalled: boolean }>(`${org(orgId)}/github-app/installations/${enc(id)}`, { method: "DELETE" }),
-      startManifest: async (returnTo) =>
-        (await request<{ startUrl: string }>("/api/app/github-app/manifest", { json: { returnTo } })).startUrl,
+      startManifest: async (returnTo, handover) =>
+        (await request<{ startUrl: string }>("/api/app/github-app/manifest", { json: { returnTo, handover } }))
+          .startUrl,
       removeSettings: () => request<GitHubAppSetup>("/api/app/github-app/settings", { method: "DELETE" }),
       repositories: (orgId) => request<GitHubRepositories>(`${org(orgId)}/github/repositories`),
       access: (orgId) => request<GitHubOrgAccess>(`${org(orgId)}/github/access`),
@@ -1380,6 +1391,13 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       revert: async (orgId, id) => {
         await request<unknown>(`${org(orgId)}/memories/${enc(id)}/revert`, { json: {} });
       },
+      notebook: (orgId, agentId) =>
+        request<{ shared: NotebookPage | null; mine: NotebookPage }>(`${org(orgId)}/agents/${enc(agentId)}/notebook`),
+      saveNotebook: (orgId, agentId, page, content) =>
+        request<NotebookPage>(`${org(orgId)}/agents/${enc(agentId)}/notebook`, {
+          method: "PUT",
+          json: { page, content },
+        }),
     },
     dms: {
       list: async (orgId) => (await request<{ dms: DirectMessage[] }>(`${org(orgId)}/dms`)).dms,
@@ -1467,6 +1485,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       remove: (orgId, machineId) => request<void>(`${org(orgId)}/machines/${enc(machineId)}`, { method: "DELETE" }),
       host: (orgId) => nullOn(404, () => request<HostComputer>(`${org(orgId)}/machines/host`)),
       hostOn: (orgId) => request<HostComputer>(`${org(orgId)}/machines/host`, { json: {} }),
+      rightHandPlace: (orgId) => request<RightHandPlace>(`${org(orgId)}/me/right-hand-place`),
+      setRightHandPlace: (orgId, machineId) =>
+        request<RightHandPlace>(`${org(orgId)}/me/right-hand-place`, { method: "PUT", json: { machineId } }),
       computerSetup: (orgId) => request<ComputerSetup>(`${org(orgId)}/computer-setup`),
       device: (userCode) => request<DeviceRequest>(`/api/app/machines/device/${enc(userCode)}`),
       confirmDevice: (orgId, userCode, input) =>
@@ -1582,6 +1603,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         }),
       removeAccount: (orgId, machineId, accountId) =>
         request<void>(`${org(orgId)}/machines/${enc(machineId)}/accounts/${enc(accountId)}`, { method: "DELETE" }),
+      keepSignedInAccount: (orgId, machineId, accountId, email) =>
+        request<MachineAccount>(`${org(orgId)}/machines/${enc(machineId)}/accounts/${enc(accountId)}/use-signed-in`, {
+          json: { email },
+        }),
     },
     apps: {
       consent: (requestId) => request<AppConsent>(`/api/app/authorize/${enc(requestId)}`),
@@ -2129,6 +2154,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       setPref: (orgId, category, on) =>
         request<NoticePrefs>(`${org(orgId)}/notification-prefs`, { method: "PUT", json: { category, on } }),
       askAdmins: (orgId, ask) => request<{ sent: number }>(`${org(orgId)}/admin-asks`, { json: ask }),
+      talkAsks: (orgId, channelId) => request<{ asks: TalkAsk[] }>(`${org(orgId)}/channels/${channelId}/talk-asks`),
+      askToTalk: (orgId, input) => request<TalkAsk>(`${org(orgId)}/talk-asks`, { json: input }),
+      decideTalkAsk: (orgId, askId, decision) =>
+        request<TalkAsk>(`${org(orgId)}/talk-asks/${askId}/decide`, { json: { decision } }),
     },
     calendar: {
       range: (orgId, from, to) => request<CalendarRange>(`${org(orgId)}/calendar`, { query: { from, to } }),

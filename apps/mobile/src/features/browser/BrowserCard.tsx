@@ -6,6 +6,7 @@ import {
   browserSteps,
   type DesktopViewState,
   isOpenHandoff,
+  keyEvents,
   type LiveRun,
   profileLiveKey,
   rememberHeldPlace,
@@ -25,6 +26,7 @@ import { browserNoAnswerMessage, browserOffMessage, profileRefusalLine } from "@
 import { useSeat } from "@agenteschat/client/lib/seat-context";
 import { isBlankPage, siteName } from "@agenteschat/client/lib/sites";
 import { gradientOf } from "@agenteschat/ui/agent/engine";
+import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused } from "expo-router";
 import { memo, useEffect, useRef, useState } from "react";
@@ -295,7 +297,21 @@ export const BrowserCard = memo(function BrowserCard({
       setTaking(false);
     }
   };
-  const finishing = useFinishHandoff(handoff, name, doneLabel);
+  const pageTyping = browserTyping(live.sendInput, () =>
+    toast({ title: t("desktop.clipboard.tooLong", grammar), icon: "x" }),
+  );
+  /** Copiar: Ctrl+C on the page (the runner reads its selection for Ctrl or ⌘ alike), its text into the clipboard. */
+  const copyPage = async () => {
+    const next = live.nextCopied();
+    live.sendInput(keyEvents("c", 2));
+    const text = await next.catch(() => null);
+    if (!text) return toast({ title: t("browser.inCard.nothingSelected"), icon: "x" });
+    await Clipboard.setStringAsync(text).then(
+      () => toast({ title: t("desktop.clipboard.copied", grammar), icon: "check" }),
+      failedToast,
+    );
+  };
+  const finishing = useFinishHandoff(handoff, name, doneLabel, undefined, profile ? undefined : pageTyping.onText);
   const couldnt = finishing.couldnt;
   // A profile's control has no task to report on: Hand back just hands it back.
   const handBack = () => {
@@ -424,11 +440,14 @@ export const BrowserCard = memo(function BrowserCard({
       }
     />
   );
-  const typing = (
-    <TypeBar
-      {...browserTyping(live.sendInput, () => toast({ title: t("desktop.clipboard.tooLong", grammar), icon: "x" }))}
-    />
-  );
+  const typing = <TypeBar {...pageTyping} onCopy={() => void copyPage()} />;
+  // Codes and passwords go in the page, not in a note nor the chat.
+  const typeHint =
+    handoff?.kind === "ask" && !profile ? (
+      <Text variant="footnote" tone="muted">
+        {t("browser.inCard.typeHint")}
+      </Text>
+    ) : null;
 
   if (chat) {
     // The agent's own request is open and mine: its card (under the request) is the control, not this one.
@@ -695,6 +714,7 @@ export const BrowserCard = memo(function BrowserCard({
           {mine ? (
             <View style={styles.control}>
               {typing}
+              {typeHint}
               {/* The way back to the agent, as the web's: a word for it, Give up on a request, the main one last. */}
               <View style={styles.back}>
                 {profile ? null : (
@@ -795,6 +815,7 @@ export const BrowserCard = memo(function BrowserCard({
         <View style={styles.control}>
           {goShown ? address : null}
           {typing}
+          {typeHint}
           {/* A profile goes back to its agents, not to one. A take over asked for nothing: it only hands back. */}
           <View style={styles.surfaceWays}>
             {profile ? null : (

@@ -23,9 +23,6 @@ gh pr create --repo "$repo" --base team/main --head "$branch" \
   --title "chore(team): adopt upstream $tag" \
   --body "Merges upstream release $tag into team/main. Read its release notes and new migrations before approving: https://github.com/agentes-chat/agentes-chat/releases/tag/$tag"
 
-# Keep the fork's main a plain mirror of upstream's.
-gh repo sync "$repo" --branch main || echo "sync: could not update main; run gh repo sync $repo --branch main" >&2
-
 # Upstream workflows publish to upstream's registry and need its secrets: only ours (team-*) run here.
 gh workflow list --repo "$repo" --all --json path,state -q '.[] | select(.state == "active") | .path' |
   while read -r path; do

@@ -395,6 +395,34 @@ describe("in the browser, for the app", () => {
     }
   });
 
+  test('a browser sign-in too old to hand over: out, to the sign-in with the way back here, never "expired"', async () => {
+    const back = `/desktop/sign-in?provider=google&request=${request}&done=1`;
+    for (const status of [401, 403]) {
+      const { auth, calls } = createFakeAuth();
+      auth.desktopHandoff = async (requestId) => {
+        calls.push({ method: "desktopHandoff", args: [requestId] });
+        return { ok: false, status, message: "Sign in again to continue in the app" };
+      };
+      const { router } = await renderApp(back, { api: createFakeApi(seedState()), auth });
+      await settle(3);
+      // The browser's address, which the sign-in comes back to (the test's router keeps its own).
+      window.history.replaceState(null, "", router.state.location.href);
+      await act(async () => fireEvent.click(screen().getByRole("button", { name: /Sim, entrar no app/ })));
+      await settle(6);
+      expect(calls.map((c) => c.method)).toEqual(["desktopRequestCode", "desktopHandoff", "signOut"]);
+      expect(router.state.location.pathname).toBe("/login");
+      const search = router.state.location.search as Record<string, unknown>;
+      const to = new URL(String(search.redirect), "https://app.agentes.chat");
+      expect(to.pathname).toBe("/desktop/sign-in");
+      expect(to.searchParams.get("request")).toBe(request);
+      expect(to.searchParams.get("done")).toMatch(/^"?1"?$/);
+      expect(search.add).toBe(true);
+      expect(heading()).not.toBe("Esse pedido expirou.");
+      cleanup();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   test("a link straight to the end hands nothing over without a real request", async () => {
     const { auth, calls } = createFakeAuth({ requestCode: null });
     await renderApp(`/desktop/sign-in?provider=google&request=${request}&done=1`, {

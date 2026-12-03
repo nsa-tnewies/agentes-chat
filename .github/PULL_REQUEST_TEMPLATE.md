@@ -1,14 +1,24 @@
-<!-- PR title follows Conventional Commits: feat|fix|docs|chore|refactor(scope): summary -->
+<!-- Title follows Conventional Commits: feat|fix|docs|chore|refactor(scope): summary -->
+<!-- PRs go to team/main (or feat/voice for voice work); a person approves every merge. -->
 
 ## What and why
 
 <!-- What does this change, and what problem does it solve? Link the issue: closes #NNN -->
 
+## Which app does it touch
+
+<!-- Server / web / desktop / phone / CI - see TEAM.md, "Which app gets a change" -->
+
+## How you tested it
+
+<!-- bun run lint, bun run typecheck, and the tests you touched (bun run ci:local runs everything) -->
+
 ## Checklist
 
+- [ ] Branched from `team/main` (or `feat/voice` for voice work)
 - [ ] Linked to an issue or discussion (for non-trivial changes)
 - [ ] Tests added or updated where behavior changed
-- [ ] Schema changes come with a new migration; committed migrations are untouched
-- [ ] New environment variables are in `packages/config/src/schema.ts`, and `.env.example` is regenerated (`bun run docs:env`)
+- [ ] No own database migrations (upstream renumbers them; `migration-ok` is a team decision)
+- [ ] New env vars are in `packages/config/src/schema.ts` and `.env.example` is regenerated (`bun run docs:env`)
 - [ ] No API keys, secrets or personal data in code, fixtures or logs
-- [ ] I accepted the [Contributor License Agreement](https://github.com/agentes-chat/agentes-chat/blob/main/CLA.md) (the CLA bot asks on your first pull request)
+- [ ] lint, typecheck and the touched tests pass locally
