@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Deploys a team image on the chat server, over the deploy key (TEAM.md, "Deploying").
+#   scripts/agentes-deploy <version> <full SHA of the team-v* tag>
+# Runs on the server, from the checkout of this repository that docker-compose.yml uses, as the account that
+# owns the deploy key. Pulls ghcr.io/nsa-tnewies/chat:<version> (built by Team image from the team-v* tag),
+# checks out the tag's commit there, then hands over to upstream's deploy/deploy.sh, which migrates, swaps,
+# waits for health and rolls back on failure.
+#
+# The server's operator allows exactly this with one line in that account's ~/.ssh/authorized_keys
+# (replace the two paths and paste the public key; the key can run nothing else: no shell, no forwarding, no pty):
+#
+#   command="/srv/agentes/checkout/scripts/agentes-deploy ${SSH_ORIGINAL_COMMAND}",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 AAAA... agentes-deploy
+#
+# The caller, from the server itself, sends version and SHA as the SSH command:
+#   ssh -i <key> -o IdentitiesOnly=yes <account>@127.0.0.1 0.1.22-team.2 364dc162e31e6f7b702888fb371dc97762fb1c6c
+set -euo pipefail
+umask 077
+version=${1:?usage: agentes-deploy <version> <full SHA of the team-v* tag>}
+sha=${2:?usage: agentes-deploy <version> <full SHA of the team-v* tag>}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-team\.[0-9]+$ ]] || { echo "agentes-deploy: expected X.Y.Z-team.N" >&2; exit 2; }
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "agentes-deploy: expected a full commit SHA" >&2; exit 2; }
+cd "$(dirname "$0")/.." || exit 1
+# The tag must exist and point at the SHA the caller sent: the image was built from it.
+git fetch --quiet --tags origin "refs/tags/team-v$version:refs/tags/team-v$version" 2>/dev/null || true
+[[ $(git rev-parse --verify --quiet "refs/tags/team-v$version^{commit}") == "$sha" ]] \
+  || { echo "agentes-deploy: team-v$version does not point at $sha" >&2; exit 3; }
+git checkout --quiet "$sha"
+exec env DEPLOY_IMAGE="ghcr.io/nsa-tnewies/chat:$version" ./deploy/deploy.sh "$sha" "$version"
