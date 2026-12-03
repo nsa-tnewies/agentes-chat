@@ -4,14 +4,11 @@ name: Team checks
 # to upstream's registry and need its secrets); see TEAM.md. Standard GitHub-hosted runners only: free on a
 # public repository. Larger runners are billed, so never name one here.
 on:
+  # Pull requests only, so each change is checked once. (On 2026-12-02 GitHub briefly started no pull_request
+  # runs for this fork and a push trigger stood in for them; pull_request runs work again since 18:27 UTC.
+  # A branch without a pull request gets no run: start one with workflow_dispatch.)
   pull_request:
     branches: [team/main, feat/voice]
-  # GitHub starts no pull_request runs for this fork (observed 2026-12-02; the owner account's Actions billing
-  # problem), while push runs work. A push run on a feature branch lands its "Team checks" on the same commit as
-  # the pull request, which satisfies the required check.
-  push:
-    # agentes/** is where agents push: agentes names an agent's branches agentes/<agent>/<topic>.
-    branches: ['feat/**', 'fix/**', 'docs/**', 'ci/**', 'sync/**', 'agentes/**']
   workflow_dispatch:
 
 permissions:
