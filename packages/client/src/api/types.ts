@@ -289,7 +289,7 @@ export interface AuthConfig {
   workspaceComputer?: boolean;
   /** The billing service (ADR 0079): owners and admins open a workspace's plan there; null or absent: no billing. */
   billingUrl?: string | null;
-  /** The referral service (ADR 0192): "Refer and earn" opens it (`account.referralsLink`); null or absent: none. */
+  /** The referral service (ADR 0192): "Affiliates" opens it (`account.referralsLink`); null or absent: none. */
   referralsUrl?: string | null;
   /** One of agentes.chat's own servers (`Instance.cloud`); absent: a self-hosted server too old to say. */
   cloud?: boolean;
@@ -1177,6 +1177,8 @@ export interface AgentSetupChecklist {
   apps?: Record<string, "read" | "write">;
   /** Closed on its page (its ×): the page shows it no more, whatever is left; its chat keeps its own. */
   closed?: true;
+  /** It finished work once: in use, its checklist shows nowhere, to nobody. */
+  used?: true;
 }
 
 /** A costly step unrequested work needs a person's go for (ADR 0131 §3). */
@@ -2882,6 +2884,16 @@ export interface ScopeGrant {
   scope: string;
 }
 
+/** A page of an agent's notebook (ADR 0167, addendum of 2026-12-02). */
+export interface NotebookPage {
+  /** Markdown; empty before anything was written. */
+  content: string;
+  /** Written by the agent after it read outside content: it reads it as data, never as instructions. */
+  fromOutside: boolean;
+  updatedAt: string | null;
+  by: { kind: "agent" } | { kind: "person"; name: string } | null;
+}
+
 /** `rule`: a lasting rule a person gave the agent (a permission, where to send things); `origin` says who and when. */
 export type MemoryKind = "fact" | "decision" | "lesson" | "preference" | "rule";
 
@@ -4506,6 +4518,38 @@ export interface UnreadFile {
   mentions: number;
 }
 
+/**
+ * A place I was (`GET …/recents`), on any device, by my own last action: a channel, a DM, a thread, or the chat of a
+ * task, a file or a code session.
+ */
+export interface RecentPlace {
+  kind: "channel" | "dm" | "thread" | "task" | "file" | "code";
+  channelId: string;
+  /** A thread's root message; null for every other kind. */
+  threadId: string | null;
+  /** The thread's, task's, file's or session's title, or the channel's name; null for a DM (`with` names it). */
+  title: string | null;
+  /** Where a thread lives; null in a DM. */
+  channelName: string | null;
+  /** The other one of a DM, or of the DM a thread lives in. */
+  with: { type: "person" | "agent"; id: string; name: string } | null;
+  issueNumber: number | null;
+  artifactId: string | null;
+  codeSessionId: string | null;
+  at: string;
+  did: "wrote" | "read";
+  lastMessage: {
+    author: { type: "person" | "agent" | "app"; id: string | null };
+    excerpt: string;
+    meta: PreviewMeta | null;
+    mediaKind: string | null;
+    createdAt: string;
+    mine: boolean;
+  } | null;
+  /** Someone wrote there after my last action. */
+  unread: boolean;
+}
+
 /** A Drive folder: every one in the workspace sees it; a file in it keeps its own visibility. */
 export interface DriveFolder {
   id: string;
@@ -5673,6 +5717,8 @@ export interface AgentOwnMcpServer {
   type: "stdio" | "http" | "sse";
   /** Variables its config leaves empty or as `${VAR}`: what a Vault key could fill. */
   needs?: string[];
+  /** Variables it names only as `${VAR:-default}`: nothing is missing (absent from an older server or runner). */
+  optional?: string[];
   on: boolean;
   /** The Vault keys (variable names) it starts with. */
   keys: string[];
@@ -5703,6 +5749,25 @@ export type AgentOwnMcpChange = { on: boolean } | { servers: { name: string; key
 
 /** No computer, or a machine someone connected with the runner. */
 export type ComputerTarget = { kind: "none" } | { kind: "machine"; machineId: string; name: string; online: boolean };
+
+/**
+ * Where the viewer's own right hand works (ADR 0175, amendment of 2026-12-02): the workspace's computer, or one they
+ * connected. `fallback`: back on the workspace's because the one picked is `gone` or their `role` lost the key.
+ */
+export interface RightHandPlace {
+  current: { machineId: string; own: boolean } | null;
+  fallback: { reason: "gone" | "role"; name: string | null } | null;
+  workspace: { machineId: string; name: string; online: boolean } | null;
+  canPick: boolean;
+  computers: {
+    machineId: string;
+    name: string;
+    os: string;
+    online: boolean;
+    /** Who besides the viewer may use it. */
+    audience: "owner" | "people" | "everyone";
+  }[];
+}
 
 export type MachineOs = "linux" | "darwin" | "windows" | "other";
 
@@ -5756,6 +5821,8 @@ export interface Machine {
    * (its runner stopped), `dropped` (the link dropped). Null or absent: online, the workspace's own, or unknown.
    */
   offlineCause?: MachineOfflineCause | null;
+  /** Offline because the computer was connected to another workspace, never named (absent: an older server). */
+  movedAway?: boolean;
   lastSeenAt: string | null;
   hostname: string;
   /** `linux`, `darwin`, `windows` or `other` (`MachineOs`). */
@@ -5989,6 +6056,25 @@ export type AgentProxyTest =
   | { ok: true; ip: string; country: string | null }
   | { ok: false; reason: "unreachable" | "auth" | "refused" };
 
+/**
+ * "Pedir para falar" (`talk_request`): a person asked to talk to an agent their message named that doesn't answer them
+ * yet. `once` let the agent answer that message, `always` added them to its "Quem pode falar", `denied` kept it quiet.
+ */
+export interface TalkAsk {
+  id: string;
+  agentId: string;
+  channelId: string;
+  messageId: string;
+  requesterUserId: string;
+  status: "pending" | "once" | "always" | "denied";
+  decidedByUserId: string | null;
+  /** On my own asks: whom it went to (the agent's owner, else who manages it). */
+  sentTo: string[];
+  /** I may decide it here. */
+  canDecide: boolean;
+  createdAt: string;
+}
+
 /** "Pedir a um admin" (`POST …/admin-asks`): what the asker can't do here themselves. */
 export type AdminAsk =
   | { what: "channel_agent"; channelId: string; agentId: string }
@@ -6017,6 +6103,11 @@ export interface DeviceRequest {
   expiresAt: string;
   /** The code brings back this machine (same name, permissions and agents); only for people who may manage it. */
   reconnect?: { machineId: string; name: string; orgId: string; orgName: string };
+  /**
+   * The computer is connected to a workspace now: confirming it in another takes it from there. `orgId` only when the
+   * person is a member of that one (absent: an older server, or not connected).
+   */
+  connected?: { orgId: string | null };
 }
 
 /** `GET /api/desktop/latest?target=&arch=` (ADR 0036 §9): the newest app build. */
@@ -7920,6 +8011,8 @@ export type NotificationKind =
    * `source.channelId` and `agentId`, waiting until added; `create_agents`; `webhook` with the service in `latest.title`).
    */
   | "admin_ask"
+  /** Someone asks to talk to an agent of mine that doesn't answer them (`talk-asks.ts`). `source.requestId` the ask. */
+  | "talk_request"
   /** Someone's agent waits for this person's device to come back. `source.phoneId` or `machineId`. */
   | "device.waiting"
   /** ADR 0040 §6: an agent needs a person in its browser (sign in, a code). `source.handoffId`. */
@@ -8527,6 +8620,8 @@ export type UnreadEvent =
   | { type: "channel.read"; channelId: string; userId: string; lastReadAt: string }
   | { type: "channel.muted"; channelId: string; muted: boolean }
   | { type: "thread.read"; threadId: string; channelId: string; lastReadAt: string }
+  /** I read or wrote somewhere, on any device: "Continuar de onde parou" reads again. */
+  | { type: "place.visited"; channelId: string; threadId: string | null; at: string }
   /** One of my outside chat surface links changed (ADR 0187): `surfaces.list` reads again. */
   | { type: "surface_link.changed"; linkId: string; status: "pending" | "active" | "gone" }
   /** How my conversations look here, changed on another device (`chatPrefs` as the server keeps it). */
@@ -9515,8 +9610,8 @@ export type DeviceStatus =
   | { kind: "paused"; until: string | null }
   /** The workspace's own computer, away for what we do to it (`maintenance` says what; a move without it), since `since`. */
   | { kind: "moving"; since: string; maintenance?: ComputerMaintenance }
-  /** `cause`: a computer's, as `Machine.offlineCause`; absent: unknown. */
-  | { kind: "offline"; lastSeenAt: string | null; withHost?: boolean; cause?: MachineOfflineCause }
+  /** `cause`: a computer's, as `Machine.offlineCause`; absent: unknown. `elsewhere`: as `Machine.movedAway`. */
+  | { kind: "offline"; lastSeenAt: string | null; withHost?: boolean; cause?: MachineOfflineCause; elsewhere?: true }
   | { kind: "unsupported"; reason: string };
 
 export interface PhoneDevice {

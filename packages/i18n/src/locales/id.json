@@ -2393,9 +2393,9 @@
     "createdOn": "Dibuat pada {{date}}",
     "newWorkspace": "Ruang kerja baru",
     "addWorkspace": "Tambah ruang kerja",
-    "addWorkspaceHint": "Masuk ke yang sudah ada, buat yang baru, atau pakai server tim kamu",
-    "addAccount": "Tambah akun",
-    "addAccountHint": "Masuk ke akun lain tanpa keluar dari akun ini",
+    "addWorkspaceHint": "Gabung ke ruang kerja lain, buat baru, atau masuk ke server lewat alamatnya",
+    "addAccount": "Tambah akun lain",
+    "addAccountHint": "Login orang lain di {{host}}, di samping punyamu",
     "yourServer": "Servermu",
     "serverHere": "agentes.chat di {{device}} ini",
     "serverStopped": "berhenti",
@@ -3277,6 +3277,24 @@
     "computerNoHomeServer": "Belum ada browser. Siapkan <guide>server ini sebagai komputer para agen</guide> agar ia punya satu.",
     "addComputer": "Tambahkan komputer",
     "computerOneUser": "Folder dan browser milikmu sendiri di komputer workspace. Komputer ini menjalankan semua agen sebagai satu pengguna: perintah agen lain di sana bisa membacanya, dan hanya orang yang menghubungkannya yang bisa mengambil kendali. Server Linux yang dipasang dengan --system memisahkan setiap tempat.",
+    "place": {
+      "label": "Tempat {{name}} bekerja",
+      "workspace": "Komputer workspace",
+      "workspaceNote": "Tempatmu sendiri di sana. Hanya kamu yang bisa melihat atau mengendalikannya.",
+      "online": "Online",
+      "offline": "Offline sekarang",
+      "onlyYou": "hanya kamu yang memakainya",
+      "people": "dibagikan ke orang yang kamu pilih, yang agennya bisa membaca folder {{name}}",
+      "everyone": "terbuka untuk semua orang di sini, yang agennya bisa membaca folder {{name}}",
+      "own": "Folder dan browser miliknya sendiri di {{computer}}, sebagai penggunamu. Agen yang memakai {{computer}} bisa membacanya, dan hanya yang kamu minta di percakapan kalian yang berjalan di sana.",
+      "offlineLine": "{{computer}} sedang offline, jadi {{name}} tidak bisa memakainya sampai komputer itu kembali.",
+      "useWorkspace": "Pakai komputer workspace",
+      "gone": "{{computer}} dihapus atau diubah, jadi {{name}} berhenti memakainya.",
+      "role": "Peranmu tidak lagi mencakup komputer agenmu sendiri, jadi {{name}} berhenti memakai {{computer}}.",
+      "saved": "{{name}} sekarang bekerja di {{computer}} dalam percakapan kalian.",
+      "savedWorkspace": "{{name}} sekarang bekerja di komputer workspace.",
+      "open": "Buka"
+    },
     "powers": {
       "title": "Kemampuan di workspace",
       "help": "Hanya tangan kanan Anda yang melakukan ini.",
@@ -3619,6 +3637,7 @@
     "action": "Hubungkan",
     "locked": "Siapa yang menghubungkan AI {{name}}: admin, dengan kunci API, atau {{owner}}, dengan paketnya sendiri.",
     "lockedAdmins": "Hanya admin yang bisa menghubungkan AI.",
+    "lockedRole": "Siapa yang menghubungkan AI {{name}}: admin atau yang punya peran {{role}}.",
     "lockedOwner": "Hanya pemilik agen yang menghubungkan paket untuknya.",
     "rightHand": {
       "computer_away": "{{name}} tidak bisa menjawab sekarang: komputer paketnya sedang tidak tersedia.",
@@ -4201,6 +4220,30 @@
     "planTitle": "Pakai paket {{owner}}?",
     "planOpen": "Percakapan dengan {{name}} akan memakai paket {{plan}} milik {{owner}} dan batasnya. {{owner}} akan menerima email tentang ini.",
     "plansTitle": "Pakai paket {{owners}}?"
+  },
+  "talkAsk": {
+    "locked": "{{name}} belum membalas kamu.",
+    "ask": "Minta bicara",
+    "sent": "Permintaan dikirim ke {{person}}. {{name}} membalas di sini jika diizinkan.",
+    "sentTeam": "Permintaan dikirim ke yang mengurus {{name}}. {{name}} membalas di sini jika diizinkan.",
+    "denied": "{{name}} tidak akan membalas pesan ini.",
+    "composer": "{{name}} belum membalas kamu. Setelah mengirim, kamu bisa minta bicara.",
+    "requestTitle": "{{person}} ingin bicara dengan {{name}}",
+    "requestSub": "Belum ada di “Siapa yang bisa bicara”.",
+    "once": "Balas kali ini",
+    "always": "Selalu izinkan",
+    "notNow": "Jangan sekarang",
+    "onlyYou": "Hanya yang mengurus {{name}} yang melihat ini",
+    "errors": {
+      "decided": "Seseorang sudah menjawab permintaan ini.",
+      "notDecider": "Hanya yang mengurus agen ini yang memutuskan.",
+      "nobody": "Saat ini tidak ada yang mengurus agen ini. Minta ke admin.",
+      "notAudience": "Peranmu atau kanal ini tidak mengizinkanmu memanggil agen. Admin bisa mengubahnya.",
+      "keptOut": "Peran orang ini atau kanal ini tidak mengizinkannya memanggil agen sekarang. Admin bisa mengubahnya.",
+      "talks": "Agen ini sudah membalas kamu.",
+      "notAdded": "Tambahkan orang itu ke “Siapa yang bisa bicara” dulu.",
+      "notHere": "Agen ini tidak ada di percakapan ini. Tambahkan ke kanal dulu."
+    }
   },
   "teamChecks": {
     "group": "Yang tidak diulangi agen",
@@ -5665,6 +5708,7 @@
       "rightHandDecided": "Permintaan yang disetujui <b>{{name}}</b> untukmu hari ini: {{count}}",
       "rightHandPaused": "<b>{{name}}</b> berhenti menyetujui untukmu: kamu membatalkan 3 keputusannya minggu ini",
       "adminAskChannel": "<b>{{name}}</b> memintamu menambahkan <b>{{agent}}</b> ke #{{label}}",
+      "talkRequest": "<b>{{name}}</b> ingin bicara dengan <b>{{agent}}</b>",
       "adminAskCreate": "<b>{{name}}</b> meminta izin membuat agen",
       "adminAskWebhook": "<b>{{name}}</b> memintamu menyiapkan webhook {{service}} untuk rutinitas",
       "adminAskVoice": "<b>{{name}}</b> memintamu menyalakan pesan suara",
@@ -6557,6 +6601,16 @@
       "playbook": "Cara kerja {{name}}",
       "playbookNote": "Cara kerja yang disimpannya untuk dirinya sendiri. Tidak muncul di obrolan. Yang didapatnya dari luar dan tidak pernah dipakai lagi pindah sendiri ke Diarsipkan.",
       "details": "Detail teknis",
+      "notebook": {
+        "title": "Buku catatan",
+        "hint": "Yang dicatat {{name}} untuk melanjutkan dari terakhir kali. Setiap percakapan {{name}} membaca halaman ini.",
+        "fromYourDm": "Dari DM kamu, hanya kamu yang melihat",
+        "empty": "Belum ada catatan.",
+        "byAgent": "Ditulis oleh {{name}} · {{date}}",
+        "byPerson": "Diedit oleh {{name}} · {{date}}",
+        "fromOutside": "Ditulis setelah membaca konten dari luar",
+        "saved": "Buku catatan disimpan."
+      },
       "learning": {
         "title": "Cara belajarnya",
         "fromYou": "Belajar dari percakapanmu",
@@ -6693,7 +6747,7 @@
           "runner": "Perbarui program agentes.chat di {{machine}} untuk memakainya."
         },
         "empty": "Belum ada server MCP di {{machine}}. Tambahkan di sana dengan `claude mcp add --scope user`.",
-        "onlyPairer": "Hanya orang yang menghubungkan {{machine}} yang menyalakan server atau kunci. Anda bisa mematikannya.",
+        "onlyPairer": "Hanya pemilik {{machine}} yang menyalakan server atau kunci. Anda bisa mematikannya.",
         "plan": "Berpikir dengan {{label}}, paket milik {{owner}}: apa yang dibaca server ini masuk ke akun itu.",
         "planOwnerless": "Berpikir dengan {{label}}: apa yang dibaca server ini masuk ke akun itu.",
         "kind": {
@@ -6702,6 +6756,7 @@
           "sse": "Alamat di jaringan"
         },
         "needs": "Menunggu {{names}}",
+        "optional": "Opsional (punya nilai bawaan): {{names}}",
         "keys": {
           "title": "Kunci Vault",
           "hint": "Hanya server MCP ini yang menerimanya, di lingkungannya sendiri: tidak pernah Claude Code, file, atau perintah. Di tempat agen tidak bekerja sebagai pengguna sendiri, perintah agen yang gigih tetap bisa membaca lingkungan proses lain, jadi di sana berikan kunci hanya kepada agen yang Anda percaya.",
@@ -8848,6 +8903,7 @@
       "newNote": "Rutinitas ini mendapat alamatnya sendiri. Setiap POST ke alamat itu memulai agen dengan data yang dikirim. Alamatnya muncul di halaman rutinitas setelah disimpan.",
       "newShort": "Rutinitas ini mendapat alamatnya sendiri.",
       "hidden": "Hanya yang bisa mengubah rutinitas ini yang melihat alamatnya.",
+      "nobody": "Eksekusi yang dimulai oleh panggilan berjalan tanpa email, Vault, dan memori pembuat rutinitas.",
       "methods": "Metode yang diterima",
       "methodsHelp": "Alamat ini hanya menjawab metode yang dicentang. Dengan GET, parameter kueri URL menjadi data panggilan.",
       "methodsLine": "Menerima {{methods}}.",
@@ -11225,6 +11281,7 @@
       "disconnectAgent": "{{agent}} berhenti berpikir dengannya. {{computer}} keluar dan menghapus yang disimpannya.",
       "disconnectAgents_other": "{{agents}} berhenti berpikir dengannya. {{computer}} keluar dan menghapus yang disimpannya.",
       "disconnectNone": "{{computer}} keluar dan menghapus yang disimpannya dari akun ini.",
+      "disconnectMoves_other": "{{agents}} pindah ke {{next}}. {{computer}} keluar dan menghapus yang disimpannya.",
       "disconnected": "{{label}} diputuskan.",
       "useFor": "Pakai untuk {{name}} juga",
       "useForMenu": "Pakai untuk…",
@@ -11658,6 +11715,28 @@
     "newChannel": "Kanal baru",
     "createKeywords": "buat baru tambah create new",
     "empty": "Tidak ada hasil untuk “{{q}}”."
+  },
+  "recents": {
+    "title": "Lanjutkan dari terakhir kali",
+    "palette": "Tempat terakhirmu",
+    "where": {
+      "channel": "Kanal",
+      "dm": "Pesan langsung",
+      "thread": "Utas di #{{channel}}",
+      "threadDm": "Utas dengan {{name}}",
+      "task": "Tugas",
+      "file": "Percakapan file",
+      "code": "Kode"
+    },
+    "wrote": "Kamu menulis {{when}}",
+    "read": "Kamu membaca {{when}}",
+    "unread": "Pesan baru",
+    "wereAt": {
+      "channel": "Kamu tadi di {{name}}",
+      "dm": "Kamu tadi mengobrol dengan {{name}}",
+      "titled": "Kamu tadi di “{{name}}”"
+    },
+    "open": "Buka"
   },
   "codeSessions": {
     "beta": {
@@ -13688,6 +13767,7 @@
     "noneTitle": "Hubungkan aplikasi timmu",
     "noneTitlePersonal": "Hubungkan aplikasimu",
     "connectedFilter": "Terhubung",
+    "setUpFilter": "Perlu disiapkan",
     "suggested": "Disarankan untuk {{org}}",
     "suggestedPersonal": "Disarankan untukmu",
     "more": "Layanan lainnya",
@@ -15014,6 +15094,7 @@
       "request_folder_access": "Minta akses folder",
       "create_artifact": "Buat file di Drive",
       "update_artifact": "Ubah file di Drive",
+      "move_files": "Pindahkan file di Drive",
       "read_artifact": "Baca file di Drive",
       "list_artifacts": "Daftar file Drive",
       "share_artifact": "Bagikan file",
@@ -16381,6 +16462,7 @@
       "proxySourceGone": "Pesan berisi alamat proxy sudah tidak ada. Kirim lagi.",
       "accountMethodUnsupported": "Komputer ini belum bisa menghubungkan Claude dengan cara ini. Perbarui program agentes.chat di komputer ini, atau pakai kunci API.",
       "windowsOneGemini": "Di Windows, satu komputer memakai satu akun Gemini dalam satu waktu. Hapus akun Gemini yang lain dari komputer ini untuk masuk dengan akun ini.",
+      "signedInAsGone": "{{email}} tidak lagi masuk di komputer itu. Masuk lagi.",
       "brainUnavailable": "AI ini belum disiapkan di {{computer}}. Siapkan di sana, atau pilih yang lain.",
       "offline": "{{name}} sedang offline. Coba lagi setelah ia kembali.",
       "paused": "{{name}} dijeda: tidak ada yang baru dimulai di sana sampai dilanjutkan.",
@@ -16430,7 +16512,7 @@
     },
     "rightHand": {
       "permanent": "Tangan kanan adalah bagian dari ruang kerja dan tetap di luar kanal. Sebuah @sebutan menjangkaunya di kanal mana pun.",
-      "computer": "Tangan kanan selalu memakai komputer milik ruang kerja sendiri, jadi komputer lain tidak bisa dipilih untuknya. Buat agen untuk bekerja di komputer ini.",
+      "computer": "Setiap orang memilih tempat tangan kanannya sendiri bekerja, di Komputer pada halamannya.",
       "updateApp": "Aplikasi ini terlalu lama untuk menerapkan kartu ini. Perbarui aplikasinya atau lakukan perubahan di Pengaturan.",
       "nobodyNew": "Semua orang di kartu ini sudah ada di sini atau sudah diundang. Abaikan kartunya atau kirim ulang undangan di Anggota dan undangan."
     },
@@ -17014,7 +17096,8 @@
       "lastSeen": "terakhir terlihat {{time}}",
       "offlineUnresponsive": "berhenti merespons pukul {{time}}",
       "offlineStopped": "agentes.chat berhenti pukul {{time}}",
-      "offlineDropped": "koneksi terputus pukul {{time}}"
+      "offlineDropped": "koneksi terputus pukul {{time}}",
+      "offlineElsewhere": "terhubung ke ruang kerja lain"
     },
     "line": {
       "ready": "Agen bisa memakainya sekarang.",
@@ -17022,8 +17105,8 @@
       "tasksChange": "Tugas sekaligus di sini: {{max}}. Ubah di bawah.",
       "tasksOwner": "Tugas sekaligus di sini: {{max}}. Orang yang menghubungkannya bisa mengubahnya.",
       "tasksUpdate": "Tugas sekaligus di sini: {{max}}. Perbarui aplikasinya untuk mengubahnya dari sini.",
-      "tasksNoMemory": "Belum ada ruang untuk tugas lain: {{gb, number}} GB memori bebas. Tugas berikutnya mulai saat satu selesai.",
-      "tasksNoCpu": "Belum ada ruang untuk tugas lain: prosesor hampir penuh. Tugas berikutnya mulai saat bebannya turun.",
+      "tasksNoMemory": "Belum ada ruang untuk tugas lain: {{gb, number}} GB memori kosong. Tugas lain bisa mulai setelah tugas yang berjalan selesai atau dibatalkan.",
+      "tasksNoCpu": "Prosesor sedang sibuk, jadi tugas mungkin berjalan lebih lambat.",
       "tasksPushing": "Memaksa lebih keras: {{gb, number}} GB memori bebas. Aplikasimu sendiri bisa melambat.",
       "offline": "Agen menunggu sampai perangkat ini kembali.",
       "offlineSeen": "Terakhir terlihat {{time}}. Agen menunggu sampai perangkat ini kembali.",
@@ -17031,12 +17114,14 @@
       "offlineUnresponsive": "Berhenti merespons pukul {{time}}, mungkin tanpa internet atau kelebihan beban. Pastikan komputernya menyala dan terhubung ke internet.",
       "offlineStopped": "Aplikasi agentes.chat berhenti di komputer ini pukul {{time}}. Buka aplikasinya lagi.",
       "offlineStoppedCli": "agentes.chat berhenti di komputer ini pukul {{time}}. Jalankan lagi di sana.",
-      "offlineDropped": "Koneksi terputus pukul {{time}}. Ia tersambung lagi sendiri."
+      "offlineDropped": "Koneksi terputus pukul {{time}}. Ia tersambung lagi sendiri.",
+      "offlineElsewhere": "Terhubung ke ruang kerja lain. Agen menunggu sampai perangkat ini kembali."
     },
     "technical": {
       "title": "Detail teknis",
       "doctor": "Untuk melihat alasannya, jalankan ini di sana:"
     },
+    "bringBack": "Untuk membawanya kembali, jalankan ini di sana dan konfirmasi kodenya:",
     "reason": {
       "locked": "Ponselnya terkunci",
       "unauthorized": "Proses debug USB belum diizinkan untuk komputer ini",
@@ -17586,6 +17671,7 @@
     "lead": "Pastikan kodenya sama dengan yang tampil di komputer.",
     "code": "Kode",
     "warning": "Konfirmasi hanya jika kamu baru saja membuka ini di komputermu.",
+    "movesAway": "Komputer ini terhubung ke ruang kerja lain. Menghubungkannya di sini akan melepasnya dari sana.",
     "asked": "Diminta {{when}}",
     "near": "Dekat {{place}}",
     "org": "Ruang kerja",
@@ -19636,6 +19722,18 @@
       "label": "Ingat",
       "description": "Menyimpan yang dipelajarinya: koreksi, preferensi, atau fakta."
     },
+    "notebook_read": {
+      "label": "Baca buku catatan",
+      "description": "Membaca buku catatannya seperti sekarang."
+    },
+    "product_help": {
+      "label": "Baca halaman bantuan",
+      "description": "Mencari cara kerja agentes.chat di halaman bantuannya, untuk menjawab pertanyaan tentang aplikasi."
+    },
+    "notebook_write": {
+      "label": "Tulis buku catatan",
+      "description": "Menjaga buku catatannya tetap terbaru: apa yang sedang dikerjakan dan apa berikutnya."
+    },
     "save_how_to": {
       "label": "Simpan cara melakukan",
       "description": "Menyimpan cara melakukan sesuatu yang perlu dicari tahu, untuk dipakai lagi lain kali."
@@ -19671,6 +19769,10 @@
     "update_artifact": {
       "label": "Perbarui file",
       "description": "Menyimpan versi baru sebuah file."
+    },
+    "move_files": {
+      "label": "Pindahkan file",
+      "description": "Menaruh file Drive ke dalam folder, tanpa mempostingnya."
     },
     "read_spreadsheet": {
       "label": "Baca spreadsheet",
@@ -20283,6 +20385,7 @@
       "pasteBlocked": "Browsermu tidak mengizinkan membaca yang kamu salin. Gunakan {{keys}} di halaman.",
       "inputLost": "Itu tidak sampai ke halaman, jadi tidak ada yang diklik atau diketik. Coba lagi.",
       "noField": "Tidak ada kolom yang dipilih di halaman, jadi itu tidak diketik. Pilih kolomnya lalu ketik lagi.",
+      "nothingSelected": "Tidak ada yang dipilih di halaman. Pilih teksnya, lalu salin.",
       "goLabel": "Alamat situs",
       "goPlaceholder": "Ketik alamat, misalnya example.com",
       "go": "Buka",
@@ -20293,7 +20396,11 @@
       "backTitle": "Kembalikan ke {{name}}",
       "backLabel": "Catatan untuk {{name}}",
       "backPlaceholder": "Opsional: ada yang perlu diketahui {{name}}?",
-      "addNote": "Tinggalkan catatan"
+      "addNote": "Tinggalkan catatan",
+      "typeHint": "Kode dan kata sandi diketik langsung di kolom halaman.",
+      "noteSecret": "Ini terlihat seperti kode atau kata sandi. Catatan tidak masuk ke kolom: ketik langsung di sana.",
+      "typeInPage": "Ketik di halaman",
+      "sendAnyway": "Tetap kirim"
     },
     "now": {
       "ready": "Siap di {{computer}}",
@@ -20546,7 +20653,7 @@
     "shareUsed": "{{share}} terpakai"
   },
   "referrals": {
-    "open": "Ajak teman dan dapatkan hadiah",
+    "open": "Afiliasi",
     "failed": "Tidak bisa membukanya sekarang. Coba lagi sebentar lagi."
   },
   "limits": {

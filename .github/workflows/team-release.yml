@@ -1,0 +1,54 @@
+name: Team release
+
+# Tags team/main as team-v<version> so Team image builds ghcr.io/nsa-tnewies/chat:<version>
+# (TEAM.md, "Releases and images").
+# A person starts it from the Actions page, or an agent starts it through the API with the GitHub App's token:
+#   gh workflow run team-release.yml -f version=0.1.22-team.2
+# It checks the version's shape and that no team-v* tag with that version exists, tags team/main's tip
+# (which starts Team image), and prints the deploy command.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, X.Y.Z-team.N (the next one after the latest team-v* tag)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: team/main
+          fetch-depth: 0
+      - name: Tag team/main
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-team\.[0-9]+$ ]] || { echo "::error::not X.Y.Z-team.N: $VERSION"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/team-v$VERSION" >/dev/null; then
+            echo "::error::team-v$VERSION already exists"; exit 1
+          fi
+          tip=$(git rev-parse HEAD)
+          git config user.name "agentes-bot"
+          git config user.email "agentes-bot@users.noreply.github.com"
+          git tag -a "team-v$VERSION" "$tip" -m "Team release $VERSION"
+          git push origin "refs/tags/team-v$VERSION"
+          {
+            echo "tip=$tip"
+            echo "version=$VERSION"
+          } >> "$GITHUB_OUTPUT"
+        id: tag
+      - name: Show the deploy command
+        env:
+          TIP: ${{ steps.tag.outputs.tip }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "Tagged team/main ($TIP) as team-v$VERSION. Team image builds ghcr.io/nsa-tnewies/chat:$VERSION."
+          echo "Deploy once Team image is green:"
+          echo "  ssh -i <key> -o IdentitiesOnly=yes <account>@127.0.0.1 $VERSION $TIP"

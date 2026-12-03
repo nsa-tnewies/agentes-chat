@@ -1,8 +1,11 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
   - name: Question or idea
-    url: https://github.com/agentes-chat/agentes-chat/discussions
-    about: Questions, setup help and open-ended ideas belong in Discussions.
+    url: https://github.com/nsa-tnewies/agentes-chat/discussions
+    about: Questions and open-ended ideas belong in Discussions.
+  - name: Upstream bug (agentes.chat itself)
+    url: https://github.com/agentes-chat/agentes-chat/issues/new/choose
+    about: A bug in stock agentes.chat that we did not introduce belongs upstream (under its CLA).
   - name: Security vulnerability
-    url: https://github.com/agentes-chat/agentes-chat/security/advisories/new
+    url: https://github.com/nsa-tnewies/agentes-chat/security/advisories/new
     about: Report it privately, never in a public issue.

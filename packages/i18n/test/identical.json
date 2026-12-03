@@ -1,6 +1,7 @@
 {
   "app": {
     "pt-BR": [
+      "rightHand.place.online",
       "devices.threads",
       "surface.nudge.hours",
       "live.kinds.slideCount",
@@ -1221,9 +1222,11 @@
       "machines.maintenance.short.other",
       "unreads.conversations",
       "empty.appVersion",
-      "approval.change.message"
+      "approval.change.message",
+      "recents.where.code"
     ],
     "de": [
+      "rightHand.place.online",
       "devices.permission.names.automation",
       "agentPage.facts.budget",
       "storage.computer.part.system",
@@ -1751,9 +1754,13 @@
       "empty.appVersion",
       "empty.crashDetails",
       "skills.one.text",
-      "openOnPhone.tabComputer"
+      "openOnPhone.tabComputer",
+      "referrals.open",
+      "recents.where.thread",
+      "recents.where.code"
     ],
     "it": [
+      "rightHand.place.online",
       "devices.threads",
       "devices.cores",
       "agentPage.facts.budget",
@@ -2175,9 +2182,11 @@
       "connectors.names.datadog_ap2",
       "onboarding.areas.list.marketing.title",
       "onboarding.areas.list.marketing.role",
-      "openOnPhone.tabComputer"
+      "openOnPhone.tabComputer",
+      "recents.where.thread"
     ],
     "nl": [
+      "rightHand.place.online",
       "devices.threads",
       "devices.permission.names.camera",
       "agentPage.facts.budget",
@@ -2882,7 +2891,10 @@
       "sidebarColumn.label",
       "sidebarDms.agentTag",
       "empty.crashDetails",
-      "openOnPhone.tabComputer"
+      "openOnPhone.tabComputer",
+      "referrals.open",
+      "recents.where.thread",
+      "recents.where.code"
     ],
     "ja": [
       "live.sheet.args.k",
@@ -3439,6 +3451,7 @@
       "sidebarDms.agentTag"
     ],
     "id": [
+      "rightHand.place.online",
       "drive.folder",
       "drive.folders",
       "drive.moveTo",
@@ -4031,6 +4044,7 @@
       "connectors.names.datadog_ap2"
     ],
     "pl": [
+      "rightHand.place.online",
       "drive.folder",
       "storage.computer.part.system",
       "devices.cpus",
@@ -4578,18 +4592,26 @@
     ]
   },
   "mobile-base": {
-    "pt-BR": ["push.ask.minutes"],
-    "es": ["push.ask.minutes"],
-    "fr": ["a11y.agent", "a11y.agentPlain", "push.ask.minutes"],
-    "de": ["a11y.agentPlain", "auth.connect.on", "auth.server.line"],
-    "it": ["auth.connect.on", "auth.server.line", "push.ask.minutes"],
-    "nl": ["a11y.agent", "a11y.agentPlain", "auth.connect.on", "auth.server.line", "push.ask.minutes"],
+    "pt-BR": ["auth.server.placeholder", "push.ask.minutes"],
+    "es": ["auth.server.placeholder", "push.ask.minutes"],
+    "fr": ["a11y.agent", "a11y.agentPlain", "auth.server.placeholder", "push.ask.minutes"],
+    "de": ["a11y.agentPlain", "auth.connect.on", "auth.server.line", "auth.server.placeholder"],
+    "it": ["auth.connect.on", "auth.server.line", "auth.server.placeholder", "push.ask.minutes"],
+    "nl": [
+      "a11y.agent",
+      "a11y.agentPlain",
+      "auth.connect.on",
+      "auth.server.line",
+      "auth.server.placeholder",
+      "push.ask.minutes"
+    ],
     "ja": ["auth.server.placeholder"],
     "ko": ["auth.server.placeholder"],
     "zh-Hans": ["auth.server.placeholder"],
-    "id": ["auth.connect.on", "auth.server.line"],
-    "pl": ["a11y.agent", "a11y.agentPlain", "push.ask.minutes"],
-    "ru": ["auth.server.placeholder"]
+    "id": ["auth.connect.on", "auth.server.line", "auth.server.placeholder"],
+    "pl": ["a11y.agent", "a11y.agentPlain", "auth.server.placeholder", "push.ask.minutes"],
+    "ru": ["auth.server.placeholder"],
+    "tr": ["auth.server.placeholder"]
   },
   "mobile-features": {
     "pt-BR": [
@@ -5183,6 +5205,7 @@
     "pt-BR": [
       "common.hours",
       "common.minutes",
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "link.chipTailnet",
@@ -5206,6 +5229,7 @@
     "es": [
       "common.hours",
       "common.minutes",
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "link.chipTailnet",
@@ -5226,6 +5250,7 @@
     "fr": [
       "common.hours",
       "common.minutes",
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "link.chipTailnet",
@@ -5251,6 +5276,7 @@
       "settings.app.version"
     ],
     "de": [
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "iphone.account",
@@ -5282,6 +5308,7 @@
     "it": [
       "common.hours",
       "common.minutes",
+      "connect.placeholder",
       "device.linux",
       "device.mac",
       "device.windows",
@@ -5304,6 +5331,7 @@
     ],
     "nl": [
       "common.minutes",
+      "connect.placeholder",
       "device.linux",
       "device.mac",
       "iphone.account",
@@ -5381,6 +5409,7 @@
       "tools.opencodeName"
     ],
     "id": [
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "link.chipTailnet",
@@ -5401,6 +5430,7 @@
       "tools.opencodeName"
     ],
     "tr": [
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "link.chipTailnet",
@@ -5416,6 +5446,7 @@
     ],
     "pl": [
       "common.minutes",
+      "connect.placeholder",
       "device.mac",
       "device.windows",
       "link.chipTailnet",

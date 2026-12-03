@@ -206,6 +206,7 @@ import type {
   ModelTier,
   MoveAgentsInput,
   MySuggestion,
+  NotebookPage,
   NoticeCategory,
   NoticePrefs,
   NotificationCount,
@@ -257,6 +258,7 @@ import type {
   StatusInput,
   StorageMigration,
   SurfaceNudge,
+  TalkAsk,
   TaskManagerView,
   Team,
   TeamProposalCard,
@@ -3805,7 +3807,10 @@ export function useCompleteGitHubApp(orgId: string) {
 /** The server's owner starts making this server's GitHub App: the page to open, which sends the manifest to GitHub. */
 export function useStartGitHubAppManifest() {
   const api = useApi();
-  return useMutation({ mutationFn: (returnTo: string) => api.githubApp.startManifest(returnTo) });
+  return useMutation({
+    mutationFn: (input: { returnTo: string; handover?: boolean }) =>
+      api.githubApp.startManifest(input.returnTo, input.handover),
+  });
 }
 
 /** The server's owner removes the app made from Settings: every workspace's view of it changes. */
@@ -5631,6 +5636,27 @@ export function useForgetRightHandLearned(orgId: string, agentId: string) {
   });
 }
 
+/** The agent's notebook in its Memória tab (ADR 0167, addendum of 2026-12-02). */
+export const useNotebook = (orgId: string, agentId: string) => {
+  const api = useApi();
+  return useQuery({ queryKey: keys.notebook(orgId, agentId), queryFn: () => api.memory.notebook(orgId, agentId) });
+};
+
+/** Saves a page of it; the page shows as saved at once. */
+export function useSaveNotebook(orgId: string, agentId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ page, content }: { page: "shared" | "mine"; content: string }) =>
+      api.memory.saveNotebook(orgId, agentId, page, content),
+    onSuccess: (saved, { page }) => {
+      qc.setQueryData<{ shared: NotebookPage | null; mine: NotebookPage }>(keys.notebook(orgId, agentId), (old) =>
+        old ? { ...old, [page]: saved } : old,
+      );
+    },
+  });
+}
+
 /** Memória do time (ADR 0167). */
 export const useTeamMemories = (orgId: string) => {
   const api = useApi();
@@ -7372,6 +7398,33 @@ export function useSetAgentOwnMcp(orgId: string, agentId: string) {
 
 // ── Connected computers ─────────────────────────────────────────────────────
 
+/** Where the viewer's own right hand works and where it may move (ADR 0175). */
+export const useRightHandPlace = (orgId: string, enabled = true) => {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.rightHandPlace(orgId),
+    queryFn: () => api.machines.rightHandPlace(orgId),
+    enabled,
+    retry: false,
+    meta: { quiet: true },
+  });
+};
+
+/** Moves the viewer's own right hand: the computer view and the computers' lists follow. */
+export function useSetRightHandPlace(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (machineId: string | null) => api.machines.setRightHandPlace(orgId, machineId),
+    meta: { silent: true },
+    onSuccess: (place) => {
+      qc.setQueryData(keys.rightHandPlace(orgId), place);
+      void qc.invalidateQueries({ queryKey: keys.machines(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.agentDesktops(orgId) });
+    },
+  });
+}
+
 /** `pollMs`: also refetch this often (while waiting for a new machine to pair); events keep it live otherwise. */
 export const useMachines = (orgId: string, enabled = true, pollMs: number | false = false) => {
   const api = useApi();
@@ -8189,9 +8242,11 @@ function threadPatch(qc: QueryClient, change: ThreadMutation): ((t: ThreadInfo) 
   }
   const now = new Date().toISOString();
   const me = meUser(qc)?.id ?? null;
-  if (change.action === "close") return (t) => ({ ...t, state: "closed", closedAt: now, closedBy: me });
+  // Closing or archiving reads it for whoever does it (the server's `thread.read` refreshes the other counts).
+  if (change.action === "close") return (t) => ({ ...t, state: "closed", closedAt: now, closedBy: me, unread: 0 });
   if (change.action === "reopen") return (t) => ({ ...t, state: "open", closedAt: null, closedBy: null });
-  if (change.action === "archive") return (t) => ({ ...t, state: "archived", archivedAt: now, archivedBy: me });
+  if (change.action === "archive")
+    return (t) => ({ ...t, state: "archived", archivedAt: now, archivedBy: me, unread: 0 });
   return null;
 }
 
@@ -8295,6 +8350,56 @@ export function useSetNoticePref(orgId: string) {
 export function useAskAdmins(orgId: string) {
   const api = useApi();
   return useMutation({ mutationFn: (ask: AdminAsk) => api.notifications.askAdmins(orgId, ask) });
+}
+
+/** "Pedir para falar" in a conversation (`TalkAsk`): my own asks and the waiting ones I may decide. */
+export function useTalkAsks(orgId: string, channelId: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.talkAsks(orgId, channelId ?? ""),
+    queryFn: () => api.notifications.talkAsks(orgId, channelId ?? "").then((r) => r.asks),
+    enabled: Boolean(channelId),
+    staleTime: 60_000,
+  });
+}
+
+/** "Pedir para falar" from my message that named the agent: the ask goes to whoever looks after it. */
+export function useAskToTalk(orgId: string, channelId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { messageId: string; agentId: string }) => api.notifications.askToTalk(orgId, input),
+    onSuccess: (ask) => putTalkAsk(qc, orgId, channelId, ask),
+  });
+}
+
+/** Decides an ask: answer this once, always (once added to who talks to the agent), or not now. */
+export function useDecideTalkAsk(orgId: string, channelId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ askId, decision }: { askId: string; decision: "once" | "always" | "denied" }) =>
+      api.notifications.decideTalkAsk(orgId, askId, decision),
+    onSuccess: (ask) => {
+      putTalkAsk(qc, orgId, channelId, ask);
+      void qc.invalidateQueries({ queryKey: keys.notifications(orgId) });
+    },
+  });
+}
+
+/** An ask as the server returned it, in its conversation's list (a decided one I don't own leaves it). */
+function putTalkAsk(qc: QC, orgId: string, channelId: string, ask: TalkAsk) {
+  qc.setQueryData<TalkAsk[]>(keys.talkAsks(orgId, channelId), (list) => {
+    const rest = (list ?? []).filter((a) => a.id !== ask.id);
+    return ask.status === "pending" || ask.sentTo.length > 0 ? [...rest, ask] : rest;
+  });
+  void qc.invalidateQueries({ queryKey: keys.talkAsks(orgId, channelId) });
+}
+
+/** `talk_ask.changed` (my own topic): a conversation's asks changed, so its list is read again. */
+export function applyTalkAskEvent(qc: QC, orgId: string, event: { type: string; channelId?: unknown }) {
+  if (event.type === "talk_ask.changed" && typeof event.channelId === "string")
+    void qc.invalidateQueries({ queryKey: keys.talkAsks(orgId, event.channelId) });
 }
 
 /** Where I put the tools at the top of my sidebar in this workspace (only the ones I moved). */
@@ -9038,6 +9143,27 @@ export function useMarkThreadRead(orgId: string) {
   });
 }
 
+/**
+ * "Marcar tudo como lido" on Threads: every row's unread and the Threads mark clear at once, then everything that
+ * counts a thread's replies reads again. A failure says why (the app's error toast) and the reads bring the counts back.
+ */
+export function useMarkAllThreadsRead(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => part(api, "reads").markAllThreadsRead?.(orgId) ?? 0,
+    onMutate: () => {
+      qc.setQueryData<number>(keys.unreadThreads(orgId), (n) => (n === undefined ? n : 0));
+      qc.setQueriesData<InfiniteData<ThreadPage>>({ queryKey: [...keys.threads(orgId), "list"] }, (data) =>
+        data
+          ? { ...data, pages: data.pages.map((p) => ({ ...p, threads: p.threads.map((t) => ({ ...t, unread: 0 })) })) }
+          : data,
+      );
+    },
+    onSettled: () => refreshThreadUnread(qc, orgId),
+  });
+}
+
 function clearThreadUnread(qc: QueryClient, orgId: string, threadId: string) {
   qc.setQueryData<ThreadInfo>(keys.threadInfo(orgId, threadId), (t) => (t ? { ...t, unread: 0 } : t));
 }
@@ -9085,6 +9211,27 @@ export function useTaskUnread(orgId: string, issueId: string) {
   const found = useUnreadTasks(orgId).data?.find((u) => u.issueId === issueId);
   return { unread: found?.unread ?? 0, mentions: found?.mentions ?? 0 };
 }
+
+/**
+ * Where I was, on any device, newest first (`GET …/recents`): read again whenever the app comes back to the front, the
+ * moment someone who moved between devices looks for it. `enabled`: only while something shows it (⌘K open).
+ */
+export function useRecents(orgId: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    ...recentsQuery(api, orgId),
+    enabled: enabled && Boolean(api.recents),
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** `useRecents`'s query, also for where the web opens a workspace (`ensureQueryData`). Live by `place.visited`. */
+export const recentsQuery = (api: ApiClient, orgId: string) =>
+  queryOptions({
+    queryKey: keys.recents(orgId),
+    queryFn: () => api.recents?.list(orgId) ?? Promise.resolve([]),
+    staleTime: 15_000,
+  });
 
 /**
  * The live files whose conversation has a reply I haven't read (ADR 0199), with the ones that mention me. Under the
@@ -9248,6 +9395,8 @@ export function applyUnreadEvent(qc: QueryClient, orgId: string, event: { type: 
     clearThreadUnread(qc, orgId, e.threadId);
     refreshThreadUnread(qc, orgId);
   } else if (e.type === "surface_link.changed") void qc.invalidateQueries({ queryKey: keys.surfaceLinks });
+  else if (e.type === "place.visited")
+    readOncePerBurst(`${orgId}:recents`, () => void qc.invalidateQueries({ queryKey: keys.recents(orgId) }));
 }
 
 /**

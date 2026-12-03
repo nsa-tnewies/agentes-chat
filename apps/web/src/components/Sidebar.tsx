@@ -2221,7 +2221,7 @@ function useFaceCount(count: number) {
  * The number on a row: in red what calls on me (a DM's unread messages, mentions of me in a channel), as Discord
  * counts; a channel's other unread messages in the kit's neutral count (`quiet`).
  */
-function UnreadCount({
+export function UnreadCount({
   count,
   mentions = false,
   quiet = false,
@@ -2543,7 +2543,7 @@ function MenuWorkspaces() {
   const addAccount = (
     <MenuItem
       icon="plus"
-      description={t("shell.addAccountHint")}
+      description={t("shell.addAccountHint", { host: window.location.host })}
       onSelect={() => void navigate({ to: "/login", search: { add: true } })}
     >
       {t("shell.addAccount")}
@@ -2790,7 +2790,7 @@ function WorkspaceMenuOptions({ onDone }: { onDone: () => void }) {
   const addAccount = (
     <MenuOverlayItem
       icon="plus"
-      description={t("shell.addAccountHint")}
+      description={t("shell.addAccountHint", { host: window.location.host })}
       onSelect={() => {
         onDone();
         void navigate({ to: "/login", search: { add: true } });

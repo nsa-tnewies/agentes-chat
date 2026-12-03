@@ -27,6 +27,10 @@ const OwnMcp = z
           name: z.string(),
           type: z.enum(["stdio", "http", "sse"]),
           needs: z.array(z.string()).optional(),
+          optional: z.array(z.string()).optional().openapi({
+            description:
+              "Variables it names only with a default value (`VAR:-default`): nothing is missing, a Vault key only replaces the default.",
+          }),
           on: z.boolean(),
           keys: z.array(z.string()),
         }),
@@ -38,7 +42,7 @@ const OwnMcp = z
       }),
     canAdd: z.boolean().openapi({
       description:
-        "The viewer connected the computer: only they add a server or a key; anyone who manages the agent removes.",
+        "The computer is the viewer's (they connected it, or are the recorded pairer of the server's own computer): only they add a server or a key; anyone who manages the agent removes.",
     }),
     vaultKeys: z.array(z.string()).nullable().openapi({
       description: "Vault keys shared with the agent the viewer may pick; null when the agent may not see the Vault.",
@@ -57,7 +61,7 @@ const Computer = z
     }),
     ownMcp: OwnMcp.nullable().openapi({
       description:
-        "Claude Code also loads MCP servers of whoever connected its computer (ADR 0032). For whoever owns or manages the agent on a connected computer; null elsewhere.",
+        "Claude Code also loads MCP servers of the person whose computer it uses (ADR 0032). For whoever owns or manages the agent on one they connected, or on the server's own computer in single mode (its recorded pairer's); null elsewhere.",
     }),
   })
   .openapi("AgentComputer");

@@ -6089,13 +6089,13 @@
     "value": "Add workspace"
   },
   "shell.addWorkspaceHint": {
-    "value": "Join one you already have, create one, or use your team's server"
+    "value": "Join another workspace, create one, or sign in to a server by its address"
   },
   "shell.addAccount": {
-    "value": "Add account"
+    "value": "Add another account"
   },
   "shell.addAccountHint": {
-    "value": "Sign in to another account without leaving this one"
+    "value": "Someone else's sign-in on {{host}}, next to yours"
   },
   "shell.yourServer": {
     "value": "Your server"
@@ -8512,6 +8512,54 @@
   "rightHand.computerOneUser": {
     "value": "Your own folder and browser on the workspace's computer. It runs every agent as one user: other agents' commands there can read them, and only who connected it takes control. A Linux server set up with --system keeps each place apart."
   },
+  "rightHand.place.label": {
+    "value": "Where {{name}} works"
+  },
+  "rightHand.place.workspace": {
+    "value": "Workspace's computer"
+  },
+  "rightHand.place.workspaceNote": {
+    "value": "Your own place there. Only you can watch or control it."
+  },
+  "rightHand.place.online": {
+    "value": "Online"
+  },
+  "rightHand.place.offline": {
+    "value": "Offline now"
+  },
+  "rightHand.place.onlyYou": {
+    "value": "only you use it"
+  },
+  "rightHand.place.people": {
+    "value": "shared with people you chose, whose agents can read {{name}}'s folder"
+  },
+  "rightHand.place.everyone": {
+    "value": "open to everyone here, whose agents can read {{name}}'s folder"
+  },
+  "rightHand.place.own": {
+    "value": "Its own folder and browser on {{computer}}, as your user. Agents that use {{computer}} can read them, and only what you ask in your conversation runs there."
+  },
+  "rightHand.place.offlineLine": {
+    "value": "{{computer}} is offline, so {{name}} can't use it until it's back."
+  },
+  "rightHand.place.useWorkspace": {
+    "value": "Use the workspace's computer"
+  },
+  "rightHand.place.gone": {
+    "value": "{{computer}} was removed or changed, so {{name}} stopped using it."
+  },
+  "rightHand.place.role": {
+    "value": "Your role no longer includes your own agents' computers, so {{name}} stopped using {{computer}}."
+  },
+  "rightHand.place.saved": {
+    "value": "{{name}} now works on {{computer}} in your conversation."
+  },
+  "rightHand.place.savedWorkspace": {
+    "value": "{{name}} now works on the workspace's computer."
+  },
+  "rightHand.place.open": {
+    "value": "Open"
+  },
   "rightHand.powers.title": {
     "value": "Workspace powers"
   },
@@ -9347,6 +9395,9 @@
   },
   "noAi.lockedAdmins": {
     "value": "Only an admin can connect an AI."
+  },
+  "noAi.lockedRole": {
+    "value": "Who connects {{name}}'s AI: an admin or whoever holds {{role}}."
   },
   "noAi.lockedOwner": {
     "value": "Only the agent's owner connects a plan for it."
@@ -10725,6 +10776,66 @@
   },
   "reach.plansTitle": {
     "value": "Use the plans of {{owners}}?"
+  },
+  "talkAsk.locked": {
+    "value": "{{name}} doesn't answer you yet."
+  },
+  "talkAsk.ask": {
+    "value": "Ask to talk"
+  },
+  "talkAsk.sent": {
+    "value": "Asked {{person}}. {{name}} answers here if allowed."
+  },
+  "talkAsk.sentTeam": {
+    "value": "Asked who looks after {{name}}. {{name}} answers here if allowed."
+  },
+  "talkAsk.denied": {
+    "value": "{{name}} won't answer this message."
+  },
+  "talkAsk.composer": {
+    "value": "{{name}} doesn't answer you yet. You can ask to talk after sending."
+  },
+  "talkAsk.requestTitle": {
+    "value": "{{person}} wants to talk to {{name}}"
+  },
+  "talkAsk.requestSub": {
+    "value": "Not in “Who can talk” yet."
+  },
+  "talkAsk.once": {
+    "value": "Answer this once"
+  },
+  "talkAsk.always": {
+    "value": "Always allow"
+  },
+  "talkAsk.notNow": {
+    "value": "Not now"
+  },
+  "talkAsk.onlyYou": {
+    "value": "Only who looks after {{name}} sees this"
+  },
+  "talkAsk.errors.decided": {
+    "value": "Someone already answered this request."
+  },
+  "talkAsk.errors.notDecider": {
+    "value": "Only who looks after this agent can decide this."
+  },
+  "talkAsk.errors.nobody": {
+    "value": "Nobody looks after this agent right now. Ask an admin."
+  },
+  "talkAsk.errors.notAudience": {
+    "value": "Your roles or this channel keep you from calling agents. An admin can change that."
+  },
+  "talkAsk.errors.keptOut": {
+    "value": "Their roles or this channel keep them from calling agents now. An admin can change that."
+  },
+  "talkAsk.errors.talks": {
+    "value": "This agent already answers you."
+  },
+  "talkAsk.errors.notAdded": {
+    "value": "Add them to “Who can talk” first."
+  },
+  "talkAsk.errors.notHere": {
+    "value": "This agent isn't in this conversation. Add it to the channel first."
   },
   "teamChecks.group": {
     "value": "What the agent didn't repeat"
@@ -14433,6 +14544,9 @@
   "notifications.what.adminAskChannel": {
     "value": "<b>{{name}}</b> asks you to add <b>{{agent}}</b> to #{{label}}"
   },
+  "notifications.what.talkRequest": {
+    "value": "<b>{{name}}</b> wants to talk to <b>{{agent}}</b>"
+  },
   "notifications.what.adminAskCreate": {
     "value": "<b>{{name}}</b> asks to be able to create agents"
   },
@@ -16804,6 +16918,30 @@
   "agentPage.memory.details": {
     "value": "Technical details"
   },
+  "agentPage.memory.notebook.title": {
+    "value": "Notebook"
+  },
+  "agentPage.memory.notebook.hint": {
+    "value": "What {{name}} writes down to pick up where it left off. Every conversation of {{name}} reads this page."
+  },
+  "agentPage.memory.notebook.fromYourDm": {
+    "value": "From your DM, only you see it"
+  },
+  "agentPage.memory.notebook.empty": {
+    "value": "Nothing written yet."
+  },
+  "agentPage.memory.notebook.byAgent": {
+    "value": "Written by {{name}} · {{date}}"
+  },
+  "agentPage.memory.notebook.byPerson": {
+    "value": "Edited by {{name}} · {{date}}"
+  },
+  "agentPage.memory.notebook.fromOutside": {
+    "value": "Written after reading outside content"
+  },
+  "agentPage.memory.notebook.saved": {
+    "value": "Notebook saved."
+  },
   "agentPage.memory.learning.title": {
     "value": "How it learns"
   },
@@ -17183,7 +17321,7 @@
     "value": "No MCP servers on {{machine}} yet. Add one there with `claude mcp add --scope user`."
   },
   "agentPage.computer.ownMcp.onlyPairer": {
-    "value": "Only whoever connected {{machine}} turns a server or a key on. You can turn them off."
+    "value": "Only the owner of {{machine}} turns a server or a key on. You can turn them off."
   },
   "agentPage.computer.ownMcp.plan": {
     "value": "Thinks with {{label}}, {{owner}}'s plan: what these servers read goes to that account."
@@ -17202,6 +17340,9 @@
   },
   "agentPage.computer.ownMcp.needs": {
     "value": "Waits for {{names}}"
+  },
+  "agentPage.computer.ownMcp.optional": {
+    "value": "Optional (has a default): {{names}}"
   },
   "agentPage.computer.ownMcp.keys.title": {
     "value": "Vault keys"
@@ -22224,6 +22365,9 @@
   },
   "routines.webhook.hidden": {
     "value": "Only who can change the routine sees its address."
+  },
+  "routines.webhook.nobody": {
+    "value": "Runs started by a call work without the creator's mail, Vault and memory."
   },
   "routines.webhook.methods": {
     "value": "Accepted methods"
@@ -28301,6 +28445,12 @@
   "aiAccounts.page.disconnectNone": {
     "value": "{{computer}} signs out and deletes what it kept of it."
   },
+  "aiAccounts.page.disconnectMoves": {
+    "value": {
+      "one": "{{agents}} moves to {{next}}. {{computer}} signs out and deletes what it kept.",
+      "other": "{{agents}} move to {{next}}. {{computer}} signs out and deletes what it kept."
+    }
+  },
   "aiAccounts.page.disconnected": {
     "value": "{{label}} disconnected."
   },
@@ -29399,6 +29549,54 @@
   },
   "palette.empty": {
     "value": "Nothing for “{{q}}”."
+  },
+  "recents.title": {
+    "value": "Pick up where you left off"
+  },
+  "recents.palette": {
+    "value": "Where you were"
+  },
+  "recents.where.channel": {
+    "value": "Channel"
+  },
+  "recents.where.dm": {
+    "value": "Direct message"
+  },
+  "recents.where.thread": {
+    "value": "Thread in #{{channel}}"
+  },
+  "recents.where.threadDm": {
+    "value": "Thread with {{name}}"
+  },
+  "recents.where.task": {
+    "value": "Task"
+  },
+  "recents.where.file": {
+    "value": "File conversation"
+  },
+  "recents.where.code": {
+    "value": "Code"
+  },
+  "recents.wrote": {
+    "value": "You wrote {{when}}"
+  },
+  "recents.read": {
+    "value": "You read it {{when}}"
+  },
+  "recents.unread": {
+    "value": "New messages"
+  },
+  "recents.wereAt.channel": {
+    "value": "You were in {{name}}"
+  },
+  "recents.wereAt.dm": {
+    "value": "You were talking with {{name}}"
+  },
+  "recents.wereAt.titled": {
+    "value": "You were in “{{name}}”"
+  },
+  "recents.open": {
+    "value": "Open"
   },
   "codeSessions.beta.title": {
     "value": "Coding mode is in beta"
@@ -34773,6 +34971,9 @@
   "connectors.connectedFilter": {
     "value": "Connected"
   },
+  "connectors.setUpFilter": {
+    "value": "To set up"
+  },
   "connectors.suggested": {
     "value": "Suggested for {{org}}"
   },
@@ -38126,6 +38327,9 @@
   },
   "toolNames.label.update_artifact": {
     "value": "Change file in Drive"
+  },
+  "toolNames.label.move_files": {
+    "value": "Move files in Drive"
   },
   "toolNames.label.read_artifact": {
     "value": "Read file in Drive"
@@ -41568,6 +41772,9 @@
   "errors.machine.windowsOneGemini": {
     "value": "On Windows, a computer uses one Gemini account at a time. Remove the other Gemini account from this computer to sign in with this one."
   },
+  "errors.machine.signedInAsGone": {
+    "value": "{{email}} isn't signed in on that computer anymore. Sign in again."
+  },
   "errors.machine.brainUnavailable": {
     "value": "This AI isn't set up on {{computer}} yet. Set it up there, or choose another one."
   },
@@ -41695,7 +41902,7 @@
     "value": "The right hand is part of the workspace and stays out of channels. An @mention reaches it in any of them."
   },
   "errors.rightHand.computer": {
-    "value": "The right hand always uses the workspace's own computer, so another can't be chosen for it. Create an agent to work on this one."
+    "value": "Each person picks where their own right hand works, under Computer on its page."
   },
   "errors.rightHand.updateApp": {
     "value": "This app is too old to apply this card. Update it, or make the change in Settings."
@@ -43187,6 +43394,9 @@
   "devices.detail.offlineDropped": {
     "value": "connection dropped at {{time}}"
   },
+  "devices.detail.offlineElsewhere": {
+    "value": "connected to another workspace"
+  },
   "devices.line.ready": {
     "value": "Agents can use it now."
   },
@@ -43206,10 +43416,10 @@
     "value": "Tasks at once here: {{max}}. Update its app to change that from here."
   },
   "devices.line.tasksNoMemory": {
-    "value": "No room for another task right now: {{gb, number}} GB of memory free. The next one starts when one ends."
+    "value": "No room for another task right now: {{gb, number}} GB of memory free. Another can start once a running task ends or is canceled."
   },
   "devices.line.tasksNoCpu": {
-    "value": "No room for another task right now: the processor is nearly full. The next one starts when it calms down."
+    "value": "The processor is busy right now, so tasks may run slower."
   },
   "devices.line.tasksPushing": {
     "value": "Pushing harder: {{gb, number}} GB of memory free. Your own apps may slow down."
@@ -43235,11 +43445,17 @@
   "devices.line.offlineDropped": {
     "value": "The connection dropped at {{time}}. It reconnects by itself."
   },
+  "devices.line.offlineElsewhere": {
+    "value": "Connected to another workspace. Agents wait for it to come back."
+  },
   "devices.technical.title": {
     "value": "Technical details"
   },
   "devices.technical.doctor": {
     "value": "To see why, run this on it:"
+  },
+  "devices.bringBack": {
+    "value": "To bring it back, run this on it and confirm the code:"
   },
   "devices.reason.locked": {
     "value": "The phone is locked"
@@ -44644,6 +44860,9 @@
   },
   "connect.warning": {
     "value": "Only confirm if you just opened this on your computer."
+  },
+  "connect.movesAway": {
+    "value": "This computer is connected to another workspace. Connecting it here takes it from there."
   },
   "connect.asked": {
     "value": "Asked {{when}}"
@@ -49963,6 +50182,24 @@
   "builtinTools.remember.description": {
     "value": "Saves what it learned: a correction, a preference, a fact."
   },
+  "builtinTools.notebook_read.label": {
+    "value": "Read notebook"
+  },
+  "builtinTools.notebook_read.description": {
+    "value": "Reads its notebook as it is now."
+  },
+  "builtinTools.product_help.label": {
+    "value": "Read the help pages"
+  },
+  "builtinTools.product_help.description": {
+    "value": "Looks up how agentes.chat works in its help pages, to answer questions about the app."
+  },
+  "builtinTools.notebook_write.label": {
+    "value": "Write notebook"
+  },
+  "builtinTools.notebook_write.description": {
+    "value": "Keeps its notebook current: what it is working on and what comes next."
+  },
   "builtinTools.save_how_to.label": {
     "value": "Save how-to"
   },
@@ -50016,6 +50253,12 @@
   },
   "builtinTools.update_artifact.description": {
     "value": "Saves a new version of a file."
+  },
+  "builtinTools.move_files.label": {
+    "value": "Move files"
+  },
+  "builtinTools.move_files.description": {
+    "value": "Puts Drive files in a folder, without posting them."
   },
   "builtinTools.read_spreadsheet.label": {
     "value": "Read spreadsheet"
@@ -51281,6 +51524,9 @@
   "browser.inCard.noField": {
     "value": "No field is selected on the page, so that wasn't typed. Select the field and type again."
   },
+  "browser.inCard.nothingSelected": {
+    "value": "Nothing is selected on the page. Select the text, then copy it."
+  },
   "browser.inCard.goLabel": {
     "value": "Site address"
   },
@@ -51313,6 +51559,18 @@
   },
   "browser.inCard.addNote": {
     "value": "Leave a note"
+  },
+  "browser.inCard.typeHint": {
+    "value": "Codes and passwords go right into the page's field."
+  },
+  "browser.inCard.noteSecret": {
+    "value": "This looks like a code or a password. A note doesn't go into the field: type it right there."
+  },
+  "browser.inCard.typeInPage": {
+    "value": "Type it in the page"
+  },
+  "browser.inCard.sendAnyway": {
+    "value": "Send anyway"
   },
   "browser.now.ready": {
     "value": "Ready on {{computer}}"
@@ -51924,7 +52182,7 @@
     "value": "{{share}} used"
   },
   "referrals.open": {
-    "value": "Refer and earn"
+    "value": "Affiliates"
   },
   "referrals.failed": {
     "value": "Couldn't open it now. Try again in a moment."
