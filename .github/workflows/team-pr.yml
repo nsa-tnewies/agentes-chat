@@ -3,6 +3,10 @@ name: Team checks
 # Our checks for pull requests into team/main. Upstream's own workflows are disabled in this fork (they publish
 # to upstream's registry and need its secrets); see TEAM.md. Standard GitHub-hosted runners only: free on a
 # public repository. Larger runners are billed, so never name one here.
+#
+# Shape (2026-12-03): one "Changes" job reads the diff, then lint, typecheck, build and tests run side by side.
+# A pull request that only touches prose (Markdown, docs/, .team/) skips them. The last job is named
+# "Team checks", the check the rulesets require: it passes when every job before it passed or was skipped.
 on:
   # Pull requests only, so each change is checked once. (On 2026-12-02 GitHub briefly started no pull_request
   # runs for this fork and a push trigger stood in for them; pull_request runs work again since 18:27 UTC.
@@ -23,14 +27,37 @@ defaults:
     shell: bash
 
 jobs:
-  check:
-    name: Team checks
+  changes:
+    name: Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      test_dirs: ${{ steps.diff.outputs.test_dirs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
+      - name: What changed
+        id: diff
+        run: |
+          base="origin/${{ github.base_ref || 'team/main' }}"
+          files=$(git diff --name-only "$base...HEAD")
+          printf '%s\n' "$files"
+          # Prose only: nothing to build or test. Anything else (including this workflow) runs everything.
+          if [ "${{ github.event_name }}" = pull_request ] && [ -n "$files" ] &&
+             ! grep -qvE '(\.md$|^docs/|^\.team/|^LICENSE$|^NOTICE$)' <<<"$files"; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+          # The apps and packages with tests that the pull request touches, one bun test process each.
+          dirs=""
+          for dir in $(grep -E '^(apps|packages)/' <<<"$files" | cut -d/ -f1-2 | sort -u); do
+            [ -d "$dir" ] && git ls-files "$dir" | grep -qE '\.test\.(ts|tsx)$' && dirs="$dirs $dir"
+          done
+          echo "test_dirs=${dirs# }" >> "$GITHUB_OUTPUT"
       # Our own commits add no database migrations: upstream renumbers its migrations, and one of ours would
       # block rolling back to an upstream image. An upstream adoption (sync/* branch) brings upstream's own, and
       # the label "migration-ok" records a team decision to carry one.
@@ -43,16 +70,16 @@ jobs:
             echo "$added"
             exit 1
           fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - name: Cache Bun downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
-      - run: bun install --frozen-lockfile
+
+  lint:
+    name: Lint, boundaries, licences, migration drift
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/team-setup
       - name: Lint and format
         run: bun run lint
       - name: Boundaries
@@ -61,33 +88,71 @@ jobs:
       - name: Dependency licenses
         if: success() || failure()
         run: bun run check:licenses
-      - name: Typecheck
-        if: success() || failure()
-        run: bun run typecheck
-      - name: Build web and server
-        if: success() || failure()
-        run: bun run build
       - name: Migrations are up to date with the schema
         if: success() || failure()
         timeout-minutes: 2
         run: |
           bun run db:generate ci-drift-check
           test -z "$(git status --porcelain -- packages/db/migrations)"
-      # The tests of each app or package the pull request touches, one process each (upstream runs the web's DOM
-      # tests apart from the backend's). The full suite is upstream's; run `bun run ci:local` before a large change.
-      # Skipped on sync/* branches: an adoption brings upstream's own tests, which upstream already ran on that
-      # release. They also print thousands of React "overlapping act() calls" warnings.
-      - name: Tests of what changed
-        if: (success() || failure()) && !startsWith(github.head_ref || github.ref_name, 'sync/')
+
+  typecheck:
+    name: Typecheck
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/team-setup
+      - run: bun run typecheck
+
+  build:
+    name: Build web and server
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/team-setup
+      - run: bun run build
+
+  # The full suite is upstream's; run `bun run ci:local` before a large change. Skipped on sync/* branches: an
+  # adoption brings upstream's own tests, which upstream already ran on that release. They also print thousands
+  # of React "overlapping act() calls" warnings.
+  tests:
+    name: Tests of what changed
+    needs: changes
+    if: needs.changes.outputs.test_dirs != '' && !startsWith(github.head_ref || github.ref_name, 'sync/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/team-setup
+      - env:
+          DIRS: ${{ needs.changes.outputs.test_dirs }}
         run: |
-          base="origin/${{ github.base_ref || 'team/main' }}"
-          dirs=$(git diff --name-only "$base...HEAD" -- apps packages | cut -d/ -f1-2 | sort -u)
           status=0
-          for dir in $dirs; do
-            [ -d "$dir" ] || continue
-            if ! git ls-files "$dir" | grep -qE '\.test\.(ts|tsx)$'; then continue; fi
+          for dir in $DIRS; do
             echo "::group::bun test $dir"
             (bun test "$dir") || { echo "::error::Tests failed in $dir"; status=1; }
             echo "::endgroup::"
           done
           exit $status
+
+  # The required check. Skipped jobs count as passed; a failed or cancelled one fails it.
+  result:
+    name: Team checks
+    needs: [changes, lint, typecheck, build, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            case $r in success|skipped) ;; *) echo "::error::a job ended $r"; exit 1 ;; esac
+          done
+          [ "${{ needs.changes.result }}" = success ] || { echo "::error::Changes did not run"; exit 1; }
