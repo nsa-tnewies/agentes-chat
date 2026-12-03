@@ -46,15 +46,40 @@ or key.
 ## Agents
 
 Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
-push `feat/*` branches and open pull requests; the rules keep them off `team/main` and tags, and a person approves
-every merge. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
+push `feat/*` branches and open pull requests; the rules keep them off `team/main`, and a person approves every
+merge. They tag releases and deploy through **Team release** and the server's deploy key (below), which work
+within limits a person set, never by editing `team/main`. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
 anyone's own Mac.
 
 ## Releases and images
 
-A person with admin rights tags `team/main` as `team-v<upstream version>-team.<n>`, for example
-`team-v0.1.21-team.1`. **Team image** builds the amd64 server image and pushes
-`ghcr.io/nsa-tnewies/chat:0.1.21-team.1`. Deploying it is done by the server's operator, not from here.
+**Team release** (`.github/workflows/team-release.yml`) tags `team/main` as
+`team-v<upstream version>-team.<n>`, for example `team-v0.1.22-team.2`: a person starts it from the Actions
+page, or an agent starts it with the GitHub App's token, with the next `-team.N`. **Team image** then builds
+the amd64 server image and pushes `ghcr.io/nsa-tnewies/chat:0.1.22-team.2`. Never tag by hand with git: the
+workflow checks the version's shape, that the commit is on `team/main` and that the tag is new.
+
+## Deploying
+
+The server pulls the image and restarts itself through a deploy key, so nobody signs in to it. Once, the
+server's operator does three things on the server, as the account that runs docker, from the checkout that
+`docker-compose.yml` uses:
+
+1. Check that `.env` has the two lines `deploy/deploy.sh` requires (its header lists them: the image name the
+   compose file expects, and migrations off on boot).
+2. Make an SSH key pair for releases and keep the private key in the workspace's Vault, as a key named
+   `AGENTES_DEPLOY_KEY`.
+3. Allow that key in the account's `authorized_keys` file, restricted to one command: `scripts/agentes-deploy`
+   from the checkout, with any version, no shell, no forwarding. The exact line is at the top of
+   `scripts/agentes-deploy`.
+
+An agent then deploys from its own user on the server, with the key from the Vault, sending the version and
+the tag's full commit SHA (the **Team release** run prints both):
+
+    ssh -i <key file> -o IdentitiesOnly=yes <account>@127.0.0.1 0.1.22-team.2 <full SHA>
+
+The deploy migrates while the old app still serves, swaps, waits for it to be healthy and, if that fails, goes
+back to the previous image. The agent reports the version the server shows afterwards.
 
 ## Adopting a release
 
