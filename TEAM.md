@@ -13,11 +13,14 @@ migrations, env vars, i18n, ADRs). This file covers only how our team works in t
 
 | Branch | What it is | Who writes |
 | --- | --- | --- |
-| `main` | A plain mirror of upstream's `main` | Only `gh repo sync`; never commit here |
 | `team/main` | The upstream release we run, plus our commits. The default branch | Pull requests only |
 | `feat/<topic>` | One change, from `team/main` | People and agents |
 | `sync/<tag>` | Adopting an upstream release (`.team/sync`) | Whoever adopts it |
 | `upstream/<topic>` | A change offered upstream, from upstream's `main` | A person (see below) |
+
+The fork keeps no copy of upstream's `main`: use the `upstream` remote (`git fetch upstream`). GitHub's "N commits
+behind agentes-chat:main" on `team/main` is expected and never reaches 0, because `team/main` follows upstream's
+**releases**, not its daily `main`. Don't press **Sync fork**; adopt a release with `.team/sync` instead.
 
 ## Making a change
 
@@ -83,9 +86,8 @@ back to the previous image. The agent reports the version the server shows after
 
 ## Adopting a release
 
-`.team/sync v0.1.22` merges the upstream tag into a `sync/v0.1.22` branch, opens the pull request, refreshes the
-`main` mirror and disables any upstream workflow that came with it. Read the release's notes and new
-migrations before approving. We adopt releases when we need them, not every day.
+`.team/sync v0.1.22` merges the upstream tag into a `sync/v0.1.22` branch, opens the pull request and disables
+any upstream workflow that came with it. Read the release's notes and new migrations before approving. We adopt releases when we need them, not every day.
 
 ## Offering a change upstream
 
