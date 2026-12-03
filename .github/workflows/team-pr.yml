@@ -64,10 +64,14 @@ jobs:
       - name: No migrations of our own
         if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'sync/') && !contains(github.event.pull_request.labels.*.name, 'migration-ok')
         run: |
-          added=$(git diff --name-only --diff-filter=A "origin/${{ github.base_ref }}...HEAD" -- packages/db/migrations)
+          added=""
+          for f in $(git diff --name-only --diff-filter=A "origin/${{ github.base_ref }}...HEAD" -- packages/db/migrations); do
+            # Already on team/main: upstream's, brought in by updating a branch such as feat/voice from team/main.
+            [ -n "$(git ls-tree --name-only origin/team/main -- "$f")" ] || added="$added$f"$'\n'
+          done
           if [ -n "$added" ]; then
             echo "::error::This pull request adds migrations; see TEAM.md (label migration-ok overrides):"
-            echo "$added"
+            printf '%s' "$added"
             exit 1
           fi
 
