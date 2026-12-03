@@ -1,12 +1,14 @@
-import { type SignInProvider, useAuthConfig } from "@agenteschat/client";
+import { keys, type Me, type SignInProvider, useAuthConfig } from "@agenteschat/client";
 import { signInRefusalText } from "@agenteschat/client/lib/errors";
 import { Button } from "@agenteschat/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/context";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { AuthShell } from "@/components/AuthLayout";
 import { OpenAppButton, useBackToApp } from "@/components/BackToApp";
+import { useSignInAgain } from "@/hooks/useSignInAgain";
 import { APP_FRONT_LINK, BROWSER_SIGN_IN_PATH } from "@/lib/desktop";
 
 /**
@@ -18,6 +20,8 @@ import { APP_FRONT_LINK, BROWSER_SIGN_IN_PATH } from "@/lib/desktop";
  * back to the app to try again, never the provider once more.
  * `access`: an early-access link's token the app's window had, for the sign-up this makes.
  * `back`: the app takes its link back (`APP_FRONT_LINK`): once done, the page hands the person back to it.
+ * A hand-over the server refuses for this browser's sign-in (none, 401, or older than ten minutes, 403) is not an
+ * expired request: the request is still open, so the page signs this browser in again and comes back here.
  */
 export function DesktopSignInPage({
   provider,
@@ -42,6 +46,8 @@ export function DesktopSignInPage({
   const [code, setCode] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const started = useRef(false);
+  const qc = useQueryClient();
+  const signInAgain = useSignInAgain(qc.getQueryData<Me | null>(keys.me)?.user.email ?? "");
 
   useEffect(() => {
     if (started.current) return;
@@ -77,7 +83,8 @@ export function DesktopSignInPage({
   const confirm = async () => {
     if (!request || working) return;
     setWorking(true);
-    const r = await auth.desktopHandoff(request).catch(() => ({ ok: false }));
+    const r = await auth.desktopHandoff(request).catch(() => ({ ok: false as const, status: 0 }));
+    if (!r.ok && (r.status === 401 || r.status === 403)) return signInAgain();
     setState(r.ok ? "done" : "expired");
   };
 
