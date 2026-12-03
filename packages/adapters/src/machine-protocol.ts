@@ -949,6 +949,11 @@ export interface LocalMcpServerInfo {
   type: "stdio" | "http" | "sse";
   /** `env` (stdio) or `headers` values that are empty or only `${VAR}`: what a Vault key could fill. */
   needs?: string[];
+  /**
+   * Variables it names only as `${VAR:-default}`: nothing is missing, a Vault key would only replace the default. A
+   * runner before this field lists them in `needs`; a server before it ignores it.
+   */
+  optional?: string[];
 }
 
 /** `brain.turn.localMcp`: the servers this turn loads, by name, each with its sealed Vault keys. */
@@ -958,6 +963,11 @@ export interface LocalMcpTurn {
   keyId?: string;
 }
 
+const varNames = (v: unknown): string[] =>
+  Array.isArray(v)
+    ? [...new Set(v.filter((n): n is string => isString(n) && LOCAL_MCP_VAR.test(n)))].slice(0, LOCAL_MCP_LIMITS.needs)
+    : [];
+
 /** `executors.claude.mcpServers` as a runner reported it, checked; anything else is dropped. */
 export function parseLocalMcpServers(v: unknown): LocalMcpServerInfo[] {
   if (!Array.isArray(v)) return [];
@@ -966,13 +976,14 @@ export function parseLocalMcpServers(v: unknown): LocalMcpServerInfo[] {
     if (!isObject(s) || !isString(s.name) || !localMcpNameOk(s.name)) continue;
     if (s.type !== "stdio" && s.type !== "http" && s.type !== "sse") continue;
     if (out.some((x) => x.name === s.name)) continue;
-    const needs = Array.isArray(s.needs)
-      ? [...new Set(s.needs.filter((n): n is string => isString(n) && LOCAL_MCP_VAR.test(n)))].slice(
-          0,
-          LOCAL_MCP_LIMITS.needs,
-        )
-      : [];
-    out.push({ name: s.name, type: s.type, ...(needs.length ? { needs } : {}) });
+    const needs = varNames(s.needs);
+    const optional = varNames(s.optional).filter((n) => !needs.includes(n));
+    out.push({
+      name: s.name,
+      type: s.type,
+      ...(needs.length ? { needs } : {}),
+      ...(optional.length ? { optional } : {}),
+    });
     if (out.length >= LOCAL_MCP_LIMITS.servers) break;
   }
   return out;
@@ -1826,6 +1837,8 @@ export const BROWSER_LIMITS = {
   inputEvents: 100,
   /** A `text` input event (pasted or typed through the app's field). */
   inputText: 10_000,
+  /** The page's selection sent back after copy or cut keys, in UTF-16 units. */
+  copiedText: 256 * 1024,
   /** A `browser.act` command name, and its arguments as JSON characters. */
   command: 64,
   args: 64 * 1024,
@@ -3936,9 +3949,10 @@ export interface MachineReplies {
   /** Events sent to the page. */
   /**
    * `failed`: events the browser didn't confirm (absent when all went through). `nowhere`: text went to a page with
-   * nothing focused that takes it.
+   * nothing focused that takes it. `copied`: the page's selection as copy or cut keys reached it (`copiesSelection`;
+   * empty when nothing was selected, absent from a runner that doesn't read it).
    */
-  "browser.input": { accepted: number; failed?: number; nowhere?: boolean };
+  "browser.input": { accepted: number; failed?: number; nowhere?: boolean; copied?: string };
   /** One answer per command run, in order: fewer than asked when one failed without `tolerate`. */
   "browser.batch": {
     answers: { success: boolean; data: unknown; error?: string; code?: string }[];
@@ -5855,6 +5869,14 @@ const coord = (v: unknown) => {
   const n = finite(v);
   return n !== undefined && Math.abs(n) <= 100_000 ? n : undefined;
 };
+
+/** A key down of C or X with Control or Meta and no Alt: the page's copy or cut, whose selection the runner reads. */
+export const copiesSelection = (e: BrowserInputEvent) =>
+  e.kind === "key" &&
+  e.type === "keyDown" &&
+  /^[cx]$/i.test(e.key) &&
+  ((e.modifiers ?? 0) & 6) !== 0 &&
+  ((e.modifiers ?? 0) & 1) === 0;
 
 /** One `browser.input` event, checked and cut; null when it isn't one (runner side). */
 export function parseBrowserInputEvent(v: unknown): BrowserInputEvent | null {
