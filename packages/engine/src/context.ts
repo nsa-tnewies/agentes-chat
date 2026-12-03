@@ -62,6 +62,7 @@ import { relayedPersonMessage } from "./message-origin";
 import { postedBySql } from "./message-place";
 import { type Message, unreachedNote } from "./messages";
 import { missionBrief } from "./mission-brief";
+import { notebookPrompt } from "./notebook";
 import { handoffGuidance, noticeForOthers, noticeText } from "./notices";
 import { openRequestsBlock, openRequestsOf } from "./open-requests";
 import { parkedOnBlock } from "./parked-asks";
@@ -81,8 +82,8 @@ import {
 } from "./reply-policy";
 import { linePrompt } from "./reporting";
 import { wikiPersonOf } from "./requester";
-import { dmPersonBehind, isRightHand } from "./right-hand";
-import { rightHandPrompt, rightHandTools } from "./right-hand-prompt";
+import { isRightHand, readsAlone, rightHandPerson } from "./right-hand";
+import { rightHandPrompt } from "./right-hand-prompt";
 import { seatPlace } from "./right-hand-seats";
 import { isRoutineRoomKey, type RoutineBrief, routineAccessOf, routineBriefOf, routineReportOf } from "./routine-brief";
 import { WEBHOOK_EVENT, webhookEventText } from "./routine-hooks";
@@ -372,6 +373,9 @@ export function collapseRepeats(entries: { key: string; line: string }[], max: n
 }
 
 const QUIET_TOOLS = [
+  "notebook_read",
+  "product_help",
+  "notebook_write",
   "ask_user",
   "react",
   // The line before slow work (ADR 0207) is in its conversation already.
@@ -841,7 +845,7 @@ export async function buildRunContext(
   // Independent lookups go out together (the database may be remote); org,
   // channel and members come from the per-process cache when enabled.
   const scope = and(eq(messages.orgId, run.orgId), eq(messages.channelId, run.channelId), isNull(messages.deletedAt));
-  const [org, channel, triggerRows, threadInfo, mode, teamMemory] = await Promise.all([
+  const [org, channel, triggerRows, threadInfo, mode, teamMemory, notebook] = await Promise.all([
     getOrgCached(db, run.orgId),
     getChannelCached(db, run.orgId, run.channelId),
     options.trigger
@@ -858,6 +862,8 @@ export async function buildRunContext(
     workspaceMode(db, run.orgId),
     // What people asked every agent to keep (ADR 0167): with the org's context, in the cached prompt.
     teamMemoryForPrompt(db, run.orgId).catch(() => ""),
+    // Its notebook (ADR 0167, addendum of 2026-12-02): the shared page, and in a person's own DM theirs.
+    notebookPrompt(db, { orgId: run.orgId, agentId: agent.id, channelId: run.channelId }).catch(() => null),
   ]);
   const personal = mode === "personal";
   // A range from another channel counts only while everyone here can still see it (re-checked, cached).
@@ -1299,27 +1305,34 @@ export async function buildRunContext(
       };
 
   const capabilities = await options.capabilities;
-  // The right hand's own block (ADR 0137), in place of instructions: read live for the person behind the run.
+  // The right hand's own block (ADR 0137), read live for the person the run is for, then its instructions as any
+  // agent's. It is for who wrote, else the person behind the run (`rightHandPerson`: in a person's own DM a teammate's
+  // reply is still theirs, so the conversation's session goes on; another agent's request; a routine), else nobody,
+  // never a stand-in: its tools then act for no one either (`personBehindCall`).
   const place = isRightHand(agent) ? await seatPlace(db, run) : null;
-  // In a person's own DM, a teammate's message (a reply it was asked for, a follow-up) is still for that person, as
-  // the run is: the same text as their own turns, so the conversation's session goes on.
   // A webhook's run talks to nobody (`fedByWebhook`): it gets the nobody-behind block, not its creator's.
   const talksTo =
-    place && !routineBriefOf(trigger.meta)?.webhook ? (requester ?? (await dmPersonBehind(db, agent, run))) : null;
-  const rightHand =
-    place && talksTo
-      ? await rightHandPrompt(
+    place && !routineBriefOf(trigger.meta)?.webhook ? (requester ?? (await rightHandPerson(db, agent, run))) : null;
+  const rightHand = place
+    ? [
+        await rightHandPrompt(
           { db, ai: options.ai, workspaceComputer: options.workspaceComputer },
           {
             orgId: run.orgId,
             agent,
             personId: talksTo,
-            inDm: channel.kind === "dm",
+            // Only that person's own DM with it: an agents' room or a routine's is no one's to read.
+            inDm: !!talksTo && channel.kind === "dm" && (await readsAlone(db, channel.id, talksTo, agent.id)),
+            inChannel: channel.kind === "channel",
             computer: place.state,
             oneUser: place.oneUser,
           },
-        )
-      : null;
+        ),
+        agent.instructions.trim() ? `# Your instructions\n${agent.instructions.trim()}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+    : null;
   // Most stable first, so prompt-cache prefixes are shared: the rules are the same for every agent with the same
   // tools, the organization's block for every agent of the organization (a breakpoint after it, token-trim B5),
   // the agent's block per agent.
@@ -1397,12 +1410,12 @@ export async function buildRunContext(
         [
           `You are ${agent.name} (@${agent.handle})${agent.role ? `, ${agent.role}` : ""}, ${personal ? "one of this person's AI agents" : "an AI agent of this organization"}.`,
           agent.instructions.trim() ? `# Your instructions\n${agent.instructions.trim()}` : "",
-          // The right hand with nobody behind the run (another agent's message) still keeps to its tools.
-          place ? rightHandTools(place.state, place.oneUser) : "",
         ]
           .filter(Boolean)
           .join("\n\n"),
     },
+    // Changes as the agent writes it: a computer brain reads it on each run's first turn, not in its cached prefix.
+    ...(notebook ? [{ found: true, text: notebook }] : []),
     // Follows the run's tools (the groups loaded for its message, what it may use there): for a computer brain, read
     // once per session.
     ...(capabilities ? [{ conversation: true, refresh: true, text: capabilities }] : []),
@@ -2540,7 +2553,7 @@ export function workspaceComputerText({ billing }: WorkspaceComputer) {
       billing
         ? "Past that: a bigger plan may bring a bigger one (Settings › Plan and billing); another workspace, on its own plan, has its own."
         : "Past that: only whoever runs this server can give it a bigger one."
-    } People may connect their own devices (computers, phones) under Settings › Devices; suggest it when a task needs a phone, a Mac or more power.`,
+    } People may connect their own devices (computers, phones, a server or a VPS) under Settings › Devices; suggest it when a task needs a phone, a Mac or more power.`,
   ].join("\n");
 }
 

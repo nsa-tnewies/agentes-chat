@@ -3630,6 +3630,47 @@ export const ptBR = {
     /** Its "Computador" row where the workspace's computer runs every agent as one OS user: the place is a folder. */
     computerOneUser:
       "Sua pasta e seu navegador no computador do workspace. Ele roda todos os agentes como um só usuário: os comandos de outros agentes ali podem lê-los, e só quem o conectou assume o controle. Um servidor Linux instalado com --system separa cada espaço.",
+    /**
+     * Where the viewer's own right hand works (ADR 0175, amendment of 2026-12-02): the workspace's computer or one they
+     * connected. Only what they ask in their own conversation with it runs there.
+     */
+    place: {
+      /** The picker's name. */
+      label: "Onde o {{name}} trabalha",
+      label_female: "Onde a {{name}} trabalha",
+      /** The option of the workspace's computer. */
+      workspace: "Computador do workspace",
+      workspaceNote: "Seu espaço próprio lá. Só você pode ver ou controlar.",
+      online: "Online",
+      /** A computer of theirs that isn't reachable now (a laptop closed or off the internet). */
+      offline: "Offline agora",
+      /** Who besides the viewer may use a computer of theirs. */
+      onlyYou: "só você usa",
+      people: "compartilhado com quem você escolheu, cujos agentes leem a pasta do {{name}}",
+      people_female: "compartilhado com quem você escolheu, cujos agentes leem a pasta da {{name}}",
+      everyone: "aberto a todos aqui, cujos agentes leem a pasta do {{name}}",
+      everyone_female: "aberto a todos aqui, cujos agentes leem a pasta da {{name}}",
+      /** The row's line while it works on a computer of theirs. */
+      own: "A pasta e o navegador dele no {{computer}}, como o seu usuário. Os agentes que usam o {{computer}} conseguem lê-los, e só o que você pede na conversa de vocês roda lá.",
+      own_female:
+        "A pasta e o navegador dela no {{computer}}, como o seu usuário. Os agentes que usam o {{computer}} conseguem lê-los, e só o que você pede na conversa de vocês roda lá.",
+      /** That computer can't be reached now: the cause and, next to it, the way out (`useWorkspace`). */
+      offlineLine: "O {{computer}} está offline, então o {{name}} não consegue usá-lo até ele voltar.",
+      offlineLine_female: "O {{computer}} está offline, então a {{name}} não consegue usá-lo até ele voltar.",
+      useWorkspace: "Usar o computador do workspace",
+      /** Back on the workspace's computer: the one picked was removed, unpaired or set up differently. */
+      gone: "O {{computer}} foi removido ou mudou, então o {{name}} deixou de usá-lo.",
+      gone_female: "O {{computer}} foi removido ou mudou, então a {{name}} deixou de usá-lo.",
+      /** Back on the workspace's computer: an admin took "own_computers" off the viewer's role. */
+      role: "Seu cargo não inclui mais o computador dos próprios agentes, então o {{name}} deixou de usar o {{computer}}.",
+      role_female:
+        "Seu cargo não inclui mais o computador dos próprios agentes, então a {{name}} deixou de usar o {{computer}}.",
+      saved: "O {{name}} agora trabalha no {{computer}} na conversa de vocês.",
+      saved_female: "A {{name}} agora trabalha no {{computer}} na conversa de vocês.",
+      savedWorkspace: "O {{name}} agora trabalha no computador do workspace.",
+      savedWorkspace_female: "A {{name}} agora trabalha no computador do workspace.",
+      open: "Abrir",
+    },
     powers: {
       title: "Poderes do workspace",
       help: "Só o seu braço direito faz isto.",
@@ -4034,6 +4075,8 @@ export const ptBR = {
     action: "Conectar",
     locked: "Quem conecta a IA de {{name}}: um admin, com uma chave de API, ou {{owner}}, com o próprio plano.",
     lockedAdmins: "Só um admin pode conectar uma IA.",
+    /** The agent's owner is a role: whoever holds it connects the AI too. */
+    lockedRole: "Quem conecta a IA de {{name}}: um admin ou quem tem {{role}}.",
     lockedOwner: "Só o dono do agente conecta um plano para ele.",
     rightHand: {
       computer_away: "{{name}} não consegue responder agora: o computador do plano está fora do ar.",
@@ -7386,6 +7429,19 @@ export const ptBR = {
       playbookNote:
         "Jeitos de trabalhar que guardou para si. Não aparecem na conversa. O que pegou de fora e não voltou a usar vai sozinho para Arquivadas.",
       details: "Detalhes técnicos",
+      /** The agent's notebook (ADR 0167, addendum of 2026-12-02): one Markdown page every conversation of it reads. */
+      notebook: {
+        title: "Caderno",
+        hint: "O que o {{name}} anota para continuar de onde parou. Toda conversa do {{name}} lê esta página.",
+        hint_female: "O que a {{name}} anota para continuar de onde parou. Toda conversa da {{name}} lê esta página.",
+        fromYourDm: "Da sua DM, só você vê",
+        empty: "Nada anotado ainda.",
+        byAgent: "Escrito pelo {{name}} · {{date}}",
+        byAgent_female: "Escrito pela {{name}} · {{date}}",
+        byPerson: "Editado por {{name}} · {{date}}",
+        fromOutside: "Escrito depois de ler conteúdo de fora",
+        saved: "Caderno salvo.",
+      },
       learning: {
         title: "Como aprende",
         fromYou: "Aprende com as suas conversas",
@@ -7550,6 +7606,7 @@ export const ptBR = {
           sse: "Endereço na rede",
         },
         needs: "Espera {{names}}",
+        optional: "Opcional (tem um padrão): {{names}}",
         keys: {
           title: "Chaves do Cofre",
           hint: "Só esse servidor MCP recebe, no ambiente dele: nunca o Claude Code, um arquivo ou um comando. Onde os agentes não trabalham como usuários próprios, um comando decidido do agente ainda consegue ler o ambiente de outro processo, então lá dê chaves só a agentes de confiança.",
@@ -12295,6 +12352,10 @@ export const ptBR = {
       disconnectAgents_other:
         "{{agents}} deixam de pensar com ela. O {{computer}} sai da conta e apaga o que guardava.",
       disconnectNone: "O {{computer}} sai da conta e apaga o que guardava dela.",
+      disconnectMoves_one:
+        "{{agents}} passa a pensar com {{next}}. O {{computer}} sai da conta e apaga o que guardava.",
+      disconnectMoves_other:
+        "{{agents}} passam a pensar com {{next}}. O {{computer}} sai da conta e apaga o que guardava.",
       disconnected: "{{label}} desconectada.",
       useFor: "Usar também para o {{name}}",
       useFor_female: "Usar também para a {{name}}",
@@ -16153,6 +16214,7 @@ export const ptBR = {
       request_folder_access: "Pedir acesso a uma pasta",
       create_artifact: "Criar arquivo no Drive",
       update_artifact: "Alterar arquivo no Drive",
+      move_files: "Mover arquivos no Drive",
       read_artifact: "Ler arquivo do Drive",
       list_artifacts: "Listar arquivos do Drive",
       share_artifact: "Compartilhar arquivo",
@@ -17553,6 +17615,7 @@ export const ptBR = {
         "Este computador ainda não conecta o Claude desse jeito. Atualize o programa do agentes.chat nele, ou use uma chave de API.",
       windowsOneGemini:
         "No Windows, um computador usa uma conta do Gemini por vez. Remova a outra conta do Gemini deste computador para entrar com esta.",
+      signedInAsGone: "{{email}} não está mais conectada naquele computador. Entre de novo.",
       brainUnavailable: "Essa IA ainda não está configurada em {{computer}}. Configure lá, ou escolha outra.",
       offline: "{{name}} está fora do ar agora. Tente de novo quando ele voltar.",
       paused: "{{name}} está pausado: nada novo começa nele até ele ser retomado.",
@@ -17608,8 +17671,7 @@ export const ptBR = {
     rightHand: {
       permanent:
         "O braço direito faz parte do workspace e fica fora dos canais. Uma @menção o chama em qualquer um deles.",
-      computer:
-        "O braço direito sempre usa o computador do próprio workspace, então não dá para escolher outro para ele. Crie um agente para trabalhar neste.",
+      computer: "Cada pessoa escolhe onde o seu braço direito trabalha, em Computador na página dele.",
       updateApp: "Este app é antigo demais para aplicar este card. Atualize o app ou faça a mudança nas Configurações.",
       nobodyNew:
         "Todo mundo deste card já está aqui ou já foi convidado. Descarte o card ou reenvie um convite em Membros e convites.",
@@ -18222,6 +18284,7 @@ export const ptBR = {
       offlineUnresponsive: "parou de responder às {{time}}",
       offlineStopped: "o agentes.chat parou às {{time}}",
       offlineDropped: "a conexão caiu às {{time}}",
+      offlineElsewhere: "conectado a outro workspace",
     },
     line: {
       ready: "Os agentes já podem usá-lo.",
@@ -18242,11 +18305,13 @@ export const ptBR = {
       offlineStopped: "O app agentes.chat parou neste computador às {{time}}. Abra o app de novo.",
       offlineStoppedCli: "O agentes.chat parou neste computador às {{time}}. Inicie de novo nele.",
       offlineDropped: "A conexão caiu às {{time}}. Ela volta sozinha.",
+      offlineElsewhere: "Conectado a outro workspace. Os agentes esperam ele voltar.",
     },
     technical: {
       title: "Detalhes técnicos",
       doctor: "Para ver o motivo, rode isto nele:",
     },
+    bringBack: "Para trazer de volta, rode isto nele e confirme o código:",
     reason: {
       locked: "O celular está bloqueado",
       unauthorized: "A depuração USB ainda não foi permitida para este computador",
@@ -18842,6 +18907,7 @@ export const ptBR = {
     lead: "Confira se o código é o mesmo que aparece no computador.",
     code: "Código",
     warning: "Só confirme se você acabou de abrir isso no seu computador.",
+    movesAway: "Este computador está conectado a outro workspace. Conectar aqui tira ele de lá.",
     asked: "Pediu {{when}}",
     near: "Perto de {{place}}",
     org: "Workspace",
@@ -21082,6 +21148,18 @@ export const ptBR = {
       label: "Lembrar",
       description: "Guarda o que aprendeu: uma correção, uma preferência, um fato.",
     },
+    notebook_read: {
+      label: "Ler o caderno",
+      description: "Lê o próprio caderno como está agora.",
+    },
+    product_help: {
+      label: "Ler as páginas de ajuda",
+      description: "Consulta como o agentes.chat funciona nas páginas de ajuda, para responder perguntas sobre o app.",
+    },
+    notebook_write: {
+      label: "Escrever no caderno",
+      description: "Mantém o caderno em dia: no que está trabalhando e o que vem depois.",
+    },
     save_how_to: {
       label: "Guardar como fazer",
       description: "Guarda como fez algo que deu trabalho descobrir, para reaproveitar depois.",
@@ -21118,6 +21196,10 @@ export const ptBR = {
     update_artifact: {
       label: "Atualizar arquivo",
       description: "Salva uma nova versão de um arquivo.",
+    },
+    move_files: {
+      label: "Mover arquivos",
+      description: "Coloca arquivos do Drive numa pasta, sem postá-los.",
     },
     read_spreadsheet: {
       label: "Ler planilha",
@@ -21784,6 +21866,7 @@ export const ptBR = {
       inputLost: "Isso não chegou à página, então nada foi clicado nem digitado. Tente de novo.",
       noField:
         "Nenhum campo está selecionado na página, então isso não foi digitado. Selecione o campo e digite de novo.",
+      nothingSelected: "Nada está selecionado na página. Selecione o texto e depois copie.",
       goLabel: "Endereço do site",
       goPlaceholder: "Digite um endereço, como loja.com.br",
       go: "Abrir",
