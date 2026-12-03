@@ -17,8 +17,10 @@ on:
 permissions:
   contents: read
 
+# One run per branch: a push run and the pull_request run for the same branch share a group, so the newer one
+# cancels the older. Without this every pull request branch is checked twice.
 concurrency:
-  group: team-checks-${{ github.ref }}
+  group: team-checks-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 defaults:
@@ -78,8 +80,10 @@ jobs:
           test -z "$(git status --porcelain -- packages/db/migrations)"
       # The tests of each app or package the pull request touches, one process each (upstream runs the web's DOM
       # tests apart from the backend's). The full suite is upstream's; run `bun run ci:local` before a large change.
+      # Skipped on sync/* branches: an adoption brings upstream's own tests, which upstream already ran on that
+      # release. They also print thousands of React "overlapping act() calls" warnings.
       - name: Tests of what changed
-        if: success() || failure()
+        if: (success() || failure()) && !startsWith(github.head_ref || github.ref_name, 'sync/')
         run: |
           base="origin/${{ github.base_ref || 'team/main' }}"
           dirs=$(git diff --name-only "$base...HEAD" -- apps packages | cut -d/ -f1-2 | sort -u)
