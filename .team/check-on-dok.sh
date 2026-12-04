@@ -10,6 +10,8 @@ git -C "$src" fetch -q origin "+refs/heads/team/main:refs/remotes/origin/team/ma
 work=$root/pr-$pr
 git -C "$src" worktree remove --force "$work" 2>/dev/null; rm -rf "$work"
 git -C "$src" worktree add -q --detach "$work" "$sha"
+# A relative link to its repository, so the pair works mounted anywhere (the container sees them under /ci).
+echo "gitdir: ../agentes-chat/.git/worktrees/pr-$pr" > "$work/.git"
 log=$root/logs/pr-$pr-${sha:0:9}-$(date -u +%Y%m%dT%H%M%SZ).log
 echo "log: dok:$log"
 
@@ -68,13 +70,12 @@ FROM oven/bun:1.4.4
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 IMAGE
 t0=$SECONDS
-# The worktree mounted at its own path, with its repository: its .git file points there.
 # The steps run as the image's own user, not root: the runner's desktop and terminal tests refuse root. Root in a
 # rootless container is devuser on dok, so the files are handed to bun for the run and back afterwards.
-docker run --rm -i --name "team-check-$pr" --cpus 7 --memory 12g -e CI=true -e WORK="$work" \
+docker run --rm -i --name "team-check-$pr" --cpus 7 --memory 12g -e CI=true -e WORK="/ci/pr-$pr" \
   -e BACKEND=$backend -e WEB=$web -e MOBILE=$mobile -e DESKTOP=$desktop \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
-  -v "$root":"$root" -v team-ci-bun-cache:/home/bun/.bun/install/cache -w "$work" "$img" \
+  -v "$root":/ci -v team-ci-bun-cache:/home/bun/.bun/install/cache -w "/ci/pr-$pr" "$img" \
   bash -c 'chown -R bun:bun "$WORK" /home/bun/.bun; setpriv --reuid=bun --regid=bun --init-groups env HOME=/home/bun bash -s; s=$?; chown -R root:root "$WORK"; exit $s' <<<"$steps" > "$log" 2>&1
 rc=$?
 while read -r line; do note "${line#@@}"; done < <(grep '^@@' "$log")
