@@ -4,8 +4,9 @@ name: Team checks
 # to upstream's registry and need its secrets); see TEAM.md. Standard GitHub-hosted runners only: free on a
 # public repository. Larger runners are billed, so never name one here.
 #
-# Shape (2026-12-03): one "Changes" job reads the diff, then lint, typecheck, build and tests run side by side.
-# A pull request that only touches prose (Markdown, docs/, .team/) skips them. The last job is named
+# Shape (2026-12-04): one "Changes" job reads the diff, then lint, typecheck, build and tests run side by side.
+# A pull request that only touches prose (Markdown, docs/, .team/) skips them. The tests run as upstream's CI runs
+# them (ci.yml: test-backend, test-web, test-apps), for the groups the pull request touches. The last job is named
 # "Team checks", the check the rulesets require: it passes when every job before it passed or was skipped.
 on:
   # Pull requests only, so each change is checked once. (On 2026-12-02 GitHub briefly started no pull_request
@@ -33,7 +34,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
-      test_dirs: ${{ steps.diff.outputs.test_dirs }}
+      backend: ${{ steps.diff.outputs.backend }}
+      web: ${{ steps.diff.outputs.web }}
+      mobile: ${{ steps.diff.outputs.mobile }}
+      desktop: ${{ steps.diff.outputs.desktop }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,12 +58,15 @@ jobs:
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
           fi
-          # The apps and packages with tests that the pull request touches, one bun test process each.
-          dirs=""
-          for dir in $(grep -E '^(apps|packages)/' <<<"$files" | cut -d/ -f1-2 | sort -u); do
-            [ -d "$dir" ] && git ls-files "$dir" | grep -qE '\.test\.(ts|tsx)$' && dirs="$dirs $dir"
-          done
-          echo "test_dirs=${dirs# }" >> "$GITHUB_OUTPUT"
+          # Which of upstream's test groups run, as upstream's ci.yml picks them: a shared change (any package, the
+          # dependencies, the TypeScript settings, this workflow) runs every group. Markdown counts for none.
+          code_files=$(grep -vE '\.md$' <<<"$files" || true)
+          group() { if grep -qE "$2" <<<"$code_files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
+          shared='^(packages/|package\.json$|bun\.lock$|bunfig\.toml$|tsconfig[^/]*\.json$|\.github/workflows/team-pr\.yml$|\.github/actions/team-setup/)'
+          group backend "$shared|^apps/server/"
+          group web "$shared|^apps/web/"
+          group mobile "$shared|^apps/mobile/"
+          group desktop "$shared|^apps/desktop/"
       # Our own commits add no database migrations: upstream renumbers its migrations, and one of ours would
       # block rolling back to an upstream image. An upstream adoption (sync/* branch) brings upstream's own, and
       # the label "migration-ok" records a team decision to carry one.
@@ -123,33 +130,98 @@ jobs:
       - uses: ./.github/actions/team-setup
       - run: bun run build
 
-  # The full suite is upstream's; run `bun run ci:local` before a large change. Skipped on sync/* branches: an
-  # adoption brings upstream's own tests, which upstream already ran on that release. They also print thousands
-  # of React "overlapping act() calls" warnings.
-  tests:
-    name: Tests of what changed
+  # Upstream's test jobs, with its commands, so a suite that passes upstream passes here. They are skipped on
+  # sync/* branches: an adoption brings upstream's own tests, which upstream already ran on that release. Run
+  # `bun run ci:local` before a large change. Why each command is the way it is (upstream's comments in ci.yml):
+  # - Backend: one file after another it took over 30 minutes on one runner, so Bun spreads the files over the
+  #   runner's cores (--parallel) and five runners each take a fifth (--shard). Upstream leaves out the engine's
+  #   subfolders (test/autonomy, test/conformance).
+  # - Web and design system: never in a process with the backend tests (a PGlite database after the DOM files
+  #   sometimes never came up), and on three workers per four cores (busy cores made timer tests flaky).
+  # - Apps: the "new event" dialog tests abort a shared DOM process, so the web shards skip them and they run
+  #   alone; the phone and desktop tests need 20 s per test on a shared runner, not Bun's 5 s.
+  # Upstream's geometry job (a layout check in Chrome over the screens the web tests reach) is not run here.
+  test-backend:
+    name: Test (backend ${{ matrix.shard }}/5)
     needs: changes
-    if: needs.changes.outputs.test_dirs != '' && !startsWith(github.head_ref || github.ref_name, 'sync/')
+    if: needs.changes.outputs.backend == 'true' && !startsWith(github.head_ref || github.ref_name, 'sync/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    env:
+      PATHS: >-
+        packages/engine/test/*.test.ts packages/adapters packages/config packages/db packages/modules
+        packages/providers packages/client packages/i18n packages/tokens packages/setup packages/live apps/server
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/team-setup
-      - env:
-          DIRS: ${{ needs.changes.outputs.test_dirs }}
+      - name: Test
+        timeout-minutes: 25
+        run: bun test --parallel --shard=${{ matrix.shard }}/5 $PATHS 2>&1 | tee test.log
+      - &keep-test-errors
+        name: Failed tests in the summary
+        if: failure()
         run: |
-          status=0
-          for dir in $DIRS; do
-            echo "::group::bun test $dir"
-            (bun test "$dir") || { echo "::error::Tests failed in $dir"; status=1; }
-            echo "::endgroup::"
-          done
-          exit $status
+          { echo '### Failed tests'; echo '```'; grep -E '\(fail\)|error:|Unhandled error' test.log 2>/dev/null | head -80 || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  test-web:
+    name: Test (web ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && !startsWith(github.head_ref || github.ref_name, 'sync/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/team-setup
+      - name: Test (web and design system)
+        timeout-minutes: 25
+        run: |
+          workers=$(( $(nproc) * 3 / 4 )); [ "$workers" -ge 1 ] || workers=1
+          bun test --parallel="$workers" --shard=${{ matrix.shard }}/4 apps/web packages/ui 2>&1 | tee test.log
+      - *keep-test-errors
+
+  test-apps:
+    name: Test (new event dialog, phone, desktop)
+    needs: changes
+    if: >-
+      (needs.changes.outputs.web == 'true' || needs.changes.outputs.mobile == 'true' ||
+      needs.changes.outputs.desktop == 'true') && !startsWith(github.head_ref || github.ref_name, 'sync/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WEB: ${{ needs.changes.outputs.web }}
+      MOBILE: ${{ needs.changes.outputs.mobile }}
+      DESKTOP: ${{ needs.changes.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/team-setup
+      - name: Test (new event dialog, alone)
+        if: env.WEB == 'true'
+        timeout-minutes: 3
+        env:
+          RUN_NEW_EVENT: "1"
+        run: bun test --timeout 20000 apps/web/test/new-event.test.tsx 2>&1 | tee -a test.log
+      - name: Test (phone and desktop apps)
+        if: (success() || failure()) && (env.MOBILE == 'true' || env.DESKTOP == 'true')
+        timeout-minutes: 5
+        run: |
+          paths=()
+          if [ "$MOBILE" = true ]; then paths+=(apps/mobile/test); fi
+          if [ "$DESKTOP" = true ]; then paths+=(apps/desktop/test); fi
+          bun test --timeout 20000 "${paths[@]}" 2>&1 | tee -a test.log
+      - *keep-test-errors
 
   # The required check. Skipped jobs count as passed; a failed or cancelled one fails it.
   result:
     name: Team checks
-    needs: [changes, lint, typecheck, build, tests]
+    needs: [changes, lint, typecheck, build, test-backend, test-web, test-apps]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

@@ -27,7 +27,8 @@ behind agentes-chat:main" on `team/main` is expected and never reaches 0, becaus
 1. Branch from `team/main`, write the change and its tests, and run `bun run lint`, `bun run typecheck` and the
    tests you touched (`bun run ci:local` runs everything).
 2. Open a pull request into `team/main`. **Team checks** run: lint, boundaries, licences, typecheck, build,
-   migration drift and the tests of what changed. One approval from someone else is needed to merge.
+   migration drift, and upstream's tests (run as upstream's CI runs them) for the parts it touches. One approval
+   from someone else is needed to merge.
 3. **No migrations of our own** unless the team decides to carry one (label `migration-ok`). Upstream renumbers
    its migrations as it merges, so one of ours collides on the next release and makes rolling back to an
    upstream image unsafe. Prefer env vars, existing tables and JSON columns.
