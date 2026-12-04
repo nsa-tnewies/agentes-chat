@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Team checks without GitHub Actions (GitHub refuses to run Actions on this fork since 2026-12-04, for good).
+# Runs what .github/workflows/team-pr.yml ran, on dok (the operator's amd64 Linux box, like GitHub's runners), in
+# an oven/bun container at the repository's Bun version, for one pull request's head commit:
+#   .team/check 27            # run, print a PASS/FAIL table, exit non-zero on a failure
+#   .team/check 27 --post     # and set the commit status "Team checks" (the one the team/main ruleset requires)
+#   .team/check 27 --all      # every test suite, whatever the pull request touches
+# The checks are this copy's (.team/check-on-dok.sh), never the pull request's own, so a pull request can't
+# change what it is checked with. --post only sets a result for the commit it tested, and only if the pull
+# request still points at it. The full log stays on dok in ~/team-ci/logs/.
+set -euo pipefail
+repo=nsa-tnewies/agentes-chat
+pr=${1:?usage: .team/check <pull request number> [--post] [--all]}
+shift; post="" all=false
+for a in "$@"; do case $a in --post) post=--post ;; --all) all=true ;; *) echo "unknown: $a" >&2; exit 2 ;; esac; done
+here=$(cd "$(dirname "$0")" && pwd)
+
+read -r sha base head < <(gh pr view "$pr" --repo "$repo" --json headRefOid,baseRefName,headRefName \
+  --jq '"\(.headRefOid) \(.baseRefName) \(.headRefName)"' 2>/dev/null)
+echo "PR #$pr $head -> $base at ${sha:0:9}, checking on dok"
+
+set_status() {
+  [ "$post" = --post ] || return 0
+  now=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid 2>/dev/null)
+  if [ "$1" != pending ] && [ "$now" != "$sha" ]; then
+    echo "PR #$pr moved to ${now:0:9} while ${sha:0:9} was checked: no status set"; return 0
+  fi
+  gh api "repos/$repo/statuses/$sha" -f state="$1" -f context="Team checks" -f description="$2" >/dev/null
+  echo "status: $1 ($2)"
+}
+set_status pending "running on dok"
+
+# The run goes on on dok without this connection (a long SSH session gets dropped); this side polls for its end.
+id="pr-$pr-${sha:0:9}"
+ssh -o BatchMode=yes dok "mkdir -p ~/team-ci/bin ~/team-ci/runs && cat > ~/team-ci/bin/check-on-dok.sh" < "$here/check-on-dok.sh"
+ssh -o BatchMode=yes dok "rm -f ~/team-ci/runs/$id.*; setsid nohup bash -c 'bash ~/team-ci/bin/check-on-dok.sh $pr $sha $base $head $all > ~/team-ci/runs/$id.out 2>&1; echo \$? > ~/team-ci/runs/$id.rc' < /dev/null > /dev/null 2>&1 &"
+shown=0
+while :; do
+  sleep 20
+  out=$(ssh -o BatchMode=yes -o ConnectTimeout=10 dok "cat ~/team-ci/runs/$id.out 2>/dev/null; echo; echo RC=\$(cat ~/team-ci/runs/$id.rc 2>/dev/null)") || continue
+  body=$(sed '$d' <<<"$out" | sed '$d')
+  lines=$(wc -l <<<"$body")
+  [ "$lines" -gt "$shown" ] && { tail -n +"$((shown + 1))" <<<"$body"; shown=$lines; }
+  rc=$(tail -1 <<<"$out"); rc=${rc#RC=}
+  [ -n "$rc" ] && break
+done
+status=$rc
+summary=$(grep '^SUMMARY ' <<<"$body" | tail -1); summary=${summary#SUMMARY }
+if [ "$status" -eq 0 ]; then set_status success "${summary:0:140}"; else set_status failure "${summary:0:140}"; fi
+exit "$status"
