@@ -26,9 +26,8 @@ behind agentes-chat:main" on `team/main` is expected and never reaches 0, becaus
 
 1. Branch from `team/main`, write the change and its tests, and run `bun run lint`, `bun run typecheck` and the
    tests you touched (`bun run ci:local` runs everything).
-2. Open a pull request into `team/main`. It needs the status **Team checks**, which `.team/check` sets (below):
-   lint, boundaries, licences, typecheck, build, migration drift and upstream's tests for the parts it touches.
-   One approval from someone else is needed to merge.
+2. Open a pull request into `team/main`. No automated checks run (GitHub refuses Actions on this fork since
+   2026-12-04), so run lint, typecheck and the tests you touched yourself before asking for review.
 3. **No migrations of our own** unless the team decides to carry one (label `migration-ok`). Upstream renumbers
    its migrations as it merges, so one of ours collides on the next release and makes rolling back to an
    upstream image unsafe. Prefer env vars, existing tables and JSON columns.
@@ -37,26 +36,6 @@ Develop on your own machine: `bun install`, `cp .env.example .env`, a Postgres o
 (`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=dev pgvector/pgvector:0.8.7-pg18`), then `bun run dev`
 ([CONTRIBUTING.md](CONTRIBUTING.md)). Use your own model keys or the fake provider; never a production database
 or key.
-
-## Checks
-
-GitHub refuses to run Actions on this fork (since 2026-12-04, for good), so nothing runs on GitHub's side and the
-workflows in `.github/workflows` are only a record. The checks run on **dok**, the operator's amd64 Linux machine,
-in an `oven/bun` container at the repository's Bun version (7 of its 8 cores, 12 GB):
-
-    .team/check 27            # check pull request #27's head commit; PASS/FAIL table, non-zero exit on a failure
-    .team/check 27 --post     # and set its commit status "Team checks", which team/main's ruleset requires
-    .team/check 27 --all      # every test suite, whatever the pull request touches
-
-- It runs what the old **Team checks** workflow did: the migration rule, lint, boundaries, licences, migration
-  drift, typecheck, build, then upstream's test commands for the groups the pull request touches (a package,
-  `package.json`, `bun.lock`, `bunfig.toml` or `tsconfig*.json` counts for all; Markdown for none). Prose-only
-  pull requests skip the build and tests; `sync/*` branches skip the tests (upstream ran them on that release).
-- The checks are the copy in your checkout of `team/main`, never the pull request's own.
-- `--post` sets a result only for the commit it tested, and only if the pull request still points at it. Run it
-  from a Mac signed in to `gh` as someone with write access. People and agents may post (operator, 2026-12-04);
-  never set "Team checks" by hand or any other way.
-- Each run's full log stays on dok in `~/team-ci/logs/`; the work folders are `~/team-ci/pr-<n>`.
 
 ## Which app gets a change
 
@@ -77,7 +56,7 @@ anyone's own Mac.
 
 ## Releases and images
 
-GitHub can't run the Team release and Team image workflows any more (see Checks), so a release is a script, run
+GitHub can't run the Team release and Team image workflows any more (GitHub refuses Actions on this fork since 2026-12-04), so a release is a script, run
 from a Mac signed in to `gh` with `write:packages` (`gh auth refresh -h github.com -s write:packages`, once):
 
     .team/release 0.1.23-team.4             # build team/main's tip on dok, push the image, then tag it
