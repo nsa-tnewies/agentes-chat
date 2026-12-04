@@ -1,7 +1,7 @@
 # Team fork of agentes.chat
 
 This is the [nsa-tnewies](https://github.com/nsa-tnewies) team's fork of
-[agentes.chat](https://github.com-agentes-chat/agentes-chat) by AGENTESCHAT, LLC: what our own server runs, plus
+[agentes.chat](https://github.com/agentes-chat/agentes-chat) by AGENTESCHAT, LLC: what our own server runs, plus
 the changes we build for it. It is not an official agentes.chat build. The code is AGPL-3.0-only
 ([LICENSE](LICENSE), [NOTICE](NOTICE)), and the name and logo stay theirs ([TRADEMARKS.md](TRADEMARKS.md)), so
 our image has a neutral name.
@@ -13,11 +13,14 @@ migrations, env vars, i18n, ADRs). This file covers only how our team works in t
 
 | Branch | What it is | Who writes |
 | --- | --- | --- |
-| `main` | A plain mirror of upstream's `main` | Only `gh repo sync`; never commit here |
 | `team/main` | The upstream release we run, plus our commits. The default branch | Pull requests only |
 | `feat/<topic>` | One change, from `team/main` | People and agents |
 | `sync/<tag>` | Adopting an upstream release (`.team/sync`) | Whoever adopts it |
 | `upstream/<topic>` | A change offered upstream, from upstream's `main` | A person (see below) |
+
+The fork keeps no copy of upstream's `main`: use the `upstream` remote (`git fetch upstream`). GitHub's "N commits
+behind agentes-chat:main" on `team/main` is expected and never reaches 0, because `team/main` follows upstream's
+**releases**, not its daily `main`. Don't press **Sync fork**; adopt a release with `.team/sync` instead.
 
 ## Making a change
 
@@ -30,14 +33,14 @@ migrations, env vars, i18n, ADRs). This file covers only how our team works in t
    upstream image unsafe. Prefer env vars, existing tables and JSON columns.
 
 Develop on your own machine: `bun install`, `cp .env.example .env`, a Postgres of your own with pgvector
-(`docker run -d -p 5432:5433 -e POSTGRES_PASSWORD=dev pgvector/pgvector:0.8.7-pg18`), then `bun run dev`
+(`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=dev pgvector/pgvector:0.8.7-pg18`), then `bun run dev`
 ([CONTRIBUTING.md](CONTRIBUTING.md)). Use your own model keys or the fake provider; never a production database
 or key.
 
 ## Which app gets a change
 
 | Client | Gets our change? |
-| --- | --- | |
+| --- | --- | --- |
 | Server, API, jobs | Yes, through our image |
 | Web app | Yes: the image serves it |
 | Desktop app (Mac, Windows) | Yes for the web UI: the official app loads the site from our server. Its native parts stay upstream's |
@@ -46,7 +49,16 @@ or key.
 ## Agents
 
 Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
-push `feat/*` branches and open pull requests; the switch and use the GitHub App's token, with the next `-team.N`. **Team image** then builds
+push `feat/*` branches and open pull requests; the rules keep them off `team/main`, and a person approves every
+merge. They tag releases through **Team release** (below), within limits a person set, never by editing
+`team/main`; deploys stay with the server's operator. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
+anyone's own Mac.
+
+## Releases and images
+
+**Team release** (`.github/workflows/team-release.yml`) tags `team/main` as
+`team-v<upstream version>-team.<n>`, for example `team-v0.1.22-team.2`: a person starts it from the Actions
+page, or an agent starts it with the GitHub App's token, with the next `-team.N`. **Team image** then builds
 the amd64 server image and pushes `ghcr.io/nsa-tnewies/chat:0.1.22-team.2`. Never tag by hand with git: the
 workflow checks the version's shape, that the commit is on `team/main` and that the tag is new.
 
@@ -54,7 +66,8 @@ workflow checks the version's shape, that the commit is on `team/main` and that 
 
 `ghcr.io/nsa-tnewies/chat:<version>` is deployed by the server's operator, who pulls the image and restarts
 the server. Upstream's `deploy/deploy.sh` does it on a server that runs `docker-compose.yml` from a checkout
-of this repository (it migrates, swaps, waits for health and calls the deploy key it accepts. Agents never deploy.
+of this repository (it migrates, swaps, waits for health and rolls back on failure); its header lists the two
+lines `.env` needs and the deploy key it accepts. Agents never deploy.
 
 ## Adopting a release
 
@@ -64,6 +77,6 @@ any upstream workflow that came with it. Read the release's notes and new migrat
 ## Offering a change upstream
 
 Upstream takes outside pull requests under its [CLA](CLA.md), which also lets AGENTESCHAT, LLC license the code
-commercially. Open an issue or discussion there before a large change. Put the change on a upstream's
+commercially. Open an issue or discussion there before a large change. Put the change on a branch from upstream's
 `main` with commits a **person** authored: the CLA can't be accepted for a commit an agent made under its own
 account. Once upstream ships it, drop our copy at the next adoption.
