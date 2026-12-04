@@ -63,11 +63,12 @@ apps=(); [ "$MOBILE" = true ] && apps+=(apps/mobile/test); [ "$DESKTOP" = true ]
 true
 STEPS
 )
-# oven/bun at the repository's version, plus git (the boundaries and drift checks list files with it).
-img=team-ci-bun:1.4.4
+# oven/bun at the repository's version, plus git (the boundaries and drift checks list files with it) and python3
+# (the desktop helper's own tests), as GitHub's runners have. A new tool means a new tag here.
+img=team-ci-bun:1.4.4-2
 docker image inspect "$img" >/dev/null 2>&1 || docker build -q -t "$img" - >/dev/null <<'IMAGE'
 FROM oven/bun:1.4.4
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates python3 && rm -rf /var/lib/apt/lists/*
 IMAGE
 t0=$SECONDS
 # The steps run as the image's own user, not root: the runner's desktop and terminal tests refuse root. Root in a

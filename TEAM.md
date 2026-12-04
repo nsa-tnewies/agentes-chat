@@ -54,7 +54,8 @@ in an `oven/bun` container at the repository's Bun version (7 of its 8 cores, 12
   pull requests skip the build and tests; `sync/*` branches skip the tests (upstream ran them on that release).
 - The checks are the copy in your checkout of `team/main`, never the pull request's own.
 - `--post` sets a result only for the commit it tested, and only if the pull request still points at it. Run it
-  from a Mac signed in to `gh` as someone with write access. Never set "Team checks" by hand.
+  from a Mac signed in to `gh` as someone with write access. People and agents may post (operator, 2026-12-04);
+  never set "Team checks" by hand or any other way.
 - Each run's full log stays on dok in `~/team-ci/logs/`; the work folders are `~/team-ci/pr-<n>`.
 
 ## Which app gets a change
