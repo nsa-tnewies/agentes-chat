@@ -71,12 +71,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 IMAGE
 t0=$SECONDS
 # The steps run as the image's own user, not root: the runner's desktop and terminal tests refuse root. Root in a
-# rootless container is devuser on dok, so /ci (dok's ~/team-ci, private to devuser) is handed to bun for the run and back afterwards.
+# rootless container is devuser on dok, so the repository and work folder (private to devuser on dok) are handed to bun for the run and back afterwards.
 docker run --rm -i --name "team-check-$pr" --cpus 7 --memory 12g -e CI=true -e WORK="/ci/pr-$pr" \
   -e BACKEND=$backend -e WEB=$web -e MOBILE=$mobile -e DESKTOP=$desktop \
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
-  -v "$root":/ci -v team-ci-bun-cache:/home/bun/.bun/install/cache -w "/ci/pr-$pr" "$img" \
-  bash -c 'chown -R bun:bun /ci /home/bun/.bun; setpriv --reuid=bun --regid=bun --init-groups env HOME=/home/bun bash -s; s=$?; chown -R root:root /ci; exit $s' <<<"$steps" > "$log" 2>&1
+  -v "$src":/ci/agentes-chat -v "$work":"/ci/pr-$pr" -v team-ci-bun-cache:/home/bun/.bun/install/cache -w "/ci/pr-$pr" "$img" \
+  bash -c 'chown -R bun:bun /ci/agentes-chat "$WORK" /home/bun/.bun; setpriv --reuid=bun --regid=bun --init-groups env HOME=/home/bun bash -s; s=$?; chown -R root:root /ci/agentes-chat "$WORK"; exit $s' <<<"$steps" > "$log" 2>&1
 rc=$?
 while read -r line; do note "${line#@@}"; done < <(grep '^@@' "$log")
 grep -q '^@@FAIL' "$log" && failed=1
