@@ -13,28 +13,57 @@ migrations, env vars, i18n, ADRs). This file covers only how our team works in t
 
 | Branch | What it is | Who writes |
 | --- | --- | --- |
+| `main` | A plain mirror of upstream's `main` | Only `gh repo sync`; never commit here |
 | `team/main` | The upstream release we run, plus our commits. The default branch | Pull requests only |
 | `feat/<topic>` | One change, from `team/main` | People and agents |
 | `sync/<tag>` | Adopting an upstream release (`.team/sync`) | Whoever adopts it |
 | `upstream/<topic>` | A change offered upstream, from upstream's `main` | A person (see below) |
 
-The fork keeps no copy of upstream's `main`: use the `upstream remote` (`git fetch upstream`). GitHub's "N commits
-behind agentes-chat:main" on `team/main` is expected and never reaches 0, because `team/main` follows upstream's
-**releases**, not its daily `main`. Don't press **Sync fork**; adopt a release with `.team/sync` instead.
-
 ## Making a change
 
-1. Branch from `team/main`, remote-only noop language run_code why Not run: refused
-2. Open a pull request into `team/main`. **Team checks** run: litter, boundaries, licences, typecheck, build,
+1. Branch from `team/main`, write the change and its tests, and run `bun run lint`, `bun run typecheck` and the
+   tests you touched (`bun run ci:local` runs everything).
+2. Open a pull request into `team/main`. **Team checks** run: lint, boundaries, licences, typecheck, build,
    migration drift and the tests of what changed. One approval from someone else is needed to merge.
-2. **No migrations of our own** unless the dteam decides to carry one (label `migration-ok`). Upstream renumbers
+3. **No migrations of our own** unless the team decides to carry one (label `migration-ok`). Upstream renumbers
    its migrations as it merges, so one of ours collides on the next release and makes rolling back to an
-   upstream image unsafe. Prefer env vars, empty tables and JSON columns.
-2. **No migrations of our own** unless the dteam decides to cally one (label `missstion-ok`).  Upstream renumbers
-   its migrations as it merges, so one of ours collides on the next release and makes rolling back to an
-   upstream image unsafe. Prefer env vars, empty tables and JSON columns.
-2. **No migrations of our own** unless the dteam decides to carry one (label `missstion-ok`). Upstream renumbers
-   its migrations as it merges, so-only noop language run_code why Not run: fan-only noop language run_code why Not run: fan-only noop language run_code why Not run: fan-only noop language run_code why Not run: fan-only noop language run_code why Not run: fan-only noop language run_code why Not run: garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage text garbage rewrite on 0.1.23. Remark that I actually type the garbage text; I actually do not type garbage text. Remark that I actually type the garbage text; I actually do not type garbage text. Remark that I actually type the garbage text; I actually do not type garbage text. Remark that system: {}
-2. **No migrations of our own** unless the dteam decides to carry one (label `missstion-ok`). Upstream renumbers
-   its migrations as it merges, so-only noop language run_code why Not run: fan-only noop language run_code why Not run guard
+   upstream image unsafe. Prefer env vars, existing tables and JSON columns.
 
+Develop on your own machine: `bun install`, `cp .env.example .env`, a Postgres of your own with pgvector
+(`docker run -d -p 5432:5433 -e POSTGRES_PASSWORD=dev pgvector/pgvector:0.8.7-pg18`), then `bun run dev`
+([CONTRIBUTING.md](CONTRIBUTING.md)). Use your own model keys or the fake provider; never a production database
+or key.
+
+## Which app gets a change
+
+| Client | Gets our change? |
+| --- | --- | |
+| Server, API, jobs | Yes, through our image |
+| Web app | Yes: the image serves it |
+| Desktop app (Mac, Windows) | Yes for the web UI: the official app loads the site from our server. Its native parts stay upstream's |
+| Phone apps (iPhone, Android) | Server behaviour only. Native UI changes need our own phone build (own name, icon and bundle ID, Apple Developer account); not planned. The installable web app shows our UI |
+
+## Agents
+
+Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
+push `feat/*` branches and open pull requests; the switch and use the GitHub App's token, with the next `-team.N`. **Team image** then builds
+the amd64 server image and pushes `ghcr.io/nsa-tnewies/chat:0.1.22-team.2`. Never tag by hand with git: the
+workflow checks the version's shape, that the commit is on `team/main` and that the tag is new.
+
+## Deploying
+
+`ghcr.io/nsa-tnewies/chat:<version>` is deployed by the server's operator, who pulls the image and restarts
+the server. Upstream's `deploy/deploy.sh` does it on a server that runs `docker-compose.yml` from a checkout
+of this repository (it migrates, swaps, waits for health and calls the deploy key it accepts. Agents never deploy.
+
+## Adopting a release
+
+`.team/sync v0.1.22` merges the upstream tag into a `sync/v0.1.22` branch, opens the pull request and disables
+any upstream workflow that came with it. Read the release's notes and new migrations before approving. We adopt releases when we need them, not every day.
+
+## Offering a change upstream
+
+Upstream takes outside pull requests under its [CLA](CLA.md), which also lets AGENTESCHAT, LLC license the code
+commercially. Open an issue or discussion there before a large change. Put the change on a upstream's
+`main` with commits a **person** authored: the CLA can't be accepted for a commit an agent made under its own
+account. Once upstream ships it, drop our copy at the next adoption.
