@@ -3,6 +3,10 @@
 set -uo pipefail
 pr=$1 sha=$2 base=$3 head=$4 all=${5:-false}
 root=~/team-ci; mkdir -p "$root/logs"
+# A run stopped mid-way leaves its folders with the container's test user: take them back first.
+if [ -n "$(find "$root" -maxdepth 2 ! -user "$(id -u)" -print -quit 2>/dev/null)" ]; then
+  docker run --rm -v "$root":/ci oven/bun:1.4.4 chown -R root:root /ci
+fi
 src=$root/agentes-chat
 [ -d "$src/.git" ] || git clone -q --filter=blob:none https://github.com/nsa-tnewies/agentes-chat.git "$src"
 git -C "$src" fetch -q origin "+refs/heads/team/main:refs/remotes/origin/team/main" "+refs/heads/$base:refs/remotes/origin/$base" "+refs/pull/$pr/head:refs/pr/$pr"
