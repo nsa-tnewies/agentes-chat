@@ -3420,6 +3420,24 @@
     "computerNoHomeServer": "Noch kein Browser. Richte <guide>diesen Server als Computer der Agenten</guide> ein, damit er einen bekommt.",
     "addComputer": "Computer hinzufügen",
     "computerOneUser": "Dein eigener Ordner und Browser auf dem Computer des Workspace. Er führt alle Agenten als einen einzigen Benutzer aus: Befehle anderer Agenten dort können sie lesen, und nur wer ihn verbunden hat, übernimmt die Steuerung. Ein Linux-Server, der mit --system eingerichtet wurde, hält jeden Platz getrennt.",
+    "place": {
+      "label": "Wo {{name}} arbeitet",
+      "workspace": "Computer des Workspace",
+      "workspaceNote": "Dein eigener Platz dort. Nur du kannst zusehen oder steuern.",
+      "online": "Online",
+      "offline": "Gerade offline",
+      "onlyYou": "nur du nutzt ihn",
+      "people": "geteilt mit Personen, die du gewählt hast. Ihre Agenten können den Ordner von {{name}} lesen",
+      "everyone": "offen für alle hier. Ihre Agenten können den Ordner von {{name}} lesen",
+      "own": "Eigener Ordner und Browser auf {{computer}}, als dein Benutzer. Agenten, die {{computer}} nutzen, können sie lesen, und nur was du in eurem Gespräch fragst, läuft dort.",
+      "offlineLine": "{{computer}} ist offline, deshalb kann {{name}} ihn erst nutzen, wenn er zurück ist.",
+      "useWorkspace": "Computer des Workspace nutzen",
+      "gone": "{{computer}} wurde entfernt oder geändert, deshalb nutzt {{name}} ihn nicht mehr.",
+      "role": "Deine Rolle umfasst die Computer deiner eigenen Agenten nicht mehr, deshalb nutzt {{name}} {{computer}} nicht mehr.",
+      "saved": "{{name}} arbeitet in eurem Gespräch jetzt auf {{computer}}.",
+      "savedWorkspace": "{{name}} arbeitet jetzt auf dem Computer des Workspace.",
+      "open": "Öffnen"
+    },
     "powers": {
       "title": "Workspace-Befugnisse",
       "help": "Das kann nur deine rechte Hand.",
@@ -3784,6 +3802,7 @@
     "action": "Verbinden",
     "locked": "Wer die KI von {{name}} verbindet: ein Admin, mit einem API-Schlüssel, oder {{owner}}, mit dem eigenen Abo.",
     "lockedAdmins": "Nur ein Admin kann eine KI verbinden.",
+    "lockedRole": "Wer die KI von {{name}} verbindet: ein Admin oder Personen mit der Rolle {{role}}.",
     "lockedOwner": "Nur die Person, der der Agent gehört, verbindet ein Abo für ihn.",
     "rightHand": {
       "computer_away": "{{name}} kann gerade nicht antworten: Der Computer, auf dem das Abo angemeldet ist, ist nicht erreichbar.",
@@ -6849,6 +6868,16 @@
       "playbook": "So arbeitet {{name}}",
       "playbookNote": "Arbeitsweisen, die es für sich behält. Sie erscheinen nicht im Chat. Was es von außen aufgenommen und nie wieder genutzt hat, landet von selbst unter Archiviert.",
       "details": "Technische Details",
+      "notebook": {
+        "title": "Notizbuch",
+        "hint": "Was {{name}} notiert, um dort weiterzumachen, wo es aufgehört hat. Jedes Gespräch von {{name}} liest diese Seite.",
+        "fromYourDm": "Aus deiner DM, nur du siehst es",
+        "empty": "Noch nichts notiert.",
+        "byAgent": "Geschrieben von {{name}} · {{date}}",
+        "byPerson": "Bearbeitet von {{name}} · {{date}}",
+        "fromOutside": "Geschrieben nach dem Lesen von Inhalten von außen",
+        "saved": "Notizbuch gespeichert."
+      },
       "learning": {
         "title": "So lernt es",
         "fromYou": "Lernt aus deinen Unterhaltungen",
@@ -6998,6 +7027,7 @@
           "sse": "Adresse im Netzwerk"
         },
         "needs": "Wartet auf {{names}}",
+        "optional": "Optional (hat einen Standardwert): {{names}}",
         "keys": {
           "title": "Vault-Schlüssel",
           "hint": "Nur dieser MCP-Server bekommt sie, in seiner eigenen Umgebung: nie Claude Code, eine Datei oder ein Befehl. Wo Agenten nicht als eigene Benutzer arbeiten, kann ein entschlossener Befehl des Agenten trotzdem die Umgebung eines anderen Prozesses lesen. Gib Schlüssel dort also nur Agenten, denen du vertraust.",
@@ -11683,6 +11713,8 @@
       "disconnectAgents_one": "{{agents}} denkt nicht mehr damit. {{computer}} meldet sich ab und löscht, was gespeichert war.",
       "disconnectAgents_other": "{{agents}} denken nicht mehr damit. {{computer}} meldet sich ab und löscht, was gespeichert war.",
       "disconnectNone": "{{computer}} meldet sich ab und löscht, was davon gespeichert war.",
+      "disconnectMoves_one": "{{agents}} wechselt zu {{next}}. {{computer}} meldet sich ab und löscht, was gespeichert war.",
+      "disconnectMoves_other": "{{agents}} wechseln zu {{next}}. {{computer}} meldet sich ab und löscht, was gespeichert war.",
       "disconnected": "{{label}} getrennt.",
       "useFor": "Auch für {{name}} verwenden",
       "useForMenu": "Verwenden für…",
@@ -15598,6 +15630,7 @@
       "request_folder_access": "Ordner anfragen",
       "create_artifact": "Datei in Drive erstellen",
       "update_artifact": "Datei in Drive ändern",
+      "move_files": "Dateien in Drive verschieben",
       "read_artifact": "Datei in Drive lesen",
       "list_artifacts": "Dateien in Drive auflisten",
       "share_artifact": "Datei teilen",
@@ -17003,6 +17036,7 @@
       "proxySourceGone": "Die Nachricht mit der Adresse des Proxys ist weg. Sende sie noch einmal.",
       "accountMethodUnsupported": "Dieser Computer kann Claude noch nicht auf diese Weise verbinden. Aktualisiere das agentes.chat-Programm darauf oder verwende einen API-Schlüssel.",
       "windowsOneGemini": "Unter Windows nutzt ein Computer jeweils nur ein Gemini-Konto. Entferne das andere Gemini-Konto von diesem Computer, um dich mit diesem anzumelden.",
+      "signedInAsGone": "{{email}} ist auf diesem Computer nicht mehr angemeldet. Melde dich erneut an.",
       "brainUnavailable": "Diese KI ist auf {{computer}} noch nicht eingerichtet. Richte sie dort ein oder wähle eine andere.",
       "offline": "{{name}} ist gerade offline. Versuch es noch einmal, sobald er wieder da ist.",
       "paused": "{{name}} ist pausiert: Darauf startet nichts Neues, bis er fortgesetzt wird.",
@@ -17053,7 +17087,7 @@
     },
     "rightHand": {
       "permanent": "Die rechte Hand gehört zum Workspace und bleibt außerhalb der Kanäle. Eine @Erwähnung erreicht sie in jedem davon.",
-      "computer": "Die rechte Hand nutzt immer den eigenen Computer des Workspace, daher lässt sich kein anderer für sie wählen. Erstelle einen Agenten, um auf diesem zu arbeiten.",
+      "computer": "Jede Person wählt selbst, wo ihre rechte Hand arbeitet, unter Computer auf ihrer Seite.",
       "updateApp": "Diese App ist zu alt, um diese Karte anzuwenden. Aktualisiere sie oder nimm die Änderung in den Einstellungen vor.",
       "nobodyNew": "Alle auf dieser Karte sind schon dabei oder schon eingeladen. Verwirf die Karte oder sende eine Einladung unter Mitglieder und Einladungen erneut."
     },
@@ -17642,7 +17676,8 @@
       "lastSeen": "zuletzt gesehen {{time}}",
       "offlineUnresponsive": "antwortet nicht mehr seit {{time}}",
       "offlineStopped": "agentes.chat beendet um {{time}}",
-      "offlineDropped": "Verbindung abgebrochen um {{time}}"
+      "offlineDropped": "Verbindung abgebrochen um {{time}}",
+      "offlineElsewhere": "mit einem anderen Workspace verbunden"
     },
     "line": {
       "ready": "Agenten können es jetzt nutzen.",
@@ -17660,12 +17695,14 @@
       "offlineUnresponsive": "Antwortet seit {{time}} nicht mehr, vielleicht kein Internet oder überlastet. Prüfe, ob er an und online ist.",
       "offlineStopped": "Die agentes.chat-App wurde um {{time}} auf diesem Computer beendet. Öffne die App wieder.",
       "offlineStoppedCli": "agentes.chat wurde um {{time}} auf diesem Computer beendet. Starte es dort neu.",
-      "offlineDropped": "Die Verbindung brach um {{time}} ab. Sie verbindet sich von selbst neu."
+      "offlineDropped": "Die Verbindung brach um {{time}} ab. Sie verbindet sich von selbst neu.",
+      "offlineElsewhere": "Mit einem anderen Workspace verbunden. Agenten warten, bis es zurück ist."
     },
     "technical": {
       "title": "Technische Details",
       "doctor": "Um den Grund zu sehen, führe dort das aus:"
     },
+    "bringBack": "Um ihn zurückzuholen, führe dort das aus und bestätige den Code:",
     "reason": {
       "locked": "Das Handy ist gesperrt",
       "unauthorized": "USB-Debugging ist für diesen Computer noch nicht zugelassen",
@@ -18226,6 +18263,7 @@
     "lead": "Prüf, ob der Code derselbe ist, der auf dem Computer angezeigt wird.",
     "code": "Code",
     "warning": "Bestätige nur, wenn du das gerade auf deinem Computer geöffnet hast.",
+    "movesAway": "Dieser Computer ist mit einem anderen Workspace verbunden. Wenn du ihn hier verbindest, wird er dort getrennt.",
     "asked": "Angefragt {{when}}",
     "near": "In der Nähe von {{place}}",
     "org": "Workspace",
@@ -20316,6 +20354,18 @@
       "label": "Merken",
       "description": "Speichert, was er gelernt hat: eine Korrektur, eine Vorliebe, einen Fakt."
     },
+    "notebook_read": {
+      "label": "Notizbuch lesen",
+      "description": "Liest sein Notizbuch, wie es gerade ist."
+    },
+    "product_help": {
+      "label": "Hilfeseiten lesen",
+      "description": "Schlägt in den Hilfeseiten nach, wie agentes.chat funktioniert, um Fragen zur App zu beantworten."
+    },
+    "notebook_write": {
+      "label": "Notizbuch schreiben",
+      "description": "Hält sein Notizbuch aktuell: woran es arbeitet und was als Nächstes kommt."
+    },
     "save_how_to": {
       "label": "Anleitung speichern",
       "description": "Speichert, wie er etwas Kniffliges geschafft hat, um es beim nächsten Mal wiederzuverwenden."
@@ -20351,6 +20401,10 @@
     "update_artifact": {
       "label": "Datei aktualisieren",
       "description": "Speichert eine neue Version einer Datei."
+    },
+    "move_files": {
+      "label": "Dateien verschieben",
+      "description": "Legt Drive-Dateien in einen Ordner, ohne sie zu posten."
     },
     "read_spreadsheet": {
       "label": "Tabelle lesen",
@@ -20967,6 +21021,7 @@
       "pasteBlocked": "Dein Browser hat die Seite nicht lesen lassen, was du kopiert hast. Nutze {{keys}} auf der Seite.",
       "inputLost": "Das ist nicht auf der Seite angekommen, es wurde also nichts geklickt oder getippt. Versuch es noch einmal.",
       "noField": "Auf der Seite ist kein Feld ausgewählt, das wurde also nicht getippt. Wähle das Feld aus und tippe noch einmal.",
+      "nothingSelected": "Auf der Seite ist nichts ausgewählt. Wähle den Text aus und kopiere ihn dann.",
       "goLabel": "Adresse der Website",
       "goPlaceholder": "Gib eine Adresse ein, z. B. example.com",
       "go": "Öffnen",

@@ -34,8 +34,8 @@ jobs:
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-team\.[0-9]+$ ]] || { echo "::error::not X.Y.Z-team.N: $VERSION"; exit 1; }
           if git rev-parse -q --verify "refs/tags/team-v$VERSION" >/dev/null; then
-            echo "::error::team-v$VERSION already exists"; exit 1;
-          }
+            echo "::error::team-v$VERSION already exists"; exit 1
+          fi
           tip=$(git rev-parse HEAD)
           git config user.name "agentes-bot"
           git config user.email "agentes-bot@users.noreply.github.com"
