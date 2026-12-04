@@ -44,8 +44,8 @@ fi
 # The steps, in one container: 7 of dok's 8 cores and 12 GB, so the box stays usable.
 steps=$(cat <<'STEPS'
 set -u
+cd "$WORK"
 step() { local t0=$SECONDS; printf '\n=== %s\n' "$1"; if (eval "$2"); then echo "@@PASS  $1 ($((SECONDS - t0))s)"; else echo "@@FAIL  $1 ($((SECONDS - t0))s)"; fi; }
-workers=5
 step install "bun install --frozen-lockfile"
 step "lint and format" "bun run lint"
 step boundaries "bun run check:boundaries"
@@ -53,8 +53,8 @@ step "dependency licenses" "bun run check:licenses"
 step "migrations drift (generate)" "timeout 120 bun run db:generate ci-drift-check < /dev/null"
 step typecheck "bun run typecheck"
 step "build web and server" "bun run build"
-[ "$BACKEND" = true ] && step "test backend" "bun test --parallel=$workers packages/engine/test/*.test.ts packages/adapters packages/config packages/db packages/modules packages/providers packages/client packages/i18n packages/tokens packages/setup packages/live apps/server"
-[ "$WEB" = true ] && step "test web and design system" "bun test --parallel=$workers apps/web packages/ui"
+[ "$BACKEND" = true ] && step "test backend" "bun test --parallel packages/engine/test/*.test.ts packages/adapters packages/config packages/db packages/modules packages/providers packages/client packages/i18n packages/tokens packages/setup packages/live apps/server"
+[ "$WEB" = true ] && step "test web and design system" "bun test --parallel=5 apps/web packages/ui"
 [ "$WEB" = true ] && step "test new event dialog alone" "RUN_NEW_EVENT=1 bun test --timeout 20000 apps/web/test/new-event.test.tsx"
 apps=(); [ "$MOBILE" = true ] && apps+=(apps/mobile/test); [ "$DESKTOP" = true ] && apps+=(apps/desktop/test)
 [ ${#apps[@]} -gt 0 ] && step "test phone and desktop apps" "bun test --timeout 20000 ${apps[*]}"
@@ -69,9 +69,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 IMAGE
 t0=$SECONDS
 # The worktree mounted at its own path, with its repository: its .git file points there.
-docker run --rm -i --name "team-check-$pr" --cpus 7 --memory 12g -e CI=true \
+# The steps run as the image's own user, not root: the runner's desktop and terminal tests refuse root. Root in a
+# rootless container is devuser on dok, so the files are handed to bun for the run and back afterwards.
+docker run --rm -i --name "team-check-$pr" --cpus 7 --memory 12g -e CI=true -e WORK="$work" \
   -e BACKEND=$backend -e WEB=$web -e MOBILE=$mobile -e DESKTOP=$desktop \
-  -v "$root":"$root" -v team-ci-bun-cache:/root/.bun/install/cache -w "$work" "$img" bash -s <<<"$steps" > "$log" 2>&1
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+  -v "$root":"$root" -v team-ci-bun-cache:/home/bun/.bun/install/cache -w "$work" "$img" \
+  bash -c 'chown -R bun:bun "$WORK" /home/bun/.bun; setpriv --reuid=bun --regid=bun --init-groups env HOME=/home/bun bash -s; s=$?; chown -R root:root "$WORK"; exit $s' <<<"$steps" > "$log" 2>&1
 rc=$?
 while read -r line; do note "${line#@@}"; done < <(grep '^@@' "$log")
 grep -q '^@@FAIL' "$log" && failed=1

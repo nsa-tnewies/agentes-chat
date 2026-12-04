@@ -76,13 +76,16 @@ anyone's own Mac.
 
 ## Releases and images
 
-**Not running at the moment:** Team release and Team image are GitHub workflows, which this fork can't run
-(see Checks); their replacement is not built yet. What they did: **Team release**
-(`.github/workflows/team-release.yml`) tags `team/main` as
-`team-v<upstream version>-team.<n>`, for example `team-v0.1.22-team.2`: a person starts it from the Actions
-page, or an agent starts it with the GitHub App's token, with the next `-team.N`. **Team image** then builds
-the amd64 server image and pushes `ghcr.io/nsa-tnewies/chat:0.1.22-team.2`. Never tag by hand with git: the
-workflow checks the version's shape, that the commit is on `team/main` and that the tag is new.
+GitHub can't run the Team release and Team image workflows any more (see Checks), so a release is a script, run
+from a Mac signed in to `gh` with `write:packages` (`gh auth refresh -h github.com -s write:packages`, once):
+
+    .team/release 0.1.23-team.4             # build team/main's tip on dok, push the image, then tag it
+    .team/release 0.1.23-team.4 --dry-run   # checks and the build only: nothing pushed, no tag
+
+It takes the next `-team.N` after the latest `team-v*` tag, checks the version's shape and that the tag is new,
+builds the amd64 image on dok from GitHub's copy of `team/main`'s tip (about 15 minutes), pushes
+`ghcr.io/nsa-tnewies/chat:<version>`, and only then pushes the tag `team-v<version>`, so every tag has its image.
+Never tag by hand with git.
 
 ## Deploying
 

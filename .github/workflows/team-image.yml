@@ -1,7 +1,7 @@
 name: Team image
 
 # GitHub doesn't run Actions on this fork (refused since 2026-12-04, for good), so this workflow can't run.
-# Its replacement is not built yet (TEAM.md, "Releases and images").
+# .team/release replaces it (TEAM.md, "Releases and images").
 #
 # The server image (API, workers and the web app) for our deployment, from a team-v* tag on team/main:
 #   tag team-v0.1.21-team.1  ->  ghcr.io/nsa-tnewies/chat:0.1.21-team.1
