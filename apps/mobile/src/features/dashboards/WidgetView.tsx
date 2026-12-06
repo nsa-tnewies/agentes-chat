@@ -9,13 +9,15 @@ import type {
   WidgetSchedule,
   WidgetSpec,
   WidgetStatus,
+  WidgetStep,
   WidgetWait,
 } from "@agenteschat/client";
-import { widgetCardStatus } from "@agenteschat/client";
+import { widgetCardStatus, widgetStepActivity } from "@agenteschat/client";
 import type { ChartSpec } from "@agenteschat/client/lib/chart";
 import type { AgentColorName } from "@agenteschat/ui/agent/engine";
 import {
   areaCells,
+  areaClip,
   CHART_CELL,
   cellPaths,
   chartAreaTones,
@@ -31,22 +33,14 @@ import { type LayoutChangeEvent, PixelRatio, Pressable, StyleSheet, View } from 
 import Animated, { Easing, FadeIn, useAnimatedStyle } from "react-native-reanimated";
 import { useLivePaused } from "@/agent/live";
 import { useDrawingClock } from "@/sky/clock";
-import {
-  CardHorizon,
-  CHROME_MAX_SCALE,
-  Icon,
-  LineIcon,
-  PixelOrbit,
-  PressScale,
-  Text,
-  useReducedMotion,
-  useTheme,
-} from "@/ui";
+import { CardHorizon, CHROME_MAX_SCALE, Icon, LineIcon, PressScale, Text, useReducedMotion, useTheme } from "@/ui";
 import { Line, Picked } from "../chat/ChartCard";
 import { AgentFace } from "../shared/Face";
 import { useSurface } from "../shared/parts";
 import { DitherShape } from "./Dither";
 import { useAgentLook, useWidgetAiWay, useWidgetWords } from "./hooks";
+import { noteOf } from "./kinds";
+import { LoadingEdge } from "./LoadingEdge";
 import {
   barValueText,
   barWords,
@@ -64,6 +58,7 @@ import {
   topRoundedPath,
   widgetTones,
 } from "./logic";
+import { Days, Funnel, Rank, Share, Stats, Status } from "./WidgetKinds";
 
 /**
  * The phone's widget (ADR 0135): a block an agent keeps up to date, drawn from its spec like the web's. Numbers in
@@ -76,6 +71,18 @@ import {
  * dimmed; when it failed, dimmed with the reason under it.
  */
 
+/** The card's corners: three round ones and the design system's cut one (bottom left). */
+const CARD_ROUND = 20;
+const CARD_CUT = 6;
+/**
+ * The agent's foot under every card (its face, its name, what it says), one height on a board, one on the strip, under
+ * its hairline: the face has as much room beside it as over and under it, as on the web.
+ */
+const FOOT_HEIGHT = 48;
+const FOOT_HEIGHT_COMPACT = 40;
+/** A trend over the agent's foot ends this far over its hairline, its dither faded out by then. */
+const TREND_GAP = 10;
+
 /** The card's padding: the edge-to-edge chart cancels it. */
 const PAD_X = 18;
 const PAD_Y = 16;
@@ -84,6 +91,19 @@ const COMPACT_PAD = 16;
 /** The build's band crosses the field once in this long, easing in and out. */
 const SWEEP_MS = 1400;
 const SWEEP_EASE = Easing.inOut(Easing.quad);
+
+/** A view's laid-out width and height. */
+function useBox(): [{ width: number; height: number }, (e: LayoutChangeEvent) => void] {
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  return [
+    box,
+    (e) => {
+      const width = Math.round(e.nativeEvent.layout.width);
+      const height = Math.round(e.nativeEvent.layout.height);
+      setBox((b) => (b.width === width && b.height === height ? b : { width, height }));
+    },
+  ];
+}
 
 function useWidth(): [number, (e: LayoutChangeEvent) => void] {
   const [width, setWidth] = useState(0);
@@ -100,7 +120,7 @@ const lineSpec = (labels: string[], values: number[], unit?: string): ChartSpec 
 });
 
 /** A card on the home's strip: its height, the same for every widget there. */
-export const COMPACT_HEIGHT = 152;
+export const COMPACT_HEIGHT = 176;
 /** The rows a list shows on the home's strip. */
 const COMPACT_ROWS = 3;
 /** A strip card is short: a number and its line leave less room than a board's card, and that room still earns it. */
@@ -119,6 +139,7 @@ export const WidgetBody = memo(function WidgetBody({
   mark,
   onLayout,
   pickable = false,
+  showNote = true,
 }: {
   spec: WidgetSpec | null;
   status: WidgetStatus;
@@ -139,6 +160,11 @@ export const WidgetBody = memo(function WidgetBody({
   onLayout?: (e: LayoutChangeEvent) => void;
   /** Not a button itself (the widget's own screen): a tapped bar says its value. */
   pickable?: boolean;
+  /**
+   * The agent's note under the data: on a card the agent's foot says it (and, while it builds, what it is doing), so
+   * the data stands alone there.
+   */
+  showNote?: boolean;
 }) {
   const { t } = useTranslation();
   const look = useAgentLook(agentId);
@@ -155,13 +181,28 @@ export const WidgetBody = memo(function WidgetBody({
           {t("widgets.status.failed")}
         </Text>
       );
-    return <BuildingSweep color={look.color} text={t("widgets.status.building", { name: look.name })} />;
+    return (
+      <BuildingSweep
+        color={look.color}
+        text={t("widgets.status.building", { name: look.name })}
+        showText={showNote}
+        height={compact ? 44 : showNote ? 56 : 88}
+      />
+    );
   }
   if (status === "building") {
-    return <BuildingSweep color={look.color} text={t("widgets.status.building", { name: look.name })} />;
+    return (
+      <BuildingSweep
+        color={look.color}
+        text={t("widgets.status.building", { name: look.name })}
+        showText={showNote}
+        height={compact ? 44 : showNote ? 56 : 88}
+      />
+    );
   }
-  // On a board the data dims while it updates or failed; the home's strip says so on its title line instead.
-  const dim = compact ? 1 : status === "updating" ? 0.45 : status === "failed" ? 0.5 : 1;
+  // While it updates the last data stays as it was, legible (the card's edge and its foot say the agent is at it);
+  // after a failure it dims.
+  const dim = compact ? 1 : status === "failed" ? 0.5 : 1;
   return (
     // On the strip the columns take the card's room; anything else ends where its data does.
     <View
@@ -177,6 +218,7 @@ export const WidgetBody = memo(function WidgetBody({
         wide={wide}
         mark={mark}
         pickable={pickable}
+        showNote={showNote}
       />
     </View>
   );
@@ -191,6 +233,7 @@ function SpecBody({
   wide,
   mark,
   pickable,
+  showNote,
 }: {
   spec: WidgetSpec;
   color: AgentColorName;
@@ -200,28 +243,73 @@ function SpecBody({
   wide: boolean;
   mark?: ReactNode;
   pickable: boolean;
+  showNote: boolean;
 }) {
   switch (spec.kind) {
     case "kpi":
-      return <Kpi spec={spec} color={color} big={big} bleed={bleed} compact={compact} mark={mark} />;
+      return (
+        <Kpi spec={spec} color={color} big={big} bleed={bleed} compact={compact} mark={mark} showNote={showNote} />
+      );
     case "goal":
-      return <Goal spec={spec} color={color} big={big} compact={compact} mark={mark} />;
+      return <Goal spec={spec} color={color} big={big} compact={compact} mark={mark} showNote={showNote} />;
     case "bars":
       return compact ? (
         <CompactBars spec={spec} color={color} />
       ) : (
-        <Bars spec={spec} color={color} big={big} pickable={pickable} />
+        <Bars spec={spec} color={color} big={big} pickable={pickable} showNote={showNote} />
       );
     case "line":
       return compact ? (
-        <CompactLine spec={spec} wide={wide} />
+        <CompactLine spec={spec} wide={wide} showNote={showNote} />
       ) : (
-        <LineBody spec={spec} color={color} big={big} bleed={bleed} />
+        <LineBody spec={spec} color={color} big={big} bleed={bleed} showNote={showNote} />
       );
     case "list":
       return <List spec={spec} compact={compact} />;
     case "text":
       return <Summary spec={spec} compact={compact} />;
+    case "stats":
+      return (
+        <View>
+          <Stats spec={spec} color={color} wide={wide || big} />
+          {showNote ? <Note text={spec.note} /> : null}
+        </View>
+      );
+    case "rank":
+      return (
+        <View>
+          <Rank spec={spec} color={color} />
+          {showNote ? <Note text={spec.note} /> : null}
+        </View>
+      );
+    case "days":
+      return (
+        <View>
+          <Days spec={spec} color={color} />
+          {showNote ? <Note text={spec.note} /> : null}
+        </View>
+      );
+    case "status":
+      return (
+        <View>
+          <Status spec={spec} color={color} />
+          {showNote ? <Note text={spec.note} /> : null}
+        </View>
+      );
+    case "funnel":
+      return (
+        <View>
+          <Funnel spec={spec} color={color} />
+          {showNote ? <Note text={spec.note} /> : null}
+        </View>
+      );
+    case "share":
+      return (
+        <View>
+          <Share spec={spec} color={color} />
+          {showNote ? <Note text={spec.note} /> : null}
+        </View>
+      );
   }
 }
 
@@ -233,6 +321,7 @@ function Kpi({
   bleed,
   compact = false,
   mark,
+  showNote = true,
 }: {
   spec: KpiWidgetSpec;
   color: AgentColorName;
@@ -240,6 +329,7 @@ function Kpi({
   bleed: boolean;
   compact?: boolean;
   mark?: ReactNode;
+  showNote?: boolean;
 }) {
   const { i18n } = useTranslation();
   const { colors: c } = useTheme();
@@ -283,7 +373,7 @@ function Kpi({
           {spec.delta.text}
         </Text>
       ) : null}
-      {spec.note ? (
+      {spec.note && showNote ? (
         <Text variant="footnote" tone={compact ? "faint" : "muted"} numberOfLines={compact ? 1 : 2}>
           {spec.note}
         </Text>
@@ -307,12 +397,14 @@ function Goal({
   big,
   compact = false,
   mark,
+  showNote = true,
 }: {
   spec: GoalWidgetSpec;
   color: AgentColorName;
   big: boolean;
   compact?: boolean;
   mark?: ReactNode;
+  showNote?: boolean;
 }) {
   const { colors: c, scheme } = useTheme();
   const tones = widgetTones(color, scheme === "dark");
@@ -350,7 +442,7 @@ function Goal({
       </View>
       <Text variant="footnote" tone="ink2" numberOfLines={big ? 3 : 2}>
         {spec.line}
-        {spec.note && !compact ? (
+        {spec.note && !compact && showNote ? (
           <Text variant="footnote" tone="faint">
             {` · ${spec.note}`}
           </Text>
@@ -366,11 +458,13 @@ function Bars({
   color,
   big,
   pickable,
+  showNote = true,
 }: {
   spec: BarsWidgetSpec;
   color: AgentColorName;
   big: boolean;
   pickable: boolean;
+  showNote?: boolean;
 }) {
   const { i18n } = useTranslation();
   const { colors: c, scheme } = useTheme();
@@ -466,7 +560,7 @@ function Bars({
         ))}
       </View>
       {pickable ? <Picked text={picked === null ? null : tip(picked)} /> : null}
-      <Note text={spec.note} />
+      {showNote ? <Note text={spec.note} /> : null}
     </View>
   );
 }
@@ -541,7 +635,7 @@ function CompactBars({ spec, color }: { spec: BarsWidgetSpec; color: AgentColorN
  * A line on the home's strip: what it is now (its last value, the unit after it) as the card's number and, on a wide
  * card, the note beside it. The line itself runs along the card's foot (`bleedSeries`).
  */
-function CompactLine({ spec, wide }: { spec: LineWidgetSpec; wide: boolean }) {
+function CompactLine({ spec, wide, showNote }: { spec: LineWidgetSpec; wide: boolean; showNote: boolean }) {
   const { i18n } = useTranslation();
   const { colors: c } = useTheme();
   const last = spec.values[spec.values.length - 1];
@@ -552,7 +646,7 @@ function CompactLine({ spec, wide }: { spec: LineWidgetSpec; wide: boolean }) {
         {last === undefined ? "" : formatWidgetNumber(last, i18n.language)}
         {unit ? <Text style={[styles.affix, { color: c.muted }]}>{` ${unit}`}</Text> : null}
       </Text>
-      {wide && spec.note ? (
+      {wide && spec.note && showNote ? (
         <Text variant="footnote" tone="muted" numberOfLines={2} style={styles.grow}>
           {spec.note}
         </Text>
@@ -567,11 +661,13 @@ function LineBody({
   color,
   big,
   bleed,
+  showNote = true,
 }: {
   spec: LineWidgetSpec;
   color: AgentColorName;
   big: boolean;
   bleed: boolean;
+  showNote?: boolean;
 }) {
   // The unit is the tag above: a tapped point reads only its number.
   const chart = useMemo(() => lineSpec(spec.labels, spec.values), [spec.labels, spec.values]);
@@ -579,7 +675,7 @@ function LineBody({
     <View>
       <UnitTag unit={spec.unit} />
       {bleed ? null : <Line spec={chart} accent={color} big={big} spark={!big} height={big ? 160 : 80} />}
-      <Note text={spec.note} />
+      {showNote ? <Note text={spec.note} /> : null}
     </View>
   );
 }
@@ -613,27 +709,32 @@ function Note({ text }: { text?: string | undefined }) {
 
 /**
  * A trend along the card's bottom, edge to edge (the card's rounded corners clip it): the chat's clean stroke in the
- * agent's deep tone over its dither, which fades out toward the bottom edge, and a square on the last point. Given
- * `tip` (the widget's own screen, where the card is no button), a tap marks the nearest point with a crosshair and
- * its square and says its value above it; a screen reader steps through the points (swipe up or down).
+ * agent's deep tone over its dither, which starts on the curve and fades out toward the bottom, and a square on the
+ * last point. `fill` makes it as tall as its room (`height` at least), as it takes a card's free height. Given `tip`
+ * (the widget's own screen, where the card is no button), a tap marks the nearest point with a crosshair and its
+ * square and says its value above it; a screen reader steps through the points (swipe up or down).
  */
 function BleedLine({
   values,
   color,
-  height,
+  height: least,
+  fill = false,
   tip,
   label,
 }: {
   values: number[];
   color: AgentColorName;
   height: number;
+  fill?: boolean;
   tip?: ((i: number) => string) | null;
   label?: string;
 }) {
   const { colors: c, scheme } = useTheme();
   const dark = scheme === "dark";
   const reduced = useReducedMotion();
-  const [width, onLayout] = useWidth();
+  const [box, onLayout] = useBox();
+  const width = box.width;
+  const height = fill ? Math.max(least, box.height) : least;
   const [picked, setPicked] = useState<number | null>(null);
   const [pill, setPill] = useState(0);
   const points = useMemo(() => (width > 10 ? bleedPoints(values, width, height) : []), [values, width, height]);
@@ -648,6 +749,11 @@ function BleedLine({
       return path ? [{ v, path }] : [];
     });
   }, [points, width, height]);
+  // The dither cut on the curve itself, so it meets the stroke with no gap and no steps.
+  const clip = useMemo(
+    () => (points.length > 1 ? Skia.Path.MakeFromSVGString(areaClip(points, width, height)) : null),
+    [points, width, height],
+  );
   const [near, far] = chartAreaTones(color, dark);
   const ink = chartInk(color, dark);
   const last = points[points.length - 1];
@@ -665,9 +771,11 @@ function BleedLine({
   const canvas =
     width > 0 && stroke ? (
       <Canvas style={{ width, height }}>
-        {area.map((p) => (
-          <Path key={p.v} path={p.path} color={p.v === 1 ? near : far} />
-        ))}
+        <Group clip={clip ?? undefined}>
+          {area.map((p) => (
+            <Path key={p.v} path={p.path} color={p.v === 1 ? near : far} />
+          ))}
+        </Group>
         {on ? (
           <SkiaLine p1={{ x: on[0], y: 0 }} p2={{ x: on[0], y: height }} color={c.faint} strokeWidth={1}>
             <DashPathEffect intervals={[2, 3]} />
@@ -678,9 +786,10 @@ function BleedLine({
         {on ? square(on, 9) : null}
       </Canvas>
     ) : null;
+  const size = fill ? { flexGrow: 1, minHeight: least } : { height };
   if (!tip) {
     return (
-      <View onLayout={onLayout} style={[styles.bleed, { height }]} accessible={false}>
+      <View onLayout={onLayout} style={[styles.bleed, size]} accessible={false}>
         {canvas}
       </View>
     );
@@ -689,7 +798,7 @@ function BleedLine({
   return (
     <Pressable
       onLayout={onLayout}
-      style={[styles.bleed, { height }]}
+      style={[styles.bleed, size]}
       onPress={(e) => {
         const i = nearestPoint(points, e.nativeEvent.locationX);
         setPicked((p) => (i < 0 || p === i ? null : i));
@@ -822,11 +931,15 @@ export function BuildingSweep({
   text,
   height = 56,
   still = false,
+  showText = true,
 }: {
   color: AgentColorName;
+  /** What is happening: under the sweep, and what a screen reader says. */
   text: string;
   height?: number;
   still?: boolean;
+  /** False on a card: its foot says it beside the agent's face. */
+  showText?: boolean;
 }) {
   const { scheme } = useTheme();
   const reduced = useReducedMotion() || still;
@@ -866,9 +979,11 @@ export function BuildingSweep({
           </>
         ) : null}
       </View>
-      <Text variant="footnote" tone="muted" numberOfLines={3}>
-        {text}
-      </Text>
+      {showText ? (
+        <Text variant="footnote" tone="muted" numberOfLines={3}>
+          {text}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -891,6 +1006,8 @@ export interface WidgetCardData {
   needsAi?: boolean;
   /** What its refresh waits on: said in place of its sweep or "updating…". */
   wait?: WidgetWait | null;
+  /** While it builds or updates, the call its run is in ("reading GitHub"): the foot says it. */
+  step?: WidgetStep | null;
 }
 
 /** The card's soft surface (no border, no shadow): its background, by theme. */
@@ -903,11 +1020,13 @@ export function useWidgetSurface() {
 }
 
 /**
- * A widget on a board: the agent's small face and the title in a quiet line, what it shows, and a light footer that
- * says when it last updated (and how often, when there's room): "updating…" while it does, the failure and Resolve
- * when it didn't. A number's trend runs edge to edge along the bottom. The card has the design system's cut corner
- * and a soft surface, neutral (the agent's tones are only in the data). `head` replaces the title line, `above` goes
- * between it and the data, `body` replaces the data and `footer` the footer (New widget's card is its form).
+ * A widget on a board (ADR 0135): its title, with when it last updated at the line's end on a wide card; what it shows;
+ * and the agent's foot, the same height on every card: its face, its name and what it says about the widget, on one
+ * line (whole on the widget's own screen). A number's trend runs edge to edge over that foot. While the agent builds or
+ * updates it, a light runs round the card's edge and the foot shows the agent at work and the call it is in; the data
+ * it had stays legible. The card has the design system's cut corner and a soft surface, neutral (the agent's tones are
+ * only in the data). `head` replaces the title line, `above` goes between it and the data, `body` replaces the data and
+ * `footer` the agent's foot (New widget's card is its form; `null`: no foot, the note under the data).
  */
 export function WidgetCard({
   widget: w,
@@ -931,8 +1050,8 @@ export function WidgetCard({
   label?: string;
   /**
    * The home's strip (ADR 0135 §15): every card as tall as the others (`COMPACT_HEIGHT`) and one or two columns wide
-   * (`w`), the app's card breathing 16 all round, the data clipped to it and never dimmed, sentences only whole; its
-   * state (updating, waiting, failed) a mark beside its number, or at the title line's end; the trend kept.
+   * (`w`), the app's card breathing 16 all round, the data clipped to it and never dimmed, sentences only whole; the
+   * agent's foot shorter, its face and what it says.
    */
   compact?: boolean;
 }) {
@@ -951,32 +1070,63 @@ export function WidgetCard({
   // A refresh that waits stands still and says what for: its data as it was, or (with none yet) under a still sweep.
   const status = widgetCardStatus({ status: w.status, wait: w.wait ?? null }, words.now);
   const waits = status !== w.status;
+  // The agent's foot: on every card but the ones that bring their own (`footer`), and those that want none (`null`).
+  const agentFoot = footer === undefined;
+  const working = agentFoot && !waits && (status === "building" || status === "updating");
   const shownBody =
     body !== undefined ? (
       body
     ) : waits && !w.spec ? (
-      <BuildingSweep still color={look.color} text={words.wait(w)} />
+      <BuildingSweep still color={look.color} text={words.wait(w)} showText={!agentFoot} />
     ) : undefined;
   const drawn = shownBody === undefined && (status === "ok" || status === "updating" || status === "failed");
   const kind = w.spec?.kind;
   const bleed = drawn ? bleedSeries(w.spec, large, compact) : null;
+  // On a board a trend over the agent's foot takes the card's free height (two cards side by side stand as tall as
+  // each other), so no empty band stands between the number and its line; the strip's cards have a fixed height.
+  const grows = agentFoot && Boolean(bleed) && !compact;
   const bleedHeight = compact ? (kind === "line" ? 56 : 34) : kind === "line" ? (large ? 120 : 76) : large ? 72 : 48;
-  // The strip has no footer: updating is the agent's orbit, a wait or a failure a mark. Beside a number or a goal's
-  // share, where there is room, else at the title line's end: a small card's title stays whole.
-  const mark = compact ? (
-    <>
-      {status === "updating" ? <PixelOrbit color={look.color} size={16} /> : null}
-      {waits ? <Icon name="pause" size={14} color={c.muted} /> : null}
-      {status === "failed" ? <Icon name={w.needsAi ? "bolt" : "info"} size={14} color={c.warn} /> : null}
-    </>
-  ) : null;
+  // A card with no foot of the agent's (a preview) keeps its marks: on the strip a state shows beside the number or at
+  // the title line's end, an update as the agent's face in its aura (ADR 0084 §26). With the foot, the foot says it.
+  const mark =
+    compact && !agentFoot ? (
+      <>
+        {status === "updating" ? <AgentFace agentId={w.agentId} size={16} mode="run" live={false} /> : null}
+        {waits ? <Icon name="pause" size={14} color={c.muted} /> : null}
+        {status === "failed" ? <Icon name={w.needsAi ? "bolt" : "info"} size={14} color={c.warn} /> : null}
+      </>
+    ) : null;
   const markByNumber = drawn && (kind === "kpi" || kind === "goal");
   // What a strip's columns count, in words at the title line's end.
   const unitEnd = compact && w.spec?.kind === "bars" ? w.spec.unit?.trim() : undefined;
-  const foot = footer !== undefined ? footer : compact ? null : <WidgetFoot widget={w} />;
+  // On the strip the foot names no one: with nothing to say about the data it says when the data was read, on every
+  // card, in place of the title line's corner.
+  const footTime =
+    agentFoot && compact && !working && !waits && status === "ok" && w.refreshedAt && !noteOf(w.spec)
+      ? words.ago(w.refreshedAt)
+      : "";
+  // When it last updated, at the title line's end where there's room (a wide card, its own screen): a half-width
+  // card's title stays whole, its time is on its screen.
+  const when =
+    agentFoot && !working && !waits && status === "ok" && w.refreshedAt && (w.w === 2 || big) && !unitEnd && !footTime
+      ? words.ago(w.refreshedAt)
+      : "";
+  const foot = agentFoot ? (
+    <AgentFoot
+      widget={w}
+      status={status}
+      waits={waits}
+      compact={compact}
+      whole={!onPress}
+      padX={padX}
+      time={footTime}
+    />
+  ) : (
+    footer
+  );
   // A card with room to spare under its data gets the agents' horizon at its foot, as on the web: not under a trend
-  // (it already runs along the foot), not on the big preview, not while it builds.
-  const horizon = Boolean(onPress) && !big && drawn && !bleed;
+  // (it already runs along the foot), not on the big preview, not while it builds, not over the agent's foot.
+  const horizon = Boolean(onPress) && !big && drawn && !bleed && !agentFoot;
   const [frame, setFrame] = useState({ width: 0, height: 0 });
   const frameRef = useRef<ComponentRef<typeof View>>(null);
   // Where the card stands on the screen: cards side by side continue one wave, as on the web.
@@ -985,6 +1135,23 @@ export function WidgetCard({
   const [dataHeight, setDataHeight] = useState(0);
   // From where the data ends to the card's bottom edge, its padding included (as the web measures it).
   const room = frame.height + PAD_Y - (bodyTop + dataHeight);
+  const trendBox = grows
+    ? styles.trendGrows
+    : agentFoot
+      ? null
+      : [styles.bleedBox, compact ? styles.bleedBoxCompact : null];
+  const trend = bleed ? (
+    <View style={trendBox}>
+      <BleedLine
+        values={bleed}
+        color={look.color}
+        height={bleedHeight}
+        fill={grows}
+        tip={onPress ? null : bleedTip(w.spec, i18n.language)}
+        label={title}
+      />
+    </View>
+  ) : null;
   const content = (
     <>
       {horizon ? (
@@ -1013,11 +1180,22 @@ export function WidgetCard({
       ) : null}
       {head === undefined ? (
         <View style={[styles.head, large ? styles.headTop : null]}>
-          {/* On the home's strip the title stands alone: whose it is shows when it works (the orbit), not before. */}
-          {compact ? null : <AgentFace agentId={w.agentId} size={16} live={false} />}
+          {/* With the agent's foot its face is down there; a preview with no foot keeps it before the title. */}
+          {compact || agentFoot ? null : <AgentFace agentId={w.agentId} size={16} live={false} />}
           <Text variant="label" tone="muted" numberOfLines={large ? 2 : 1} style={[styles.title, styles.grow]}>
             {title}
           </Text>
+          {when ? (
+            <Text
+              variant="caption"
+              tone="faint"
+              numberOfLines={1}
+              maxFontSizeMultiplier={CHROME_MAX_SCALE}
+              style={styles.when}
+            >
+              {when}
+            </Text>
+          ) : null}
           {unitEnd ? (
             <Text
               variant="footnote"
@@ -1036,7 +1214,7 @@ export function WidgetCard({
       )}
       {above}
       <View
-        style={compact ? styles.bodyCompact : styles.body}
+        style={compact ? styles.bodyCompact : grows ? styles.bodyKept : styles.body}
         onLayout={horizon ? (e) => setBodyTop(e.nativeEvent.layout.y) : undefined}
       >
         {shownBody === undefined ? (
@@ -1049,30 +1227,34 @@ export function WidgetCard({
             bleed={Boolean(bleed)}
             compact={compact}
             wide={w.w === 2}
-            mark={markByNumber ? mark : undefined}
+            mark={markByNumber ? (mark ?? undefined) : undefined}
             pickable={!onPress}
+            showNote={!agentFoot}
             {...(horizon ? { onLayout: (e: LayoutChangeEvent) => setDataHeight(e.nativeEvent.layout.height) } : {})}
           />
         ) : (
           shownBody
         )}
       </View>
-      {foot}
-      {bleed ? (
+      {agentFoot ? (
+        // The trend over the agent's foot, both out to the card's edges and its bottom.
+        <View style={[styles.bottom, grows ? styles.bottomGrows : null, { marginHorizontal: -padX }]}>
+          {trend}
+          {foot}
+        </View>
+      ) : (
+        <>
+          {foot}
+          {trend ? <View style={status === "ok" || compact ? null : styles.dim}>{trend}</View> : null}
+        </>
+      )}
+      {working ? (
+        // Over the whole card, out to its edges: a pressable card's content sits inside its padding.
         <View
-          style={[
-            styles.bleedBox,
-            compact ? styles.bleedBoxCompact : null,
-            status === "ok" || compact ? null : styles.dim,
-          ]}
+          pointerEvents="none"
+          style={onPress ? [styles.edgeOut, { left: -padX, right: -padX }] : StyleSheet.absoluteFill}
         >
-          <BleedLine
-            values={bleed}
-            color={look.color}
-            height={bleedHeight}
-            tip={onPress ? null : bleedTip(w.spec, i18n.language)}
-            label={title}
-          />
+          <LoadingEdge color={look.color} round={CARD_ROUND} cut={CARD_CUT} />
         </View>
       ) : null}
     </>
@@ -1101,39 +1283,59 @@ function NeedsAiFootWords({ agentId }: { agentId: string }) {
 }
 
 /**
- * "12 min ago · every hour" (how often only when there's room), "Theo updating…", what its refresh waits for,
- * "Didn't update · Resolve", or "Needs an AI · Connect" (`NeedsAiFootWords`).
+ * The agent's foot, one height on every card (shorter on the strip), on the card under a hairline: its face, its name and what it
+ * says about the widget on one line ("…" past it; whole on the widget's own screen, `whole`). The face has the same
+ * room over it, under it and beside it; the words keep the card's padding on the right. While it builds or
+ * updates, the face wears its ring and the line says the call it is in; what a refresh waits for, or why it failed and
+ * Resolve, in their place, on one line too. On the strip the face and the line alone, the name left to the face; with
+ * nothing to say, `time` (when the data was read).
  */
-function WidgetFoot({ widget: w }: { widget: WidgetCardData }) {
+function AgentFoot({
+  widget: w,
+  status,
+  waits,
+  compact,
+  whole,
+  padX,
+  time,
+}: {
+  widget: WidgetCardData;
+  status: WidgetStatus;
+  waits: boolean;
+  compact: boolean;
+  whole: boolean;
+  padX: number;
+  time: string;
+}) {
   const { t } = useTranslation();
   const { colors: c } = useTheme();
   const look = useAgentLook(w.agentId);
   const words = useWidgetWords();
-  if (w.status === "building") return null;
-  const wait = words.wait(w);
-  if (wait)
+  const size = compact ? 16 : 20;
+  const tall = compact ? FOOT_HEIGHT_COMPACT : FOOT_HEIGHT;
+  // The hairline on top of the foot's height, so the room under it is the whole height.
+  const outer = tall + StyleSheet.hairlineWidth;
+  const box = [
+    styles.agentFoot,
+    { paddingLeft: (tall - size) / 2, paddingRight: padX, borderTopColor: c.line2 },
+    whole ? { minHeight: outer } : { height: outer },
+  ];
+  const lines = whole ? undefined : 1;
+  if (waits) {
     return (
-      <View style={styles.waitFoot}>
+      <View style={box}>
         <LineIcon variant="caption" name="pause" size={13} color={c.muted} />
-        <Text variant="caption" tone="muted" style={styles.grow}>
-          {wait}
+        <Text variant="caption" tone="muted" numberOfLines={lines} style={styles.grow}>
+          {words.wait(w)}
         </Text>
       </View>
     );
-  if (w.status === "updating")
+  }
+  if (status === "failed") {
     return (
-      <View style={styles.foot}>
-        <PixelOrbit color={look.color} size={12} />
-        <Text variant="caption" tone="faint" numberOfLines={1} style={styles.grow}>
-          {t("widgets.status.updating", { name: look.name })}
-        </Text>
-      </View>
-    );
-  if (w.status === "failed")
-    return (
-      <View style={styles.foot}>
+      <View style={box}>
         <Icon name={w.needsAi ? "bolt" : "info"} size={13} color={c.warn} />
-        <Text variant="caption" numberOfLines={1} style={[styles.grow, { color: c.warn }]}>
+        <Text variant="caption" numberOfLines={lines} style={[styles.grow, { color: c.warn }]}>
           {w.needsAi ? (
             <NeedsAiFootWords agentId={w.agentId} />
           ) : (
@@ -1142,25 +1344,43 @@ function WidgetFoot({ widget: w }: { widget: WidgetCardData }) {
         </Text>
       </View>
     );
-  const when = w.refreshedAt ? words.ago(w.refreshedAt) : "";
-  const often = w.w === 2 || !when ? t(`widgets.schedulesInline.${w.schedule}`) : "";
-  const line = [when, often].filter(Boolean).join(" · ");
-  if (!line) return null;
+  }
+  const working = status === "building" || status === "updating";
+  // The step already worded to follow the name ("Atlas reading GitHub"), as the web's foot says it.
+  const doing = working
+    ? (widgetStepActivity(t, w.step) ?? t(status === "building" ? "widgets.doing.building" : "widgets.doing.updating"))
+    : "";
+  const said = working ? doing : noteOf(w.spec);
   return (
-    <View style={styles.foot}>
-      <Text variant="caption" tone="faint" numberOfLines={1} style={styles.grow}>
-        {line}
-      </Text>
+    <View style={box} accessibilityRole={working ? "progressbar" : undefined}>
+      <AgentFace agentId={w.agentId} size={size} live={false} aura={working} />
+      {said || !time ? (
+        <Text variant={compact ? "caption" : "footnote"} tone="ink2" numberOfLines={lines} style={styles.grow}>
+          {compact ? null : <Text style={[styles.footName, { color: c.ink }]}>{look.name}</Text>}
+          {compact || !said ? "" : " "}
+          {said}
+        </Text>
+      ) : (
+        <Text
+          variant="caption"
+          tone="faint"
+          numberOfLines={1}
+          maxFontSizeMultiplier={CHROME_MAX_SCALE}
+          style={[styles.grow, styles.tabular]}
+        >
+          {time}
+        </Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderBottomRightRadius: 20,
-    borderBottomLeftRadius: 6,
+    borderTopLeftRadius: CARD_ROUND,
+    borderTopRightRadius: CARD_ROUND,
+    borderBottomRightRadius: CARD_ROUND,
+    borderBottomLeftRadius: CARD_CUT,
     paddingHorizontal: PAD_X,
     paddingTop: PAD_Y,
     paddingBottom: PAD_Y,
@@ -1178,6 +1398,8 @@ const styles = StyleSheet.create({
   headTop: { alignItems: "flex-start" },
   title: { fontWeight: "600", letterSpacing: 0.1 },
   body: { flexGrow: 1, minWidth: 0 },
+  // Its own height: a trend under it takes the card's free height.
+  bodyKept: { minWidth: 0 },
   num: { fontSize: 30, lineHeight: 34, fontWeight: "700", letterSpacing: -0.9, fontVariant: ["tabular-nums"] },
   numBig: { fontSize: 40, lineHeight: 44, letterSpacing: -1.2 },
   affix: { fontSize: 15, fontWeight: "600", letterSpacing: 0 },
@@ -1215,8 +1437,21 @@ const styles = StyleSheet.create({
   building: { gap: 8 },
   field: { borderRadius: 6, overflow: "hidden" },
   band: { position: "absolute", top: 0, bottom: 0 },
-  foot: { flexDirection: "row", alignItems: "center", gap: 6 },
-  waitFoot: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
+  // The trend and the agent's foot, out to the card's sides and bottom edge (its padding cancelled).
+  bottom: { marginBottom: -PAD_Y },
+  bottomGrows: { flexGrow: 1 },
+  trendGrows: { flexGrow: 1, marginBottom: TREND_GAP },
+  agentFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  footName: { fontWeight: "600" },
+  tabular: { fontVariant: ["tabular-nums"] },
+  edgeOut: { position: "absolute", top: -PAD_Y, bottom: -PAD_Y },
+  // When it last updated, at the title line's end: the title gives way first.
+  when: { flexShrink: 0, fontVariant: ["tabular-nums"] },
   // Out to the card's edges and its bottom: the card's padding cancelled.
   bleedBox: { marginHorizontal: -PAD_X, marginBottom: -PAD_Y, marginTop: -4 },
   bleed: { width: "100%" },

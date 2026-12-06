@@ -24,6 +24,7 @@ import {
   canTalk,
   modeOf,
   seesDetails,
+  writesDm,
 } from "@agenteschat/client/lib/audience";
 import { brainLine, engineOfBrain } from "@agenteschat/client/lib/brain";
 import { errorText } from "@agenteschat/client/lib/errors";
@@ -66,7 +67,7 @@ import { MenuEntries } from "@/components/DesktopMenus";
 import { NoAiChip } from "@/components/NoAi";
 import { OpensAgent } from "@/components/OpensAgent";
 import { useOrg } from "@/components/org-context";
-import { LetMeTalkButton, useWidenAsk } from "@/components/ReachLines";
+import { LetMeTalkButton, NoDmNote, useWidenAsk } from "@/components/ReachLines";
 import { useEmojiLabels } from "@/components/Reactions";
 import { RolesPicker } from "@/components/roles/RolesPicker";
 import { colorOf, ProfileSky } from "@/components/Sky";
@@ -651,12 +652,14 @@ function AgentCardBody({ agent, onDone }: { agent: Agent; onDone: () => void }) 
     <CardShell
       agent
       sky={<ProfileSky color={colorOf(agent)} busy={busy} />}
+      // At work here or anywhere, in its aura (ADR 0084 §26): its "working" badge steps aside for it.
       face={
         <OpensAgent agentId={agent.id} onOpen={onDone}>
           <AgentAvatar
             agentId={agent.id}
             size="lg"
             name={agent.name}
+            running={busy || shown?.presence === "working"}
             presence={shown?.presence ?? null}
             presenceLabel={shown ? agentFaceWord(t, shown.presence) : undefined}
             asleep={isOutOfOffice(shown?.line)}
@@ -782,7 +785,9 @@ function AgentCardBody({ agent, onDone }: { agent: Agent; onDone: () => void }) 
           {seesSpend && <Spend agent={agent} locale={i18n.language} />}
         </Disclosure>
       )}
-      {canTalk(agent) ? (
+      {canTalk(agent) && !writesDm(org, agent) ? (
+        <NoDmNote agent={agent} />
+      ) : canTalk(agent) ? (
         <MessageBox target={{ agentId: agent.id }} label={t("home.ask.label", g)} onSent={onDone} />
       ) : (
         <>

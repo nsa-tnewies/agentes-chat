@@ -6,11 +6,13 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text as RNText, StyleSheet, View } from "react-native";
 import type { Gaze } from "@/agent/AgentAvatar";
+import { AuraFace } from "@/agent/AuraFace";
 import type { AgentLookInput } from "@/agent/looks";
-import { OrbitFace } from "@/agent/OrbitFace";
 import { type AgentMode, agentLayout, framedByDefault } from "@/agent/poses";
 import { AgentAvatar, type BadgePresence, PersonAvatar, WithPresence } from "@/ui";
 import { router } from "@/ui/navigation";
+import { os } from "@/ui/Text";
+import { weightOn, weights } from "@/ui/type-scale";
 import { useRowDirectory } from "../chat/row-data";
 import { useAgentPresence, usePersonPresence } from "../status/hooks";
 import { agentLook } from "./logic";
@@ -115,8 +117,24 @@ export function OpensAgent({ agentId, children }: { agentId: string; children: R
 }
 
 /**
- * An agent by id (its look from the directory); with `presence`, asleep while it is out of office. With `orbit` (at work
- * in a list) it wears the rings (`OrbitFace`, the web's `OrbitGlyph`), and its "working" badge goes: the rings say it.
+ * `face` in its aura while `aura` (`AuraFace`). Sized for it (`auraSize`: the conversation's pill, whose aura comes
+ * and goes with its agent's work) it always stands in its frame, drawn only while `aura`, so it keeps its parent and
+ * is never made anew (a blink, its animation started over); elsewhere it stands bare while it wears none.
+ */
+function inAura(face: ReactNode, color: string, size: number, aura: boolean, auraSize: number | undefined) {
+  return aura || auraSize !== undefined ? (
+    <AuraFace color={color} size={size} side={auraSize} on={aura}>
+      {face}
+    </AuraFace>
+  ) : (
+    face
+  );
+}
+
+/**
+ * An agent by id (its look from the directory); with `presence`, asleep while it is out of office. At work (`mode`
+ * "run" or "think", or `aura` given) it wears its aura (`AuraFace`, the web's `AgentAura`), the one sign of an agent at
+ * work everywhere, and its "working" badge goes: the aura says it.
  */
 export function AgentFace({
   agentId,
@@ -130,7 +148,8 @@ export function AgentFace({
   expression,
   bodyless,
   radius,
-  orbit = false,
+  aura = mode === "run" || mode === "think",
+  auraSize,
 }: {
   agentId: string | null | undefined;
   size: number;
@@ -150,8 +169,13 @@ export function AgentFace({
   bodyless?: boolean | undefined;
   /** The tile's corner (default 30% of the side, see AgentAvatar). */
   radius?: number | undefined;
-  /** At work: the rings around it. */
-  orbit?: boolean;
+  /** At work: its aura around it (by default while its `mode` is at work, "run" or "think"). */
+  aura?: boolean;
+  /**
+   * The side its aura is drawn for, when something round around it clips it (`AuraFace`'s `side`). Given, the face and
+   * its badge keep their frame as the aura comes and goes (`inAura`).
+   */
+  auraSize?: number | undefined;
 }) {
   const dir = useRowDirectory();
   const look = agentLook(agentId ? dir.anyAgent(agentId) : undefined);
@@ -167,7 +191,8 @@ export function AgentFace({
         framed={framed}
         ring={ring}
         moment={moment}
-        orbit={orbit}
+        aura={aura}
+        auraSize={auraSize}
       />
     );
   const face = (
@@ -183,13 +208,7 @@ export function AgentFace({
       radius={radius}
     />
   );
-  return orbit ? (
-    <OrbitFace color={look.color} size={size}>
-      {face}
-    </OrbitFace>
-  ) : (
-    face
-  );
+  return inAura(face, look.color, size, aura, auraSize);
 }
 
 function PresentAgentFace({
@@ -201,7 +220,8 @@ function PresentAgentFace({
   framed,
   ring,
   moment,
-  orbit,
+  aura,
+  auraSize,
 }: {
   agentId: string;
   look: AgentLookInput;
@@ -210,7 +230,8 @@ function PresentAgentFace({
   live: boolean;
   framed: boolean | undefined;
   ring: string | undefined;
-  orbit: boolean;
+  aura: boolean;
+  auraSize: number | undefined;
   moment: {
     gaze?: Gaze | undefined;
     expression?: Expression | undefined;
@@ -234,17 +255,18 @@ function PresentAgentFace({
       radius={moment.radius}
     />
   );
-  // Wearing the rings, its "working" badge goes (the web's lists): one sign of work on the face, never two.
-  const presence = orbit && shown?.presence === "working" ? undefined : shown?.presence;
+  // Wearing its aura, its "working" badge goes (as on the web): one sign of work on the face, never two. A face sized
+  // for its aura keeps the badge's frame as it comes and goes too.
+  const presence = aura && shown?.presence === "working" ? undefined : shown?.presence;
   return (
-    <Badged presence={presence} size={size} ring={ring} inset={agentBadgeInset(look, size, framed)}>
-      {orbit ? (
-        <OrbitFace color={look.color} size={size}>
-          {face}
-        </OrbitFace>
-      ) : (
-        face
-      )}
+    <Badged
+      presence={presence}
+      size={size}
+      ring={ring}
+      inset={agentBadgeInset(look, size, framed)}
+      keep={auraSize !== undefined}
+    >
+      {inAura(face, look.color, size, aura, auraSize)}
     </Badged>
   );
 }
@@ -268,16 +290,19 @@ function Badged({
   size,
   ring,
   inset,
+  keep = false,
   children,
 }: {
   presence: BadgePresence | undefined;
   size: number;
   ring: string | undefined;
   inset: number;
+  /** In its frame with no presence too (`WithPresence`'s `keep`). */
+  keep?: boolean;
   children: ReactNode;
 }) {
   return (
-    <WithPresence size={size} presence={presence} inset={inset} {...(ring !== undefined ? { ring } : {})}>
+    <WithPresence size={size} presence={presence} inset={inset} keep={keep} {...(ring !== undefined ? { ring } : {})}>
       {children}
     </WithPresence>
   );
@@ -342,6 +367,7 @@ export function withAgentFaces(
 const NARROW = "\u202F";
 
 const whoStyles = StyleSheet.create({
-  who: { fontWeight: "600" },
+  // Semibold on iOS; Material 3's medium (500) on Android, as the kit's text maps it.
+  who: { fontWeight: weightOn(os, weights.semibold) },
   pressed: { opacity: 0.6 },
 });

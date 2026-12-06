@@ -99,6 +99,10 @@
     "search": "検索",
     "withCount": "{{label}}、{{count}}"
   },
+  "dock": {
+    "goTo": "移動",
+    "goToWaiting": "{{label}}、{{waiting}}"
+  },
   "home": {
     "greeting": {
       "morning": "おはようございます、{{name}}さん",
@@ -1641,7 +1645,6 @@
       "forgotten": "忘れました"
     },
     "thinks": "使用しているAI",
-    "asksApproval": "あなたの承認を求めています",
     "uses": {
       "title": "使えるもの",
       "title_female": "使えるもの",
@@ -2765,6 +2768,28 @@
       "title": "タイトル",
       "titlePlaceholder": "ウィジェットの短い名前",
       "titleSaved": "タイトルを保存しました"
+    },
+    "example": {
+      "stats1": "訪問者",
+      "stats2": "表示",
+      "stats3": "セッション",
+      "rank1": "直接",
+      "rank2": "検索",
+      "rank3": "ソーシャル",
+      "rank4": "メール",
+      "rank5": "広告",
+      "status1": "サイト",
+      "status2": "ログイン",
+      "status3": "支払い",
+      "statusSlow": "10分前から遅い",
+      "funnel1": "訪問",
+      "funnel2": "登録",
+      "funnel3": "試用",
+      "funnel4": "支払い済み",
+      "share1": "チーム",
+      "share2": "個人",
+      "share3": "企業",
+      "share4": "無料"
     },
     "formatAuto": "{{name}}が最適なものを選びます",
     "newWidget": {

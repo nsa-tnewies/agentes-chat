@@ -429,9 +429,16 @@ export const ptBR = {
     },
     talk_to_agents: {
       title: "Conversar com agentes",
-      desc: "Chamar pelo nome e mandar mensagem direta.",
+      desc: "Chamar pelo nome nos canais.",
       short: "conversar",
       say: "conversa com os agentes",
+    },
+    /** ADR 0085, adendo de 2026-12-02: escrever a um agente em DM. O Lodi (o braço direito) nunca entra. */
+    dm_agents: {
+      title: "Conversar com agentes em DM",
+      desc: "Abrir conversa direta com um agente. Sem isto, a pessoa chama os agentes nos canais. O Lodi não entra nesta regra.",
+      short: "conversar em DM",
+      say: "conversa com os agentes em DM",
     },
     view_all_agents: {
       title: "Ver todos os agentes",
@@ -2199,6 +2206,7 @@ export const ptBR = {
     openComputer: "Abrir o computador",
     linkCopied: "Link copiado.",
     saveToWiki: "Salvar na wiki",
+    quote: "Citar",
     pin: "Fixar mensagem",
     unpin: "Desafixar mensagem",
     pinned: "Mensagem fixada.",
@@ -2620,6 +2628,8 @@ export const ptBR = {
     profileSaved: "Perfil salvo.",
     nav: "Navegação do workspace",
     openNav: "Abrir menu",
+    navWaiting_one: "{{count}} esperando por você no menu",
+    navWaiting_other: "{{count}} esperando por você no menu",
     closeNav: "Fechar menu",
     collapseNav: "Minimizar barra lateral",
     expandNav: "Expandir barra lateral",
@@ -3227,6 +3237,8 @@ export const ptBR = {
     quoteGone: "Mensagem original apagada",
     quoteNoWords: "Mensagem sem texto",
     replyingTo: "Respondendo a {{name}}",
+    quoteFull: "Esta mensagem já tem {{max}} citações. Envie e continue na próxima.",
+    selectText: "Selecionar texto",
     cancelReply: "Cancelar resposta",
     jumpMissing: "Essa mensagem não está disponível. Ela pode ter sido apagada ou não estar visível para você.",
     emoji: "Emoji",
@@ -4485,17 +4497,33 @@ export const ptBR = {
     always: {
       title: "Sempre perguntar",
       text: "Pergunta antes de mudar qualquer coisa, aqui, no computador ou em um app.",
+      /** The choice as the value of "Ask before acting" (`whenAsks`), read with it as one sentence. */
+      when: "Sempre",
     },
     risky: {
       title: "Só o arriscado",
       text: "Pergunta antes de apagar, enviar ou pagar.",
+      when: "Só no arriscado",
     },
     never: {
       title: "Nunca perguntar",
       text: "Não pergunta nada, nem em merge, deploy, pagamentos e rotinas.",
+      when: "Nunca",
     },
     /** The quiet link on a waiting approval that opens its agent's three choices in place. */
     change: "Mudar quando perguntar",
+    /**
+     * On a request's screen (phone): the row that sets when its agent asks, with the choices' own verb, its value the
+     * choice in a word or two (`always.when`…): "Ask before acting: Only when risky". A tap opens the three choices.
+     */
+    whenAsks: "Perguntar antes de agir",
+    /** After that value while the agent follows the workspace's choice: "Only when risky · like the workspace". */
+    likeWorkspace: "como o workspace",
+    /**
+     * The same row as one line of words, under the right hand's digest of routine requests (phone). {{level}}: the
+     * value, with "like the workspace" after it while the agent follows it.
+     */
+    whenAsksLine: "Perguntar antes de agir: {{level}}",
     /** The toast after a choice from that link. {{level}}: the choice's title. */
     now: "{{name}} agora: {{level}}.",
     nowEveryAgent: "Todos os agentes agora: {{level}}.",
@@ -6155,8 +6183,8 @@ export const ptBR = {
       waiting_one: "{{count}} coisa esperando você",
       waiting_other: "{{count}} coisas esperando você",
       calm: "Nada esperando você agora.",
-      new: "Seu workspace está pronto. Comece por aqui.",
-      newPersonal: "Tudo pronto. Comece por aqui.",
+      ready: "Seu workspace está pronto.",
+      readyPersonal: "Tudo pronto.",
     },
     start: {
       label: "Ao abrir o app",
@@ -6188,7 +6216,7 @@ export const ptBR = {
     action: { review: "Revisar", answer: "Responder", open: "Abrir" },
     calm: { title: "Tudo em dia", text: "Seus agentes avisam aqui quando precisarem de você." },
     /** One line back to the right hand's first-run checklist while a row is left (ADR 0155 §6). */
-    firstRun: "Continue de onde parou · {{done}} de {{total}}",
+    firstRun: "Primeiros passos · {{done}} de {{total}}",
   },
   notifications: {
     title: "Caixa de entrada",
@@ -6302,6 +6330,7 @@ export const ptBR = {
       line: "Nova entrada na sua conta: {{device}}",
       lineBare: "Sua conta entrou em outro dispositivo",
       app: "app agentes",
+      github: "A conta do GitHub @{{login}} foi vinculada à sua conta. Não foi você? Desvincule na sua conta.",
     },
     what: {
       mention: "<b>{{name}}</b> mencionou você",
@@ -7588,8 +7617,6 @@ export const ptBR = {
       ownMcp: {
         title: "Usar seus servidores MCP",
         hint: "O Claude Code também carrega os servidores MCP que você adicionou em {{machine}} no escopo de usuário (`claude mcp add --scope user`) e as suas configurações de usuário de lá, e o que elas permitem roda sem pedir no chat. Quem pode falar com {{name}} também pode usá-los.",
-        hintPick:
-          "O Claude Code em {{machine}} carrega os servidores ligados aqui, dentre os adicionados lá no escopo de usuário (`claude mcp add --scope user`). Cada ferramenta deles pede no chat como as aprovações do agente dizem, e Aprovar sempre guarda uma ferramenta. Quem pode falar com {{name}} também pode usá-los.",
         blocked: {
           brain: "Só funciona quando o agente usa o Claude Code.",
           system: "Em {{machine}} cada agente trabalha como um usuário próprio, então não lê os seus.",
@@ -7600,13 +7627,6 @@ export const ptBR = {
         onlyPairer: "Só quem é dono de {{machine}} liga um servidor ou uma chave. Você pode desligar.",
         plan: "Pensa com {{label}}, o plano de {{owner}}: o que esses servidores leem vai para essa conta.",
         planOwnerless: "Pensa com {{label}}: o que esses servidores leem vai para essa conta.",
-        kind: {
-          stdio: "Programa no computador",
-          http: "Endereço na rede",
-          sse: "Endereço na rede",
-        },
-        needs: "Espera {{names}}",
-        optional: "Opcional (tem um padrão): {{names}}",
         keys: {
           title: "Chaves do Cofre",
           hint: "Só esse servidor MCP recebe, no ambiente dele: nunca o Claude Code, um arquivo ou um comando. Onde os agentes não trabalham como usuários próprios, um comando decidido do agente ainda consegue ler o ambiente de outro processo, então lá dê chaves só a agentes de confiança.",
@@ -7616,6 +7636,28 @@ export const ptBR = {
           none: "Nenhuma chave do Cofre compartilhada com {{name}} ainda.",
         },
       },
+    },
+    toolServers: {
+      title: "Servidores de ferramentas em {{machine}}",
+      hint: "Servidores MCP adicionados em {{machine}} com `claude mcp add --scope user`. {{name}} usa só os listados aqui, e cada ferramenta deles pede como as aprovações dizem. Quem pode falar com {{name}} também pode usá-los.",
+      none: "{{name}} ainda não usa nenhum.",
+      add: "Adicionar servidor de ferramentas",
+      remove: "Parar de usar {{server}}",
+      runsOn: "Roda em {{machine}}",
+      online: "Serviço on-line",
+      ready: "Pronto",
+      needs_one: "Falta 1 chave: {{names}}",
+      needs_other: "Faltam {{count}} chaves: {{names}}",
+      openVault: "Abrir o Cofre",
+      chooseTools: "Escolher ferramentas",
+      toolsAll_one: "Sua {{count}} ferramenta",
+      toolsAll_other: "Todas as {{count}} ferramentas",
+      toolsSome_one: "{{shown}} de {{count}} ferramenta",
+      toolsSome_other: "{{shown}} de {{count}} ferramentas",
+      toolsUnknown: "As ferramentas aparecem aqui quando {{name}} usar o servidor pela primeira vez.",
+      toolsHint: "{{name}} nunca vê uma ferramenta desmarcada, e uma chamada a ela é recusada.",
+      advanced: "Avançado",
+      linked: "Ligadas pelo nome: {{names}}",
     },
     settings: {
       sections: "Seções das configurações",
@@ -7807,6 +7849,16 @@ export const ptBR = {
     leftOutBy: "Não aplicado pelo {{name}}",
     leftOutBy_female: "Não aplicado pela {{name}}",
     leftOut: "Não aplicado",
+    reviewLine: {
+      noReview:
+        "Não aplicado: nenhuma conta de IA daqui pôde revisar. Adicione uma com chave de API em Configurações\u00a0›\u00a0IA e uso, ou faça a mudança por conta própria.",
+      noAnswer: "A revisão não respondeu sobre isso.",
+      leftOut: "A revisão não viu motivo para aplicar agora.",
+      ruleRefused: "A regra que isso adicionaria foi recusada pelas verificações de conteúdo.",
+      noRule: "A lição não virou uma regra que caiba nas instruções atuais.",
+      nobodyMay: "Ninguém no workspace pode fazer essa mudança.",
+      notApplied: "Não deu para aplicar como foi proposto.",
+    },
     undoneBy: "Desfeito por {{name}}",
     undoneByYou: "Desfeito por você",
     undo: "Desfazer",
@@ -9285,6 +9337,10 @@ export const ptBR = {
       description:
         "Rodar código e scripts de skills no computador do agente. Os arquivos ficam entre uma conversa e outra.",
     },
+    sandbox_files: {
+      label: "Só arquivos",
+      description: "Ler e editar arquivos nas suas pastas no computador do agente, sem rodar comandos.",
+    },
     browser_use: {
       label: "Usar um navegador",
       description:
@@ -10301,11 +10357,41 @@ export const ptBR = {
     event: {
       "sentry.issue_created": "Erro novo no Sentry",
       "github.pr_opened": "PR aberto no GitHub",
+      "github.pr_updated": "Commits novos num PR no GitHub",
+      "github.pr_comment": "Comentário num PR no GitHub",
+      "github.pr_closed": "PR mesclado ou fechado no GitHub",
       "issue.created": "Tarefa criada no agentes",
       "deploy.succeeded": "Deploy concluído",
       "telegram.message": "Mensagem para o bot do Telegram",
     },
     when: { event: "Quando: {{event}}" },
+    /** A GitHub pull request routine's filters, under its event in the form. */
+    github: {
+      title: "Quais pull requests",
+      repos: "Repositórios",
+      reposExample: "dono/nome ou dono/*. Vazio: todos os repositórios que o agente pode usar.",
+      reposInvalid: "Escreva cada repositório como dono/nome, por exemplo octo-org/app.",
+      reposPlaceholder: "octo-org/app",
+      byOurAgents: "Só pull requests abertos pelos nossos agentes",
+      authors: "Abertos por",
+      authorsExample: "Usuários do GitHub. Vazio: qualquer pessoa.",
+      authorsInvalid: "Escreva usuários do GitHub, por exemplo octocat.",
+      authorsPlaceholder: "octocat",
+      commenters: "Comentários de",
+      commentersHint:
+        "Cada membro conta pela conta do GitHub com que entra. Ninguém marcado: só quem tem acesso de escrita ao repositório.",
+      commentersSearch: "Buscar membros",
+      paths: "Só quando estes arquivos mudarem",
+      pathsExample: "Padrões como src/** ou *.md. Vazio: qualquer arquivo.",
+      ignorePaths: "Ignorar mudanças em",
+      ignorePathsExample: "Padrões como docs/ ou *.lock.",
+      pathsInvalid: "Deixe cada padrão com menos de 200 caracteres.",
+      pathsPlaceholder: "src/**",
+      sameRepoOnly: "Pular pull requests de forks",
+      cap: "Execuções por pull request por dia",
+      capExample: "No máximo isto. De 1 a {{max}}.",
+      capInvalid: "Escolha um número inteiro de 1 a {{max}}.",
+    },
     form: {
       active: "Ativa: dispara nos horários",
       title: "Título",
@@ -12520,6 +12606,10 @@ export const ptBR = {
       nobody_female: "A {{name}} não está respondendo a ninguém agora.",
       /** Na audiência, mas nenhum dos meus cargos tem "Conversar com agentes" (`audience.no_talk`). */
       noTalk: "Seus cargos não incluem “Conversar com agentes”. Um administrador pode incluir em um deles.",
+      /** No lugar do campo de mensagem numa DM com agente, quando nenhum cargo meu tem "Conversar com agentes em DM" (`audience.no_dm`). */
+      noDm: "Seus cargos não incluem conversa direta com agentes. Chame o {{name}} num canal, onde o time acompanha.",
+      noDm_female:
+        "Seus cargos não incluem conversa direta com agentes. Chame a {{name}} num canal, onde o time acompanha.",
       /** Na audiência, mas o plano com que ele pensa está com "Atende outras pessoas" desligado (`audience.plan_owner_only`). */
       planOwnerOnly:
         "O {{name}} pensa com um plano que só atende o próprio dono. Quem cuida do {{name}} pode ligar “Atende outras pessoas” na página dele.",
@@ -12529,6 +12619,7 @@ export const ptBR = {
     worksFor: "O {{name}} trabalha só para {{owner}}. Para responder, fale com {{owner}}.",
     worksFor_female: "A {{name}} trabalha só para {{owner}}. Para responder, fale com {{owner}}.",
     messageOwner: "Abrir conversa com {{owner}}",
+    goToChannel: "Ir para #{{channel}}",
   },
   /** "Quem pode editar" (ADR 0085 addendum of 2026-11-17): who else changes how an agent works. */
   editors: {
@@ -12575,6 +12666,20 @@ export const ptBR = {
     pcText: "rodar no PC do {{name}}",
     pcText_female: "rodar no PC da {{name}}",
     pcInsert: "rode no seu PC: ",
+    /** The round "+" at the start of the message box and its menu (each item's name comes from elsewhere). */
+    add: {
+      button: "Adicionar",
+      /** Its tip, a list of these words ("Anexar, emoji, agente ou comando"). */
+      tipAttach: "anexar",
+      tipEmoji: "emoji",
+      tipAgent: "agente",
+      tipCommand: "comando",
+      attachText: "Do computador, ou arraste para cá",
+      emojiText: "Ou digite : e o nome",
+      mention: "Chamar um agente",
+      mentionText: "Ou digite @ e o nome",
+      commandsText: "Ou digite / no começo",
+    },
     format: {
       toolbar: "Formatação",
       bold: "Negrito",
@@ -14169,7 +14274,7 @@ export const ptBR = {
     kindLabel: "Mostrar",
     kind: { connectors: "Conectores", builtin: "Nativos" },
     agentCol: "Agente",
-    level: { none: "Sem acesso", read: "Ler", write: "Ler e escrever", custom: "Personalizado" },
+    level: { none: "Sem acesso", read: "Ler", write: "Ler e escrever", custom: "Personalizado", files: "Só arquivos" },
     levelOf: "Nível em {{name}}",
     cell: "{{agent}} em {{resource}}: {{level}}",
     cellAsks: "{{agent}} em {{resource}}: {{level}}, ações sensíveis pedem aprovação",
@@ -14182,6 +14287,18 @@ export const ptBR = {
     /** Under "Rodar código" for an agent that thinks with a coding CLI on its computer: what turning it off does. */
     lockedShell:
       "Desligado: pensa no computador, mas age só pelas ferramentas do agentes.chat, sem terminal nem arquivos.",
+    /** Under "Rodar código" at "Só arquivos" for an agent on Claude Code, which is held to its own file tools. */
+    filesOnlyShell:
+      "Só arquivos: lê e edita arquivos nas suas pastas com as ferramentas de arquivo do próprio programa, sem terminal.",
+    /** The same for a coding program that can't be held to its file tools: it gets agentes.chat's instead. */
+    filesOnlyLocked:
+      "Só arquivos: o programa deste agente não se limita às ferramentas de arquivo, então lê e edita arquivos pelas ferramentas do agentes.chat, sem terminal.",
+    /** A row of the agent's Access tab: the MCP servers on its person's computer, a setting of their own. */
+    ownMcp: {
+      off: "Desligados",
+      every: "Todos os servidores de lá",
+      note: "Uma configuração à parte de Rodar código: continuam ligados sem terminal, e cada ferramenta pede aprovação como as aprovações mandam.",
+    },
     noTools: "Nenhuma ferramenta ainda.",
     toolsMore_one: "{{tools}} e mais {{count}}",
     toolsMore_other: "{{tools}} e mais {{count}}",
@@ -14217,7 +14334,10 @@ export const ptBR = {
       wiki: { read: "Busca e lê a wiki.", write: "Lê a wiki e edita quando alguém pede." },
       skills: { read: "Usa as skills ligadas para o agente." },
       schedule: { write: "Cria lembretes e rotinas para quem pediu." },
-      sandbox: { write: "Roda código no computador do agente." },
+      sandbox: {
+        read: "Lê e edita arquivos nas suas pastas no computador, sem rodar comandos.",
+        write: "Roda código no computador do agente.",
+      },
       browser: {
         write: "Navega em sites com o próprio navegador, no computador dele. Os logins ficam por agente.",
         write_female: "Navega em sites com o próprio navegador, no computador dela. Os logins ficam por agente.",
@@ -14863,6 +14983,54 @@ export const ptBR = {
       forPerson: "{{agent}}, agente de {{person}} no agentes.chat",
       alone: "{{agent}}, agente no agentes.chat",
     },
+    /** Criar o app deste servidor: quem é o dono no GitHub, a própria conta da pessoa ou uma organização dela. */
+    create: {
+      title: "Criar o app do GitHub",
+      owner: "Quem é o dono no GitHub",
+      mine: "Minha conta",
+      org: "Uma organização",
+      orgLabel: "Organização",
+      orgHelp: "O nome dela no GitHub, como em github.com/acme. Você precisa ser um dos donos.",
+      /** O nome do app no GitHub (no máximo 34 caracteres), que o GitHub deixa a pessoa trocar. */
+      name: "Agentes {{workspace}}",
+    },
+    /** O GitHub só deixa pôr o logo do app na página dele: o nosso para baixar, e onde enviar. */
+    face: {
+      title: "O rosto dele no GitHub",
+      text: "Enquanto o app não tem logo, o GitHub mostra a foto de {{owner}} em tudo o que os agentes escrevem lá. Envie o nosso em Display information.",
+      download: "Baixar o logo",
+    },
+    /** O app é de uma pessoa mas está instalado numa organização: o GitHub o move para lá, com o mesmo id, chaves e instalações. */
+    transfer: {
+      title: "Mover para {{org}}",
+      text: "Ele é da conta pessoal de {{owner}}. No GitHub, abra Advanced e depois Transfer ownership. Ele mantém as instalações e as chaves.",
+    },
+    /** A conta do GitHub de quem lê: só os comentários de uma conta vinculada acordam os agentes. */
+    me: {
+      linkedAs: "Sua conta do GitHub: vinculada como @{{login}}.",
+      linked: "Sua conta do GitHub: vinculada.",
+      notLinked: "Sua conta do GitHub não está vinculada, então seus comentários no GitHub não acordam os agentes.",
+      link: "Vincular minha conta do GitHub",
+      /** O app foi criado na conta pessoal de alguém no GitHub: o dono que o criou vincula em um passo. */
+      isYou: "{{owner}} é você?",
+      isYouText: "Vincule sua conta do GitHub para seus comentários nos pull requests dos agentes os acordarem.",
+      thisIsMe: "Sou eu",
+    },
+    linked: "Conta do GitHub vinculada. Seus comentários no GitHub agora acordam os agentes.",
+    linkOtherUser: "Essa conta já está vinculada a outra conta aqui. Desvincule lá primeiro.",
+    undo: {
+      title: "Desvincular a conta do GitHub?",
+      lead: "Uma conta do GitHub acabou de ser vinculada à sua conta. Se não foi você, desvincule aqui. Todas as sessões da sua conta também são encerradas.",
+      button: "Desvincular",
+      done: "@{{login}} desvinculada",
+      doneLead:
+        "Os comentários dela no GitHub não acordam mais agentes como se fossem seus. Todas as sessões da sua conta foram encerradas, caso outra pessoa tivesse uma. Entre de novo.",
+      ended: "Já estava desvinculada",
+      endedLead:
+        "@{{login}} já tinha sido desvinculada. Todas as sessões da sua conta foram encerradas, caso outra pessoa tivesse uma. Entre de novo.",
+      gone: "Este link não funciona mais",
+      goneLead: "Ele já foi usado ou expirou. Desvincule o GitHub nas formas de entrar da sua conta.",
+    },
     /** A página do servidor que leva o dono ao GitHub para criar o app (ela segue sozinha). */
     manifestPage: {
       title: "Criando o app do GitHub",
@@ -14872,8 +15040,9 @@ export const ptBR = {
     server: {
       title: "App do GitHub deste servidor",
       lead: "Com ele, os agentes aparecem no GitHub como o app, não como a conta de alguém.",
-      without:
-        "O GitHub cria o app na sua conta com tudo preenchido e volta para cá. Para ele ficar numa organização, transfira depois no GitHub.",
+      without: "O GitHub cria o app com tudo preenchido e volta para cá.",
+      permissions:
+        "O app pede permissões amplas nos repositórios, mas cada chamada recebe um token só com o que a ferramenta precisa.",
       create: "Criar o app no GitHub",
       state: { off: "Desligado", on: "Ligado", invalid: "Inválido" },
       line: {
@@ -14894,6 +15063,23 @@ export const ptBR = {
     },
   },
   /** Back from a provider's sign-in that didn't connect (`?connector_error=`, `?github_app_error=`). */
+  /** Sua conta › as formas de entrar além da senha: cada uma vinculada, ou para vincular. */
+  signIns: {
+    title: "Formas de entrar",
+    linked: "Vinculada",
+    linkedAs: "Vinculada como @{{login}}",
+    notLinked: "Não vinculada",
+    link: "Vincular",
+    unlink: "Desvincular",
+    linkName: "Vincular {{provider}}",
+    unlinkName: "Desvincular {{provider}}",
+    unlinked: "{{provider}} desvinculado.",
+    /** De volta do provedor depois de vincular (`?signin_link=linked`). */
+    linkedToast: "Vinculada. Agora você pode entrar com ela.",
+    last: "Esta é sua única forma de entrar. Adicione uma senha ou vincule outra antes.",
+    /** A conta do provedor tem outro email: só o mesmo endereço vincula (`email_does_not_match`). */
+    emailMismatch: "Essa conta usa outro email. Vincule uma com o endereço desta conta.",
+  },
   oauthReturn: {
     cancelled: "A conexão foi cancelada. Nada mudou.",
     expired: "Esse link expirou. Comece de novo em Conectores.",
@@ -17510,6 +17696,9 @@ export const ptBR = {
       actTakeOver: "Assuma a rotina antes de mudar as instruções ou o agente dela.",
       takeOverNoAccess: "Entre na conversa da rotina antes de assumi-la.",
       agentNotInChannel: "Adicione o agente à conversa antes.",
+      githubRepoInvalid: "Escreva cada repositório como dono/nome ({{repo}} não é um).",
+      githubAuthorInvalid: "{{login}} não é um usuário do GitHub. Confira como está escrito.",
+      githubRepoNotAllowed: "O agente não pode usar {{repo}}. Adicione-o aos repositórios do agente, ou tire daqui.",
       webhookPaused: "Ligue a rotina para testar.",
       groupByInvalid: "Escreva um caminho como conversation.id, com um nome de campo entre cada ponto.",
       continueExtraOff:
@@ -20377,13 +20566,6 @@ export const ptBR = {
       /** The agent's own words for its step (what it wrote before the call), quoted. */
       said: "“{{text}}”",
     },
-    /** Under an agent at work, the last row of the conversation: what it did so far, a few lines, older ones as "+N". */
-    trail: {
-      label: "O que o {{name}} fez até agora",
-      label_female: "O que a {{name}} fez até agora",
-      earlier_one: "{{count}} passo antes",
-      earlier_other: "{{count}} passos antes",
-    },
     /** The working line while an agent asks another one (names come in bold). */
     consult: {
       asking: "{{from}} está perguntando para {{to}}",
@@ -20414,12 +20596,40 @@ export const ptBR = {
       /** Work handed off (`tell_agent`) that its agent couldn't finish. */
       failedNote: "O {{name}} não conseguiu terminar",
       failedNote_female: "A {{name}} não conseguiu terminar",
+      /** A note that reached its agent and needed no answer (news, a heads-up). */
+      delivered: "O {{name}} recebeu: nada a responder",
+      delivered_female: "A {{name}} recebeu: nada a responder",
+      /** A person stopped the agent's work on it, or the work that asked for it. */
+      stopped: "O {{name}} parou antes de terminar",
+      stopped_female: "A {{name}} parou antes de terminar",
+      /** No work of the agent ever started on it. */
+      neverStarted: "O {{name}} nem chegou a começar",
+      neverStarted_female: "A {{name}} nem chegou a começar",
+      /** A question or a hand-off whose agent's work ended without replying to it. */
+      noReply: "O {{name}} terminou sem responder",
+      noReply_female: "A {{name}} terminou sem responder",
       asked: "{{name}} perguntou",
       /** Over the work an agent handed off, as it went to the other agent. */
       wrote: "{{name}} escreveu",
       answerOf: "Resposta do {{name}}",
       answerOf_female: "Resposta da {{name}}",
       private: "Conversa só entre {{from}} e {{to}}",
+    },
+    /**
+     * Why a question or a hand-off came back with nothing, under its state in the conversation between the two agents.
+     */
+    consultReason: {
+      noReply: "Terminou sem resposta.",
+      stopped: "Alguém parou o trabalho de propósito.",
+      chainStopped: "Parou junto com o trabalho que pediu isso.",
+      neverStarted: "Nenhum trabalho nisso chegou a começar.",
+      /** Its turn waited for room on its computer for hours. */
+      waitedComputer: "O computador não conseguiu pegar isso por horas.",
+      waitedPlan: "O plano ou o orçamento de IA ficou no limite por horas.",
+      waitedAi: "A IA ficou indisponível por horas.",
+      waitedWork: "Ficou atrás de uma tarefa longa que já fazia.",
+      /** `why`: one of the reasons above, or why its work failed; `name`: the agent that asked. */
+      again: "{{why}} Para tentar de novo, fale com {{name}}.",
     },
     /** The words of each question an agent asked other agents (or work it handed them), by where it is. */
     consultGroup: {
@@ -20464,6 +20674,11 @@ export const ptBR = {
       noAnswer: "não respondeu",
       /** Work handed off that its agent couldn't finish. */
       notFinished: "não terminou",
+      /** A note that reached its agent and needed no answer. */
+      delivered: "entregue",
+      stopped: "parou",
+      neverStarted: "não começou",
+      noReply: "terminou sem responder",
       /** Several asked, some never answered. */
       someAnswered: "{{done}} de {{total}} responderam",
       /** Its tip when several were asked: "Theo's talks with Atlas, Rio and Iris". */
@@ -21552,6 +21767,10 @@ export const ptBR = {
   /** The agent browser (ADR 0040): the agent's page, the computer's page, the chat card, the live view. */
   browser: {
     title: "Navegador",
+    chrome: {
+      get: "Baixar o Google Chrome",
+      notFound: "Precisa do Google Chrome: não encontrado em {{computer}}",
+    },
     agent: {
       description: "Um navegador só do {{name}}, neste computador. Ele abre sites, lê páginas e preenche formulários.",
       description_female:
@@ -21656,6 +21875,11 @@ export const ptBR = {
         "Quem conectou o computador liga aqui ou no app do agentes.chat nele: Configurações\u00a0›\u00a0Este {{device}}\u00a0›\u00a0Pastas e ferramentas.",
       needsCommand: "Precisa de um comando",
       notReady: "Ainda não pronto",
+      needsChrome: "Precisa do Google Chrome",
+      noChrome:
+        "O Google Chrome não foi encontrado em {{computer}}, então o navegador dos agentes não abre lá. Instale e ele passa a ser usado sem reiniciar nada.",
+      chromeForTesting:
+        "Este computador não tem o Google Chrome, então os agentes usam o Chrome for Testing, que não se atualiza sozinho.",
       turnOff: "Desligar",
       turnOffLabel: "Desligar o navegador neste computador",
       inUse: "Em uso agora",
@@ -21875,6 +22099,13 @@ export const ptBR = {
       goNotAllowed_female: "Fora dos sites que a {{name}} pode abrir.",
       goBadAddress: "Isso não parece um endereço. Tente loja.com.br.",
       goFailed: "O site não abriu. Confira o endereço.",
+      chromeMissing: "{{computer}} não tem o Google Chrome, que o navegador usa. Instale lá e tente de novo.",
+      chromeMissingAdmin:
+        "{{computer}} não tem o Google Chrome, que o navegador usa. Quem administra precisa rodar o instalador do agentes.chat nele de novo.",
+      chromeMissingCloud:
+        "Falta o Google Chrome em {{computer}}, e quem resolve é o agentes.chat. Tente de novo mais tarde.",
+      chromeOutdated:
+        "O Google Chrome em {{computer}} é mais antigo que o último em que este navegador rodou. Atualize lá e tente de novo.",
       backTitle: "Devolver ao {{name}}",
       backTitle_female: "Devolver à {{name}}",
       backLabel: "Recado para o {{name}}",
@@ -22951,6 +23182,12 @@ export const ptBR = {
       line: "Linha",
       list: "Lista",
       text: "Resumo",
+      stats: "Números lado a lado",
+      rank: "Ranking",
+      days: "Dias",
+      status: "Saúde",
+      funnel: "Funil",
+      share: "Partes do todo",
     },
     schedules: {
       half: "A cada 30 min",
@@ -22975,13 +23212,17 @@ export const ptBR = {
     },
     sizes: { label: "Tamanho", s: "P", m: "M", l: "G" },
     sizeNames: { s: "Pequeno", m: "Médio", l: "Grande" },
-    sizeHints: { s: "Um quadrado", m: "Duas colunas", l: "Duas colunas, duas linhas" },
+    sizeHints: { s: "Uma coluna", m: "Duas colunas", l: "Duas colunas, gráficos maiores" },
     status: {
       building: "{{name}} está montando o widget e a rotina que vai atualizar…",
       updating: "{{name}} atualizando…",
       failed: "Não atualizou",
     },
     foot: "{{name}} · {{when}} · {{schedule}}",
+    /** In a card's foot while its agent works and no step is known, after its name ("Ada montando…"). */
+    doing: { building: "montando…", updating: "atualizando…" },
+    /** Words some kinds draw with: a funnel step's share that went on from the one before, the ends of the days' key. */
+    kindWords: { went: "{{pct}} seguiram", fewer: "menos", more: "mais" },
     failure: {
       resolve: "Resolver",
       agent_reported: "{{detail}}",
@@ -23079,7 +23320,7 @@ export const ptBR = {
       alerted: "avisou: {{text}}",
       changed: "Mudou: {{text}}",
       ask: "Pedir mudança",
-      askPlaceholder: "Ex.: separa por canal, ou compara com a mesma semana do ano passado",
+      askPlaceholder: "Ex.: outro período ou outra comparação",
       askTo: "para {{name}}",
       send: "Enviar",
       sent: "{{name}} está refazendo o widget.",
@@ -23341,6 +23582,12 @@ export const ptBR = {
         line: "Como mudou ao longo do tempo",
         list: "Uma lista curta de itens",
         text: "Algumas frases que resumem",
+        stats: "Alguns números do mesmo assunto, lado a lado",
+        rank: "Um ranking com barras deitadas",
+        days: "Um quadradinho por dia, ao longo de semanas",
+        status: "Como cada serviço está, com as últimas checagens",
+        funnel: "Etapas que perdem gente pelo caminho",
+        share: "As partes de um todo",
       },
     },
     pinTop: "Fixar no topo",

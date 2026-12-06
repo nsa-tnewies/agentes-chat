@@ -116,6 +116,10 @@ export const featureKeysPtBR = {
     search: "Buscar",
     withCount: "{{label}}, {{count}}",
   },
+  dock: {
+    goTo: "Ir para",
+    goToWaiting: "{{label}}, {{waiting}}",
+  },
   home: {
     greeting: {
       morning: "Bom dia, {{name}}",
@@ -1822,8 +1826,6 @@ export const featureKeysPtBR = {
       forgotten: "Esquecido",
     },
     thinks: "Pensa com",
-    /** The kind line of the request card on the profile: the agent's name is right above it. */
-    asksApproval: "Pede sua aprovação",
     uses: {
       title: "O que ele pode usar",
       title_female: "O que ela pode usar",
@@ -2995,6 +2997,28 @@ export const featureKeysPtBR = {
       title: "Título",
       titlePlaceholder: "Um nome curto para o widget",
       titleSaved: "Título salvo",
+    },
+    example: {
+      stats1: "Visitantes",
+      stats2: "Visualizações",
+      stats3: "Sessões",
+      rank1: "Direto",
+      rank2: "Busca",
+      rank3: "Redes",
+      rank4: "E-mail",
+      rank5: "Anúncios",
+      status1: "Site",
+      status2: "Login",
+      status3: "Pagamentos",
+      statusSlow: "lento há 10 min",
+      funnel1: "Visitaram",
+      funnel2: "Criaram conta",
+      funnel3: "Testaram",
+      funnel4: "Assinaram",
+      share1: "Time",
+      share2: "Pessoal",
+      share3: "Empresa",
+      share4: "Grátis",
     },
     formatAuto: "{{name}} escolhe o melhor",
     /** New widget's card, which is the form. */

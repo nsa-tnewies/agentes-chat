@@ -245,6 +245,12 @@
   "tabs.withCount": {
     "value": "{{label}}, {{count}}"
   },
+  "dock.goTo": {
+    "value": "Go to"
+  },
+  "dock.goToWaiting": {
+    "value": "{{label}}, {{waiting}}"
+  },
   "home.greeting.morning": {
     "value": "Good morning, {{name}}"
   },
@@ -4278,9 +4284,6 @@
   "intentAgents.thinks": {
     "value": "Thinks with"
   },
-  "intentAgents.asksApproval": {
-    "value": "Asks your approval"
-  },
   "intentAgents.uses.title": {
     "value": "What he can use",
     "female": "What she can use"
@@ -7099,6 +7102,66 @@
   },
   "dashboards.widget.titleSaved": {
     "value": "Title saved"
+  },
+  "dashboards.example.stats1": {
+    "value": "Visitors"
+  },
+  "dashboards.example.stats2": {
+    "value": "Views"
+  },
+  "dashboards.example.stats3": {
+    "value": "Sessions"
+  },
+  "dashboards.example.rank1": {
+    "value": "Direct"
+  },
+  "dashboards.example.rank2": {
+    "value": "Search"
+  },
+  "dashboards.example.rank3": {
+    "value": "Social"
+  },
+  "dashboards.example.rank4": {
+    "value": "Email"
+  },
+  "dashboards.example.rank5": {
+    "value": "Ads"
+  },
+  "dashboards.example.status1": {
+    "value": "Website"
+  },
+  "dashboards.example.status2": {
+    "value": "Login"
+  },
+  "dashboards.example.status3": {
+    "value": "Payments"
+  },
+  "dashboards.example.statusSlow": {
+    "value": "slow for 10 min"
+  },
+  "dashboards.example.funnel1": {
+    "value": "Visited"
+  },
+  "dashboards.example.funnel2": {
+    "value": "Signed up"
+  },
+  "dashboards.example.funnel3": {
+    "value": "Tried it"
+  },
+  "dashboards.example.funnel4": {
+    "value": "Paid"
+  },
+  "dashboards.example.share1": {
+    "value": "Team"
+  },
+  "dashboards.example.share2": {
+    "value": "Personal"
+  },
+  "dashboards.example.share3": {
+    "value": "Company"
+  },
+  "dashboards.example.share4": {
+    "value": "Free"
   },
   "dashboards.formatAuto": {
     "value": "{{name}} picks the best one"

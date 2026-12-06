@@ -268,6 +268,12 @@ const KNOWN = {
   "routine.editor_only": "errors.routine.editorOnly",
   "routine.widget_fixed": "errors.routine.widgetFixed",
   "routine.agent_not_in_channel": "errors.routine.agentNotInChannel",
+  "routine.github_repo_invalid": "errors.routine.githubRepoInvalid",
+  "routine.github_author_invalid": "errors.routine.githubAuthorInvalid",
+  "routine.github_repo_not_allowed": "errors.routine.githubRepoNotAllowed",
+  "routine.github_path_invalid": "errors.said.tooLong",
+  "routine.github_filter_too_many": "errors.said.tooMany",
+  "routine.github_commenter_not_member": "errors.said.notInWorkspace",
   "routine.webhook_paused": "errors.routine.webhookPaused",
   "routine.group_by_invalid": "errors.routine.groupByInvalid",
   "routine.continue_extra_off": "errors.routine.continueExtraOff",
@@ -740,6 +746,9 @@ const KNOWN = {
   "github_app.owner_required": "githubApp.requested",
   "github_app.owner_unknown": "githubApp.ownerUnknown",
   "github_app.misconfigured": "githubApp.misconfigured",
+  "github_link.other_user": "githubApp.linkOtherUser",
+  "github_link.undo_gone": "githubApp.undo.goneLead",
+  "sign_in.last": "signIns.last",
   github_app_env: "githubApp.server.line.env",
 } as const;
 
@@ -1208,6 +1217,11 @@ const OAUTH_RETURNS = {
   "github_app.owner_unknown": "githubApp.ownerUnknown",
   "github_app.misconfigured": "githubApp.misconfigured",
   requested: "githubApp.requested",
+  other_user: "githubApp.linkOtherUser",
+  "github_link.other_user": "githubApp.linkOtherUser",
+  // Better Auth's own codes, back from linking a provider in Sua conta.
+  account_already_linked_to_different_user: "githubApp.linkOtherUser",
+  email_does_not_match: "signIns.emailMismatch",
 } as const;
 
 /**

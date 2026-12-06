@@ -6,12 +6,13 @@ import {
   consultChoiceOf,
   consultChoices,
   consultLineState,
+  consultReasonText,
   openableConsultation,
 } from "@agenteschat/client/lib/consult-group";
 import { dayLabel, joinNames, namesText } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { buildTimeline } from "@agenteschat/client/lib/timeline";
-import { AvatarStack, Button, DayDivider, Dialog, DialogFooter, Icon, PixelSpinner, Segmented } from "@agenteschat/ui";
+import { AvatarStack, Button, cx, DayDivider, Dialog, DialogFooter, Icon, Segmented } from "@agenteschat/ui";
 import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { anchorsScroll } from "@/chat/anchor";
@@ -23,7 +24,6 @@ import { ErrorState, LoadingConversation } from "@/components/Loading";
 import { MetaLine } from "@/components/MetaLine";
 import { useNow } from "@/components/missions/MissionBits";
 import { useOrg } from "@/components/org-context";
-import { colorOf } from "@/components/Sky";
 import { useDirectory } from "@/hooks/useDirectory";
 
 /**
@@ -98,6 +98,7 @@ export function ConsultationDialog({
   });
   const nameOf = (id: string) => dir.agentById.get(id)?.name ?? t("channel.unknownAgent");
   const state = c ? consultLineState(c, now) : null;
+  const reason = c ? consultReasonText(t, c, from.name) : null;
   // The cards keep their buttons (a question answers in its own field); nothing else acts
   // here: no reply, no thread, no quote (the messages live in the agents' DM). Stable: rows don't redraw for it.
   const latest = useRef({ onTalk, onAnswer });
@@ -225,17 +226,24 @@ export function ConsultationDialog({
               </div>
             </div>
           )}
-          {c && state && state !== "answered" && (
-            <p className="cn-line ac-iconline" aria-live="polite">
-              {state === "working" ? (
-                <PixelSpinner size={14} color={colorOf(consulted)} />
-              ) : (
+          {/* At work, the consulted agent's face over it wears its aura (ADR 0084 §26): the words alone. An answer kept
+              with the agents (its run answers agents only) still says it came. */}
+          {c && state && (state !== "answered" || !c.answer) && (
+            <p className={cx("cn-line", state !== "working" && "ac-iconline")} aria-live="polite">
+              {state !== "working" && (
                 <Icon
-                  name={state === "waiting" || state === "offline" || state === "handedOn" ? "waiting" : "clock"}
+                  name={
+                    state === "delivered" || state === "answered"
+                      ? "check"
+                      : state === "waiting" || state === "offline" || state === "handedOn"
+                        ? "waiting"
+                        : "clock"
+                  }
                   size={14}
                 />
               )}
               <span className="cn-line__text">{consultLineLabel(t, state, c, to)}</span>
+              {reason && <span className="cn-line__text">{reason}</span>}
             </p>
           )}
         </section>
