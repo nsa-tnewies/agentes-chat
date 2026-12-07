@@ -395,6 +395,7 @@ export {
   skeletonOnScreen,
   useDelayed,
 } from "./components/Skeleton";
+export { Fill, type LayoutGap, Row, Stack } from "./components/Stack";
 export { StepTrack, type StepTrackState, type StepTrackStep } from "./components/StepTrack";
 export {
   Alert,
@@ -512,7 +513,7 @@ export { useNow } from "./hooks/useNow";
 export { useScrollEdges } from "./hooks/useScrollEdges";
 export { type ScrollSides, useScrollSides } from "./hooks/useScrollSides";
 export { Icon, type IconName, type IconProps, iconNames, icons } from "./icons/Icon";
-export { arriveAfter, crossFade, glideHeight, MorphRoom, useMorph } from "./motion";
+export { arriveAfter, crossFade, glideHeight, MorphRoom, scrollMotion, useMorph } from "./motion";
 export { driveFolder, initialsOf, isIdHandle } from "./names";
 export {
   BGS as PERSON_BACKGROUNDS,
@@ -530,6 +531,7 @@ export {
   randomPerson,
   recipeOfUrl,
   renderPerson,
+  rng as seededRandom,
   swatchOf as personSwatchOf,
 } from "./person/engine.js";
 export { PersonPortrait } from "./person/PersonPortrait";
@@ -556,6 +558,7 @@ export {
   holdSkies,
   prefersReducedMotion,
   redrawSkies,
+  SKY_FRAME_MS,
   type SkyBlob,
   type SkyFrame,
   type SkyOptions,

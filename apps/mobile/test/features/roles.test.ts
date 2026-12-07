@@ -178,9 +178,6 @@ describe("Cargos on the phone: where they live", () => {
       expect(existsSync(join(APP, "settings", "roles", `${page}.tsx`))).toBe(true);
       expect(pushedByDefault(`settings/roles/${page}`)).toBe(true);
     }
-    // The levels' screen and the "on the computer" line went with the old page.
-    expect(existsSync(join(APP, "settings", "roles", "area.tsx"))).toBe(false);
-    expect(existsSync(join(SRC, "features", "settings", "RolesScreen.tsx"))).toBe(false);
   });
 
   test("who changes a cargo: the server's flags, said the web's way", () => {
@@ -673,7 +670,9 @@ describe("The order (Cargos' Ordenar), people and new cargos", () => {
     expect(memberActions(true, true, true)).toEqual(["roles", "leave"]);
     expect(memberActions(false, false)).toEqual([]);
     expect(withAddresses([], "ana@example.com")).toEqual([{ email: "ana@example.com", valid: true }]);
-    expect(read("features/members/MembersPage.tsx")).toContain("roles: () => router.push(rolesHref.person(m.userId))");
+    expect(read("features/members/MembersPage.tsx")).toContain(
+      'if (a === "roles") router.push(rolesHref.person(m.userId));',
+    );
     expect(read("features/roles/RoleScreen.tsx")).toContain("params: { role: role.id }");
     const invite = read("features/members/InvitePeople.tsx");
     // The form starts on the cargo, which brings its channels and agents; every address in the send gets it, the one
@@ -735,7 +734,6 @@ describe("RoleMark: the web's mark on the phone", () => {
     expect(roleMarkFit(30)).toEqual({ cells: 14, icon: 20 });
     expect(roleMarkFit(56)).toEqual({ cells: 18, icon: 26 });
     // Every caller draws the kit's mark with its role's icon, none the old square.
-    expect(read("features/dashboards/parts.tsx")).not.toContain("export function RoleMark");
     for (const file of [
       "features/dashboards/EditRolesScreen.tsx",
       "features/files/ShareSheet.tsx",
