@@ -72,7 +72,7 @@ export function createSpeechToolSource(deps: SpeechToolDeps): ToolSource {
     description: [
       "Speak text aloud with the workspace's speech AI: the clip goes on your reply as audio people play in the chat (an MP3 file in the Drive), paid from your budget. Use it when someone asks you to say something out loud, read something aloud, or send a voice message; write the text as it should be heard (no markdown, no code, no links).",
       voices.length
-        ? `Voices here (name the one a person asks for; the first is the default): ${voices
+        ? `Voices here: leave voice out for the default (the first); name one only when a person asks for that voice: ${voices
             .slice(0, VOICES_LISTED)
             .map((v) => (v.name === v.id ? v.id : `${v.name} (${v.id})`))
             .join(", ")}.`
@@ -84,7 +84,12 @@ export function createSpeechToolSource(deps: SpeechToolDeps): ToolSource {
       type: "object",
       properties: {
         text: { type: "string", minLength: 1, maxLength: MAX_SPEECH_INPUT_CHARS },
-        voice: { type: "string", minLength: 1, maxLength: 100 },
+        voice: {
+          type: "string",
+          minLength: 1,
+          maxLength: 100,
+          description: "Only when a person asks for a voice; left out, the default one speaks.",
+        },
         model: { enum: models },
       },
       required: ["text"],
