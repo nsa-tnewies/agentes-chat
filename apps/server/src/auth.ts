@@ -232,7 +232,7 @@ export function createAuth(deps: {
       deviceAccounts,
       deviceSignIn({ db, config, log, rateLimiter, pubsub: deps.pubsub }),
       phoneBrowserSignIn(),
-      desktopSignIn(),
+      desktopSignIn({ handoffMaxAgeMs: config.DESKTOP_HANDOFF_MAX_AGE_MINUTES * 60_000 }),
       ownerSignIn({ db, config, log, mint: (adapter, userId) => mintSignIn(adapter, `${FOR_USER}${userId}`) }),
     ],
     database: drizzleAdapter(db, {

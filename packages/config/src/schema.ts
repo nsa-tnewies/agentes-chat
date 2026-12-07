@@ -297,6 +297,12 @@ export const envVars = {
     section: "Sign-in",
     example: "https://example.com/privacy",
   },
+  DESKTOP_HANDOFF_MAX_AGE_MINUTES: {
+    schema: z.coerce.number().int().min(1).default(10),
+    description:
+      "How old a browser's sign-in may be, in minutes, when the person confirms a code there to sign in a desktop app's window or another program on their computer. Past it, the browser is asked to sign in again first. The person still has to confirm the code, and the new session keeps the browser's sign-in time, so it can do nothing that needs a recent sign-in. Raise it on a small private server where signing in again for every device is a nuisance (43200 is 30 days). Default: 10.",
+    section: "Sign-in",
+  },
   TRUSTED_PROXIES: {
     schema: z
       .string()
