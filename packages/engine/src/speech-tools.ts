@@ -44,7 +44,8 @@ const clipTitle = (text: string) => {
 
 /** The voice asked for, by id or by name (any case), else the endpoint's first, else `FALLBACK_VOICE`. */
 export function pickVoice(asked: string, voices: readonly SpeechVoice[]): string {
-  if (asked) {
+  // A model that fills every field writes "default" for the voice it was told to leave out.
+  if (asked && !/^(default|auto|none)$/i.test(asked)) {
     const lower = asked.toLowerCase();
     return voices.find((v) => v.id === asked || v.name.toLowerCase() === lower)?.id ?? asked;
   }

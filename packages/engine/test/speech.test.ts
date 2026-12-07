@@ -131,3 +131,12 @@ test("a voice is picked by id or name, else the endpoint's first, else alloy", (
   expect(pickVoice("", voices)).toBe("v_1");
   expect(pickVoice("", [])).toBe("alloy");
 });
+
+test('pickVoice reads "default" as no voice asked', () => {
+  const voices = [
+    { id: "a1", name: "Andrew" },
+    { id: "b2", name: "Bea" },
+  ];
+  expect(pickVoice("default", voices)).toBe("a1");
+  expect(pickVoice("Bea", voices)).toBe("b2");
+});
