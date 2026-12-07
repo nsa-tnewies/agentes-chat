@@ -92,6 +92,7 @@ import {
   createSetupToolSource,
   createSkillToolSource,
   createSpeechSettings,
+  createSpeechToolSource,
   createStreamBroker,
   createTalker,
   createTeamStatusToolSource,
@@ -531,6 +532,8 @@ export function buildEngine(o: EngineOptions) {
       createArtifactToolSource(artifacts),
       // A Drive file to an upload address an app handed out, from the server, for every brain.
       createSendFileToolSource({ ...artifacts, fetch: outboundFetch({ resolveHost: o.resolveHost }) }),
+      // Text spoken by the workspace's speech AI, on the reply as audio (speech out).
+      createSpeechToolSource({ artifacts, gateway }),
       // Spreadsheets, presentations and canvases agents edit with people, and images onto a canvas (ADR 0196, 0197);
       // pictures from the web are downloaded through the public-address guard (ADR 0196 §8).
       createLiveFileToolSource({

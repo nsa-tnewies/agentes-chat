@@ -16385,6 +16385,7 @@
       "send_interactive_list": "Envoyer une liste",
       "send_location": "Envoyer une position",
       "generate_image": "Générer une image",
+      "generate_speech": "Lire à voix haute",
       "generate_video": "Générer une vidéo",
       "image_to_video": "Transformer une image en vidéo",
       "text_to_image": "Générer une image",
@@ -21479,6 +21480,10 @@
     "generate_image": {
       "label": "Créer des images",
       "description": "Crée des images avec l'IA d'images de l'espace de travail, dans la conversation ou sur un tableau blanc. Payé sur le budget de l'agent."
+    },
+    "generate_speech": {
+      "label": "Lire à voix haute",
+      "description": "Dit le texte avec l'IA vocale de l'espace de travail, en audio dans sa réponse. Payé sur le budget de l'agent."
     },
     "list_issues": {
       "label": "Voir les tâches",

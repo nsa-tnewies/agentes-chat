@@ -382,6 +382,7 @@ export * from "./skill-updates";
 export * from "./skills";
 export * from "./speech-local";
 export * from "./speech-settings";
+export * from "./speech-tools";
 export * from "./speed-report";
 export * from "./stage-breakdown";
 export * from "./standing";

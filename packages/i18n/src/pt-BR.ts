@@ -16500,6 +16500,7 @@ export const ptBR = {
       send_interactive_list: "Enviar lista",
       send_location: "Enviar localização",
       generate_image: "Gerar imagem",
+      generate_speech: "Falar em voz alta",
       generate_video: "Gerar vídeo",
       image_to_video: "Transformar imagem em vídeo",
       text_to_image: "Gerar imagem",
@@ -21735,6 +21736,10 @@ export const ptBR = {
       label: "Gerar imagens",
       description:
         "Cria imagens com a IA de imagens do workspace, na conversa ou num quadro. Sai do orçamento do agente.",
+    },
+    generate_speech: {
+      label: "Falar em voz alta",
+      description: "Fala o texto com a IA de voz do workspace, como áudio na resposta. Sai do orçamento do agente.",
     },
     list_issues: {
       label: "Ver tarefas",

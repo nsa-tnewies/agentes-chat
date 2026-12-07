@@ -15841,6 +15841,7 @@
       "send_interactive_list": "Liste senden",
       "send_location": "Standort senden",
       "generate_image": "Bild erzeugen",
+      "generate_speech": "Vorlesen",
       "generate_video": "Video erzeugen",
       "image_to_video": "Bild in Video umwandeln",
       "text_to_image": "Bild erzeugen",
@@ -20831,6 +20832,10 @@
     "generate_image": {
       "label": "Bilder erstellen",
       "description": "Erstellt Bilder mit der Bild-KI des Workspace, in der Unterhaltung oder auf einem Whiteboard. Wird aus seinem Budget bezahlt."
+    },
+    "generate_speech": {
+      "label": "Vorlesen",
+      "description": "Spricht Text mit der Sprach-KI des Workspace, als Audio in seiner Antwort. Wird aus seinem Budget bezahlt."
     },
     "list_issues": {
       "label": "Aufgaben ansehen",

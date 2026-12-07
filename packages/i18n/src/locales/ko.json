@@ -15232,6 +15232,7 @@
       "send_interactive_list": "목록 보내기",
       "send_location": "위치 보내기",
       "generate_image": "이미지 생성",
+      "generate_speech": "소리 내어 읽기",
       "generate_video": "동영상 생성",
       "image_to_video": "이미지를 동영상으로 변환",
       "text_to_image": "이미지 생성",
@@ -20125,6 +20126,10 @@
     "generate_image": {
       "label": "이미지 생성",
       "description": "워크스페이스의 이미지 AI로 대화나 캔버스에 이미지를 만들어요. 비용은 그 예산에서 나가요."
+    },
+    "generate_speech": {
+      "label": "소리 내어 읽기",
+      "description": "워크스페이스의 음성 AI로 텍스트를 읽어 답장에 오디오로 붙여요. 비용은 그 예산에서 나가요."
     },
     "list_issues": {
       "label": "작업 보기",

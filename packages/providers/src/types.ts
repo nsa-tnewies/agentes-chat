@@ -1,4 +1,5 @@
 import type { ImageCallOptions, ImageRequest, ImageResult } from "./images";
+import type { SpeechCallOptions, SpeechRequest, SpeechResult, SpeechVoice } from "./speech";
 
 /**
  * Provider-neutral model interface. Only the Model Gateway
@@ -271,6 +272,13 @@ export interface ModelProvider {
    * own id. Optional: a provider without one makes none.
    */
   generateImage?(request: ImageRequest, options: ImageCallOptions): Promise<ImageResult>;
+  /**
+   * Text spoken as an MP3 clip (speech out), where the provider has a speech API: the request's `model` is the
+   * provider's own id. Optional: a provider without one speaks none.
+   */
+  generateSpeech?(request: SpeechRequest, options: SpeechCallOptions): Promise<SpeechResult>;
+  /** The voices `generateSpeech` takes, where the provider lists them; empty when it doesn't. */
+  speechVoices?(options: SpeechCallOptions): Promise<SpeechVoice[]>;
   /**
    * The most output tokens `model` takes, as the provider's model list says (a workspace endpoint's `GET /models`);
    * null when it says nothing. Optional: the gateway then learns the limit from a refusal (`outputCapRefusal`).

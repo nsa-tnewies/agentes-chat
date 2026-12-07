@@ -3,6 +3,7 @@ import { createAnthropicProvider } from "./anthropic";
 import { parseCustomModel } from "./catalog";
 import { openAIImages } from "./openai";
 import { createOpenRouterProvider } from "./openrouter";
+import { openAISpeech, openAISpeechVoices } from "./speech";
 import { type Endpoint, type ModelProvider, type ModelResult, ProviderError } from "./types";
 
 /** The APIs a workspace's own endpoint may speak (a gateway, Ollama, vLLM, LM Studio, LiteLLM…). */
@@ -260,6 +261,19 @@ export function createCustomProvider(
         { compatible: true, fetchUrl },
       );
       return result;
+    },
+    /**
+     * Speech from an endpoint that speaks OpenAI's speech API (`/audio/speech`), through the same bounded fetch. The
+     * workspace prices it (`speechCostNanoUsd`): a cost the server reports is ignored.
+     */
+    async generateSpeech(request, { apiKey, endpoint }) {
+      if (endpoint?.style !== "openai") throw new ProviderError("this endpoint speaks no text", false);
+      const model = parseCustomModel(request.model)?.model ?? request.model;
+      return openAISpeech(bounded, endpoint.baseURL, apiKey, { ...request, model });
+    },
+    async speechVoices({ apiKey, endpoint }) {
+      if (endpoint?.style !== "openai") return [];
+      return openAISpeechVoices(bounded, endpoint.baseURL, apiKey);
     },
   };
 }

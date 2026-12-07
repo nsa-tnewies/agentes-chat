@@ -16306,6 +16306,7 @@
       "send_interactive_list": "Enviar lista",
       "send_location": "Enviar ubicación",
       "generate_image": "Generar imagen",
+      "generate_speech": "Leer en voz alta",
       "generate_video": "Generar video",
       "image_to_video": "Convertir imagen en video",
       "text_to_image": "Generar imagen",
@@ -21387,6 +21388,10 @@
     "generate_image": {
       "label": "Crear imágenes",
       "description": "Crea imágenes con la IA de imágenes del espacio de trabajo, en la conversación o en una pizarra. Se paga con el presupuesto del agente."
+    },
+    "generate_speech": {
+      "label": "Leer en voz alta",
+      "description": "Dice el texto con la IA de voz del espacio de trabajo, como audio en su respuesta. Se paga con el presupuesto del agente."
     },
     "list_issues": {
       "label": "Ver tareas",

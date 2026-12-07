@@ -16944,6 +16944,7 @@
       "send_interactive_list": "Wyślij listę",
       "send_location": "Wyślij lokalizację",
       "generate_image": "Wygeneruj obraz",
+      "generate_speech": "Czytaj na głos",
       "generate_video": "Wygeneruj wideo",
       "image_to_video": "Zamień obraz w wideo",
       "text_to_image": "Wygeneruj obraz",
@@ -22133,6 +22134,10 @@
     "generate_image": {
       "label": "Generuj obrazy",
       "description": "Tworzy obrazy za pomocą AI do obrazów z przestrzeni roboczej, w rozmowie lub na tablicy. Koszt idzie z budżetu agenta."
+    },
+    "generate_speech": {
+      "label": "Czytaj na głos",
+      "description": "Wypowiada tekst za pomocą głosowej AI z przestrzeni roboczej, jako dźwięk w odpowiedzi. Koszt idzie z budżetu agenta."
     },
     "list_issues": {
       "label": "Zobacz zadania",

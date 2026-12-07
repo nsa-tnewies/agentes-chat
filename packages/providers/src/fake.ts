@@ -10,6 +10,7 @@ import {
   type ImageUsage,
   MAX_IMAGES_PER_REQUEST,
 } from "./images";
+import type { SpeechCallOptions, SpeechRequest, SpeechResult, SpeechVoice } from "./speech";
 import {
   type ContentBlock,
   type Endpoint,
@@ -77,6 +78,16 @@ export interface FakeImageReply {
   hold?: Promise<unknown>;
 }
 
+export interface FakeSpeechCall {
+  request: Omit<SpeechRequest, "signal">;
+  apiKey: string;
+  endpoint?: Endpoint;
+}
+
+/** A tiny MP3 a test can tell apart: an ID3 header, then the text's length. */
+export const fakeSpeechMp3 = (input: string) =>
+  new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, input.length & 0xff, (input.length >> 8) & 0xff]);
+
 export interface FakeImageCall {
   request: Omit<ImageRequest, "signal">;
   apiKey: string;
@@ -94,22 +105,30 @@ export function createFakeProvider(
   options: {
     /** Scripted image answers (ADR 0197); default: every picture asked for, drawn by `fakeImagePng`. */
     image?: (request: ImageRequest, call: number) => FakeImageReply | Error;
+    /** Scripted speech answers; default: `fakeSpeechMp3` of the text, as an MP3. */
+    speech?: (request: SpeechRequest, call: number) => Partial<SpeechResult> | Error;
+    /** The voices `speechVoices` lists; default none. */
+    voices?: SpeechVoice[];
   } = {},
 ) {
   const calls: FakeCall[] = [];
   const countCalls: ModelRequest[] = [];
   const imageCalls: FakeImageCall[] = [];
+  const speechCalls: FakeSpeechCall[] = [];
   let toolSeq = 0;
   const provider: ModelProvider & {
     calls: FakeCall[];
     countCalls: ModelRequest[];
     imageCalls: FakeImageCall[];
+    speechCalls: FakeSpeechCall[];
     generateImage(request: ImageRequest, options: ImageCallOptions): Promise<ImageResult>;
+    generateSpeech(request: SpeechRequest, options: SpeechCallOptions): Promise<SpeechResult>;
   } = {
     id: "anthropic",
     calls,
     countCalls,
     imageCalls,
+    speechCalls,
     async stream(request, { apiKey, workspaceId, endpoint, session, onDelta, onNote }): Promise<ModelResult> {
       calls.push({
         request: structuredClone({ ...request, signal: undefined }),
@@ -201,6 +220,17 @@ export function createFakeProvider(
         ...(scripted?.costNanoUsd !== undefined ? { costNanoUsd: scripted.costNanoUsd } : {}),
         ...(scripted?.error ? { error: scripted.error } : {}),
       };
+    },
+    async generateSpeech(request, { apiKey, endpoint }): Promise<SpeechResult> {
+      const { signal, ...rest } = request;
+      speechCalls.push({ request: structuredClone(rest), apiKey, ...(endpoint ? { endpoint } : {}) });
+      const scripted = options.speech?.(request, speechCalls.length);
+      if (scripted instanceof Error) throw scripted;
+      if (signal?.aborted) throw new ProviderError("request aborted", false);
+      return { audio: fakeSpeechMp3(request.input), mediaType: "audio/mpeg", ...scripted };
+    },
+    async speechVoices() {
+      return options.voices ?? [];
     },
   };
   return provider;

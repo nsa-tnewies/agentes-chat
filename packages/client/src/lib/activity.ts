@@ -218,6 +218,8 @@ const BUILTIN: Record<string, ActivityKind> = {
   edit_document: "writingDrive",
   // Images onto a canvas through the workspace's image AI (ADR 0197).
   generate_image: "creatingImage",
+  // Text spoken as an audio file on the reply.
+  generate_speech: "writingDrive",
   search_context: "searchingMemory",
   expand: "searchingMemory",
   get_summary: "searchingMemory",

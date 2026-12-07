@@ -16634,6 +16634,7 @@ export const en = {
       send_location: "Send location",
       // Higgsfield and other image and video makers
       generate_image: "Generate image",
+      generate_speech: "Speak aloud",
       generate_video: "Generate video",
       image_to_video: "Turn image into a video",
       text_to_image: "Generate image",
@@ -22081,6 +22082,10 @@ export const en = {
       label: "Generate images",
       description:
         "Makes images with the workspace's image AI, in the conversation or on a canvas. Paid from its budget.",
+    },
+    generate_speech: {
+      label: "Speak aloud",
+      description: "Speaks text with the workspace's speech AI, as audio on its reply. Paid from its budget.",
     },
     list_issues: {
       label: "View tasks",

@@ -16406,6 +16406,7 @@
       "send_interactive_list": "Invia elenco",
       "send_location": "Invia posizione",
       "generate_image": "Genera immagine",
+      "generate_speech": "Leggi ad alta voce",
       "generate_video": "Genera video",
       "image_to_video": "Trasforma immagine in video",
       "text_to_image": "Genera immagine",
@@ -21494,6 +21495,10 @@
     "generate_image": {
       "label": "Genera immagini",
       "description": "Crea immagini con l'IA per immagini dello spazio di lavoro, nella conversazione o su una lavagna. Si paga dal suo budget."
+    },
+    "generate_speech": {
+      "label": "Leggi ad alta voce",
+      "description": "Pronuncia il testo con l'IA vocale dello spazio di lavoro, come audio nella sua risposta. Si paga dal suo budget."
     },
     "list_issues": {
       "label": "Vedi attività",

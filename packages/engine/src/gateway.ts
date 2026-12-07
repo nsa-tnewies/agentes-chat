@@ -28,7 +28,9 @@ import {
   keyFailureWords,
   keyRefusalOf,
   looksLikeImageModel,
+  looksLikeSpeechModel,
   MAX_IMAGE_PROMPT_CHARS,
+  MAX_SPEECH_INPUT_CHARS,
   type MadeImage,
   type ModelInfo,
   type ModelMessage,
@@ -38,6 +40,7 @@ import {
   type ModelUsage,
   maxCostNanoUsd,
   maxImageCostNanoUsd,
+  maxSpeechCostNanoUsd,
   modelInfo,
   modelProvider,
   openRouterListed,
@@ -47,7 +50,12 @@ import {
   ProviderError,
   parseCustomModel,
   promptChars,
+  type SpeechRequest,
+  type SpeechResult,
+  type SpeechVoice,
   type SystemPrompt,
+  speechCostNanoUsd,
+  speechModelInfo,
   type ToolSpec,
 } from "@agenteschat/providers";
 import { type Agent, getAgent } from "./agents";
@@ -223,6 +231,31 @@ export interface ImageGatewayResult {
   costNanoUsd: number;
   /** Some pictures were made, then the provider failed: why the rest weren't (masked like every failure). */
   error?: ProviderError;
+}
+
+/**
+ * Text spoken by the workspace's speech AI (speech out): by an agent, billed to its budget with the person behind its
+ * run, like its pictures.
+ */
+export interface SpeechCall {
+  orgId: string;
+  agentId: string | null;
+  agent?: Agent;
+  personId: string | null;
+  runId?: string | null;
+  /** `model` is a workspace endpoint's `custom:` id; the provider gets its own. */
+  request: Omit<SpeechRequest, "signal">;
+  signal?: AbortSignal;
+}
+
+export interface SpeechGatewayResult {
+  audio: Uint8Array;
+  mediaType: string;
+  /** The id it was made and recorded with. */
+  model: string;
+  provider: string;
+  usageRecordId: string;
+  costNanoUsd: number;
 }
 
 /** Reservations older than this are considered abandoned (a worker died mid-call) and released. */
@@ -593,7 +626,7 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     input: {
       orgId: string;
       agentId: string | null;
-      kind: "agent" | "router" | "summary" | "image";
+      kind: "agent" | "router" | "summary" | "image" | "speech";
       runId?: string | null;
       personId?: string | null;
       credentialId: string | null;
@@ -814,8 +847,8 @@ export function createModelGateway(deps: ModelGatewayDeps) {
     model: string;
     usage: ModelUsage;
     reportedCost?: number;
-    /** `image`: pictures (ADR 0197), recorded at the image model asked for; absent: a model call (`agent`). */
-    kind?: "agent" | "image";
+    /** `image`: pictures (ADR 0197), `speech`: spoken text, recorded at the model asked for; absent: a model call. */
+    kind?: "agent" | "image" | "speech";
     requestedModel?: string;
   }) {
     const { agent, usage } = input;
@@ -1268,6 +1301,161 @@ export function createModelGateway(deps: ModelGatewayDeps) {
         }
       }
       return out;
+    },
+
+    /**
+     * Speech out, mirroring `generateImages`: the workspace's standing (and the agent's hold), the model checked as a
+     * speech model of the workspace's own endpoint, the key for it, the person's limit when someone is behind the call,
+     * the agent's budget reserved at the worst case (`maxSpeechCostNanoUsd`) before the call, then the call, and one
+     * `usage_records` row of kind `speech`. A failed call is settled at nothing.
+     */
+    async generateSpeech(call: SpeechCall): Promise<SpeechGatewayResult> {
+      await assertCanWork(db, call.orgId, call.agentId);
+      const model = call.request.model;
+      const info = speechModelInfo(model);
+      if (!info) throw new ValidationError(`${model} is not a speech model here`, "speech.model_unavailable");
+      await loadEndpointModels(db, call.orgId);
+      const own = customModelOf(call.orgId, model);
+      if (!own)
+        throw new ValidationError("This speech model was removed from its endpoint", "speech.model_unavailable");
+      const endpointPrices = own.prices.input > 0 ? { input: own.prices.input } : undefined;
+      const input = call.request.input.trim();
+      if (!input) throw new ValidationError("Say what to speak");
+      if (input.length > MAX_SPEECH_INPUT_CHARS)
+        throw new ValidationError(`The text is over ${MAX_SPEECH_INPUT_CHARS} characters`);
+      const voice = call.request.voice.trim();
+      if (!voice) throw new ValidationError("Name a voice");
+      const provider = providerFor(info.provider);
+      if (!provider.generateSpeech)
+        throw new ValidationError(`${label(info.provider)} speaks no text here`, "speech.model_unavailable");
+      let agent: Agent | null = null;
+      if (call.agentId) {
+        const row =
+          call.agent && call.agent.id === call.agentId && call.agent.orgId === call.orgId
+            ? call.agent
+            : await getAgent(db, call.orgId, call.agentId);
+        if (!row || row.archivedAt) throw new NotFoundError("Agent not found");
+        agent = await withEffectiveBudget(db, row);
+      }
+      const key = await imageKey(call.orgId, info.provider, model, agent);
+      if (key.endpoint && key.endpoint.style !== "openai")
+        throw new ValidationError("This endpoint speaks no text", "speech.model_unavailable");
+      const personId = call.personId ?? null;
+      if (personId) await assertPersonUnderLimit(db, call.orgId, personId, now());
+      const worst = maxSpeechCostNanoUsd(input, endpointPrices);
+      const { reservation } = agent
+        ? await reserveBudget(
+            agent,
+            { amount: worst, fit: (left) => (left >= worst ? { amount: worst, maxTokens: 0 } : null) },
+            0,
+          ).catch(async (error: unknown) => {
+            if (error instanceof BudgetExceededError && !error.byReservations && agent)
+              await budgetExhausted(agent, error.spentNanoUsd).catch(() => {});
+            throw error;
+          })
+        : { reservation: null };
+
+      let result: SpeechResult;
+      try {
+        result = await provider.generateSpeech(
+          { model: info.apiModel, input, voice, ...(call.signal ? { signal: call.signal } : {}) },
+          { apiKey: key.apiKey, endpoint: key.endpoint },
+        );
+      } catch (error) {
+        if (agent) {
+          const settled = agent;
+          await db.transaction((tx) => settle(tx, reservation, 0, settled));
+        }
+        throw masked(error, label(info.provider), key);
+      }
+
+      const cost = speechCostNanoUsd(input, result, endpointPrices);
+      const usage: ModelUsage = {
+        inputTokens: Math.ceil(input.length / 4),
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      };
+      let usageRecordId: string;
+      if (agent) {
+        const { record, spent, personSpent } = await settleCall({
+          agent,
+          reservation,
+          runId: call.runId,
+          personId,
+          credentialId: key.credentialId,
+          provider: info.provider,
+          model,
+          requestedModel: model,
+          usage,
+          reportedCost: cost,
+          kind: "speech",
+        });
+        usageRecordId = record.id;
+        await checkThresholds(agent, spent, record.cost);
+        if (personId && personSpent !== null)
+          await personSpendAdded(
+            db,
+            { orgId: call.orgId, personId, amountNanoUsd: record.cost, at: now() },
+            personSpent,
+          );
+      } else {
+        const record = await recordUsage(db, {
+          orgId: call.orgId,
+          agentId: null,
+          kind: "speech",
+          runId: call.runId,
+          personId,
+          credentialId: key.credentialId,
+          provider: info.provider,
+          model,
+          requestedModel: model,
+          usage,
+          reportedCost: cost,
+          partial: false,
+        });
+        usageRecordId = record.id;
+        if (personId) await addPersonSpend(db, { orgId: call.orgId, personId, amountNanoUsd: record.cost, at: now() });
+      }
+      return {
+        audio: result.audio,
+        mediaType: result.mediaType,
+        model,
+        provider: info.provider,
+        usageRecordId,
+        costNanoUsd: cost,
+      };
+    },
+
+    /**
+     * The speech models a workspace can use now: its own endpoints' models whose ids name a speech model, on an
+     * endpoint that speaks OpenAI's API. No key is decrypted.
+     */
+    async availableSpeechModels(orgId: string): Promise<string[]> {
+      if (!deps.providers.custom?.generateSpeech) return [];
+      await loadEndpointModels(db, orgId).catch(() => undefined);
+      const out: string[] = [];
+      for (const [id] of customModelsOf(orgId)) {
+        const parsed = parseCustomModel(id);
+        if (!parsed || !looksLikeSpeechModel(parsed.model)) continue;
+        const row = await usableCredentialRow(db, orgId, parsed.credentialId);
+        if (row?.provider === "custom" && row.options?.endpoint?.style === "openai") out.push(id);
+      }
+      return out;
+    },
+
+    /** The voices a speech model's endpoint lists (empty when it lists none or can't be reached). */
+    async speechVoices(orgId: string, model: string): Promise<SpeechVoice[]> {
+      const info = speechModelInfo(model);
+      const provider = info ? deps.providers[info.provider] : undefined;
+      if (!info || !provider?.speechVoices) return [];
+      try {
+        await loadEndpointModels(db, orgId);
+        const key = await imageKey(orgId, info.provider, model, null);
+        return await provider.speechVoices({ apiKey: key.apiKey, endpoint: key.endpoint });
+      } catch {
+        return [];
+      }
     },
 
     /**

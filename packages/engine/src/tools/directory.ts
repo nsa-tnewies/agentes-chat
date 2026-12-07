@@ -445,6 +445,7 @@ export const LIVE_FILE_TOOLS: ReadonlySet<string> = new Set([
   "read_document",
   "edit_document",
   "generate_image",
+  "generate_speech",
   // Pictures from the web to put in a live file (ADR 0196 §8): no scope, like the web's other tools.
   "image_search",
   // Comments on a picture, a video or a PDF (ADR 0208), listed only in such a file's conversation.

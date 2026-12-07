@@ -15307,6 +15307,7 @@
       "send_interactive_list": "发送列表",
       "send_location": "发送位置",
       "generate_image": "生成图片",
+      "generate_speech": "朗读",
       "generate_video": "生成视频",
       "image_to_video": "将图片转为视频",
       "text_to_image": "生成图片",
@@ -20209,6 +20210,10 @@
     "generate_image": {
       "label": "生成图片",
       "description": "用工作区的图片 AI 在对话中或白板上生成图片。费用计入智能体的预算。"
+    },
+    "generate_speech": {
+      "label": "朗读",
+      "description": "用工作区的语音 AI 朗读文本，作为音频附在回复中。费用计入智能体的预算。"
     },
     "list_issues": {
       "label": "查看任务",

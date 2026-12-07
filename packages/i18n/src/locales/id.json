@@ -15298,6 +15298,7 @@
       "send_interactive_list": "Kirim daftar",
       "send_location": "Kirim lokasi",
       "generate_image": "Buat gambar",
+      "generate_speech": "Bacakan",
       "generate_video": "Buat video",
       "image_to_video": "Ubah gambar jadi video",
       "text_to_image": "Buat gambar",
@@ -20193,6 +20194,10 @@
     "generate_image": {
       "label": "Buat gambar",
       "description": "Membuat gambar dengan AI gambar ruang kerja, di percakapan atau di kanvas. Dibayar dari anggaran agen."
+    },
+    "generate_speech": {
+      "label": "Bacakan",
+      "description": "Mengucapkan teks dengan AI suara ruang kerja, sebagai audio di balasannya. Dibayar dari anggaran agen."
     },
     "list_issues": {
       "label": "Lihat tugas",

@@ -38786,6 +38786,9 @@
   "toolNames.label.generate_image": {
     "value": "Generate image"
   },
+  "toolNames.label.generate_speech": {
+    "value": "Speak aloud"
+  },
   "toolNames.label.generate_video": {
     "value": "Generate video"
   },
@@ -51257,6 +51260,12 @@
   },
   "builtinTools.generate_image.description": {
     "value": "Makes images with the workspace's image AI, in the conversation or on a canvas. Paid from its budget."
+  },
+  "builtinTools.generate_speech.label": {
+    "value": "Speak aloud"
+  },
+  "builtinTools.generate_speech.description": {
+    "value": "Speaks text with the workspace's speech AI, as audio on its reply. Paid from its budget."
   },
   "builtinTools.list_issues.label": {
     "value": "View tasks"
