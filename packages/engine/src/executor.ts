@@ -2957,6 +2957,7 @@ async function executeRunInner(
         ai: { gateway: deps.gateway, machines: deps.machines },
         workspaceComputer: deps.workspaceComputer,
         voice: voiceNow,
+        speech: granted.some((t) => t.name === "generate_speech" && !t.connectionId),
         unseal: brainOf(agent.brain) === "model",
       }),
       contextDeps && !appRun

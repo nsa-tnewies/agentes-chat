@@ -781,6 +781,13 @@ export const liveFilesLine = (images: boolean) =>
   ].join("");
 
 /**
+ * When to speak (`generate_speech`). Without it, an agent asked for a voice message read the voice status line above
+ * (about people's recordings) and answered that voice was off.
+ */
+export const SPEECH_LINE =
+  "Speaking: generate_speech turns your words into an audio clip on your reply, within your budget. When someone asks for a voice message, audio, or to hear something said aloud, call it. Settings › Voice is only about people's recordings becoming text.";
+
+/**
  * What every agent knows of the app it works in, on every brain: a few words in the cached workspace block. The help
  * pages (`product_help`) hold the rest, so this stays a map, not a manual.
  */
@@ -850,6 +857,8 @@ export async function buildRunContext(
     workspaceComputer?: WorkspaceComputer;
     /** Whether voice becomes text on this server (`voiceStatusText`): said only while it doesn't. */
     voice?: VoiceStatus | null;
+    /** `generate_speech` is granted: asked for a voice message, the agent speaks instead of pointing at Settings › Voice. */
+    speech?: boolean;
     /**
      * The run thinks through the Model Gateway, so it reads the words of its own thread when that thread is
      * confidential (ADR 0190). Any other run, and every run outside that thread, reads the stub.
@@ -1414,6 +1423,7 @@ export async function buildRunContext(
         teamMemory,
         options.workspaceComputer ? workspaceComputerText(options.workspaceComputer) : "",
         options.voice ? voiceStatusText(options.voice) : "",
+        options.speech ? SPEECH_LINE : "",
       ]
         .filter(Boolean)
         .join("\n\n"),

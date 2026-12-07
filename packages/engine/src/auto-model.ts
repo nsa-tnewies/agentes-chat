@@ -444,21 +444,29 @@ const endpointOf = (row: Awaited<ReturnType<typeof usableCredentialRow>>): AutoE
 
 /**
  * The workspace's endpoint key behind `orgModelProvider`'s `custom` answer, in the order that reads the provider from:
- * its default key, else the newest one it has.
+ * its default key, else the newest one it has. Among endpoint keys, the newest one with a model that thinks
+ * (`endpointModelId`): an endpoint of voices added after the chat one doesn't take over its agents.
  */
 async function orgEndpointKey(db: Executor, orgId: string) {
   const { legacy } = await defaultCredentials(db, orgId);
   const def = legacy ? await usableCredentialRow(db, orgId, legacy) : null;
   // A live default is where `orgModelProvider` read the provider from; a revoked one leaves the newest key.
   if (def) return def.provider === "custom" ? def : null;
-  const [newest] = await db
-    .select({ id: schema.providerCredentials.id })
+  const keys = await db
+    .select({ id: schema.providerCredentials.id, provider: schema.providerCredentials.provider })
     .from(schema.providerCredentials)
     .where(and(eq(schema.providerCredentials.orgId, orgId), isNull(schema.providerCredentials.revokedAt)))
-    .orderBy(desc(schema.providerCredentials.createdAt))
-    .limit(1);
-  const row = newest ? await usableCredentialRow(db, orgId, newest.id) : null;
-  return row?.provider === "custom" ? row : null;
+    .orderBy(desc(schema.providerCredentials.createdAt));
+  if (keys[0]?.provider !== "custom") return null;
+  let first: Awaited<ReturnType<typeof usableCredentialRow>> = null;
+  for (const key of keys) {
+    if (key.provider !== "custom") continue;
+    const row = await usableCredentialRow(db, orgId, key.id);
+    if (!row) continue;
+    first ??= row;
+    if (endpointModelId(row.id, row.options.endpoint?.models ?? [])) return row;
+  }
+  return first;
 }
 
 /** What an `auto` API model thinks with: the provider of its key, and the endpoint whose own models stand for its tier. */

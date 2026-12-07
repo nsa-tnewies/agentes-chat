@@ -379,8 +379,12 @@ export function toolGroupKey(tool: Pick<ToolDefinition, "scope" | "connectionId"
  * prompt). Everything else is loaded when the run needs it.
  */
 export const CORE_GROUPS: ReadonlySet<string> = new Set(["", "context", "memory", "skills"]);
-/** `vault_list` too (ADR 0144): an agent looks in the Vault before it asks a person for a password, a key or an address. */
-const CORE_TOOLS: ReadonlySet<string> = new Set(["read_wiki_page", "search_wiki", "vault_list"]);
+/**
+ * `vault_list` too (ADR 0144): an agent looks in the Vault before it asks a person for a password, a key or an address.
+ * `generate_speech` (offered only where the workspace has a speech model): asked for a voice message, an agent on
+ * demand answered that voice was off rather than look for it.
+ */
+const CORE_TOOLS: ReadonlySet<string> = new Set(["read_wiki_page", "search_wiki", "vault_list", "generate_speech"]);
 
 /**
  * Tools of the core groups that few runs use (token-trim B3): a group of their own, loaded on demand like any other.

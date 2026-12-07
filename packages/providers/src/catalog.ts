@@ -1,3 +1,4 @@
+import { looksLikeSpeechModel } from "./speech";
 import type { ModelRequest, ModelUsage } from "./types";
 
 /**
@@ -762,7 +763,8 @@ const CHECK_RANK = { ok: 0, unchecked: 1, no_tools: 2, failed: 3 } as const;
 
 /**
  * The one endpoint model an agent runs when nothing names one (Automático on an endpoint key, or a key just connected),
- * as its `custom:` id: the best last test (`CHECK_RANK`), the admin's order among equals. Null when it offers none.
+ * as its `custom:` id: the best last test (`CHECK_RANK`), the admin's order among equals. A speech model never thinks
+ * (`looksLikeSpeechModel`): an endpoint of voices only offers none. Null when it offers none.
  */
 export function endpointModelId(
   credentialId: string,
@@ -770,6 +772,7 @@ export function endpointModelId(
 ): string | null {
   let best: (typeof models)[number] | undefined;
   for (const m of models) {
+    if (looksLikeSpeechModel(m.id)) continue;
     if (!best || CHECK_RANK[m.check ?? "unchecked"] < CHECK_RANK[best.check ?? "unchecked"]) best = m;
   }
   return best ? customModelId(credentialId, best.id) : null;

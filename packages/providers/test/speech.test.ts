@@ -107,3 +107,9 @@ describe("openAISpeech", () => {
     expect(await openAISpeechVoices(none.http, "https://tts.example/v1", "k")).toEqual([]);
   });
 });
+
+test("a speech model never thinks: an endpoint of voices offers no model to an agent", async () => {
+  const { endpointModelId } = await import("../src/catalog");
+  expect(endpointModelId("c1", [{ id: "voxtral-mini-tts-3-0", check: "failed" }])).toBeNull();
+  expect(endpointModelId("c1", [{ id: "kokoro" }, { id: "llama-4", check: "failed" }])).toBe("custom:c1:llama-4");
+});
