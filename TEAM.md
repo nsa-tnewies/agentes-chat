@@ -26,8 +26,8 @@ behind agentes-chat:main" on `team/main` is expected and never reaches 0, becaus
 
 1. Branch from `team/main`, write the change and its tests, and run `bun run lint`, `bun run typecheck` and the
    tests you touched (`bun run ci:local` runs everything).
-2. Open a pull request into `team/main`. **Team checks** run: lint, boundaries, licences, typecheck, build,
-   migration drift and the tests of what changed. One approval from someone else is needed to merge.
+2. Open a pull request into `team/main`. No automated checks run (GitHub refuses Actions on this fork since
+   2026-12-04), so run lint, typecheck and the tests you touched yourself before asking for review.
 3. **No migrations of our own** unless the team decides to carry one (label `migration-ok`). Upstream renumbers
    its migrations as it merges, so one of ours collides on the next release and makes rolling back to an
    upstream image unsafe. Prefer env vars, existing tables and JSON columns.
@@ -56,11 +56,16 @@ anyone's own Mac.
 
 ## Releases and images
 
-**Team release** (`.github/workflows/team-release.yml`) tags `team/main` as
-`team-v<upstream version>-team.<n>`, for example `team-v0.1.22-team.2`: a person starts it from the Actions
-page, or an agent starts it with the GitHub App's token, with the next `-team.N`. **Team image** then builds
-the amd64 server image and pushes `ghcr.io/nsa-tnewies/chat:0.1.22-team.2`. Never tag by hand with git: the
-workflow checks the version's shape, that the commit is on `team/main` and that the tag is new.
+GitHub can't run the Team release and Team image workflows any more (GitHub refuses Actions on this fork since 2026-12-04), so a release is a script, run
+from a Mac signed in to `gh` with `write:packages` (`gh auth refresh -h github.com -s write:packages`, once):
+
+    .team/release 0.1.23-team.4             # build team/main's tip on dok, push the image, then tag it
+    .team/release 0.1.23-team.4 --dry-run   # checks and the build only: nothing pushed, no tag
+
+It takes the next `-team.N` after the latest `team-v*` tag, checks the version's shape and that the tag is new,
+builds the amd64 image on dok from GitHub's copy of `team/main`'s tip (about 15 minutes), pushes
+`ghcr.io/nsa-tnewies/chat:<version>`, and only then pushes the tag `team-v<version>`, so every tag has its image.
+Never tag by hand with git.
 
 ## Deploying
 

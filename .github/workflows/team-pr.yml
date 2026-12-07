@@ -1,5 +1,8 @@
 name: Team checks
 
+# GitHub doesn't run Actions on this fork (refused since 2026-12-04, for good), so this workflow can't run and
+# team/main no longer requires its check. Kept as the record of what it checked.
+#
 # Our checks for pull requests into team/main. Upstream's own workflows are disabled in this fork (they publish
 # to upstream's registry and need its secrets); see TEAM.md. Standard GitHub-hosted runners only: free on a
 # public repository. Larger runners are billed, so never name one here.
