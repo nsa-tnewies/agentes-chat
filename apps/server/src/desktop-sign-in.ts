@@ -55,7 +55,12 @@ function parseRequest(value: string | undefined): RequestRecord | null {
   return null;
 }
 
-export function desktopSignIn() {
+/**
+ * `handoffMaxAgeMs`: how old the browser's sign-in may be for the hand-over (`DESKTOP_HANDOFF_MAX_AGE_MINUTES`).
+ * The window's session keeps the browser's sign-in time, so an old one still proves no fresh sign-in.
+ */
+export function desktopSignIn(options: { handoffMaxAgeMs?: number } = {}) {
+  const handoffMaxAgeMs = options.handoffMaxAgeMs ?? FRESH_SIGN_IN_MS;
   return {
     id: "desktop-sign-in",
     endpoints: {
@@ -90,7 +95,7 @@ export function desktopSignIn() {
         { method: "POST", body: z.object({ requestId: z.string().regex(KEY) }), use: [sessionMiddleware] },
         async (ctx) => {
           const { session } = ctx.context.session;
-          if (Date.now() - new Date(session.createdAt).getTime() > FRESH_SIGN_IN_MS) {
+          if (Date.now() - new Date(session.createdAt).getTime() > handoffMaxAgeMs) {
             throw new APIError("FORBIDDEN", { message: "Sign in again to continue in the app" });
           }
           const found = await ctx.context.internalAdapter.consumeVerificationValue(REQUEST_PREFIX + ctx.body.requestId);
