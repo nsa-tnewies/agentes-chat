@@ -2427,6 +2427,15 @@
   "onboarding.flow.switchNote": {
     "value": "You can switch later without losing anything."
   },
+  "onboarding.flow.usage.ask": {
+    "value": "To improve the app, can we record how you use it, along with your email? Never what you write."
+  },
+  "onboarding.flow.usage.allow": {
+    "value": "Allow"
+  },
+  "onboarding.flow.usage.deny": {
+    "value": "Don't allow"
+  },
   "onboarding.flow.usage.on": {
     "value": "To improve the app, we record how you use it, along with your email. Never what you write."
   },
@@ -13551,8 +13560,50 @@
   "question.dismissedByYou": {
     "value": "You skipped this question."
   },
+  "question.location.group": {
+    "value": "Location request from {{agent}}"
+  },
+  "question.location.share": {
+    "value": "Share"
+  },
+  "question.location.decline": {
+    "value": "Decline"
+  },
+  "question.location.blocked": {
+    "value": "Allow location for this site in your browser, then try again."
+  },
+  "question.location.unavailable": {
+    "value": "Couldn't get your location. Try again."
+  },
+  "question.location.failed": {
+    "value": "Couldn't share your location. Try again."
+  },
+  "question.location.declineFailed": {
+    "value": "Couldn't decline. Try again."
+  },
+  "question.location.shared": {
+    "value": "Shared"
+  },
+  "question.location.sharedBy": {
+    "value": "Shared by {{name}}"
+  },
+  "question.location.approximate": {
+    "value": "approximate"
+  },
+  "question.location.declinedByYou": {
+    "value": "You declined"
+  },
+  "question.location.declined": {
+    "value": "{{name}} declined"
+  },
+  "question.location.answeredInChat": {
+    "value": "Answered in the conversation"
+  },
   "ask.kindOther.approval": {
     "value": "Asks for approval"
+  },
+  "ask.kindOther.location": {
+    "value": "Asks for a location"
   },
   "ask.kindOther.browser": {
     "value": "Needs someone in the browser"
@@ -13567,7 +13618,10 @@
     "value": "Asks for a secret"
   },
   "ask.kind.question": {
-    "value": "Asks"
+    "value": "Question"
+  },
+  "ask.kind.location": {
+    "value": "Asks for your location"
   },
   "ask.kind.browser": {
     "value": "Needs you in the browser"
@@ -13589,6 +13643,48 @@
   },
   "ask.kind.code": {
     "value": "Suggests a code session"
+  },
+  "ask.kindDone.approval": {
+    "value": "Asked for your approval"
+  },
+  "ask.kindDone.secret": {
+    "value": "Asked for a secret"
+  },
+  "ask.kindDone.question": {
+    "value": "Asked"
+  },
+  "ask.kindDone.location": {
+    "value": "Asked for your location"
+  },
+  "ask.kindDone.browser": {
+    "value": "Needed you in the browser"
+  },
+  "ask.kindDone.desktop": {
+    "value": "Needed you on the computer"
+  },
+  "ask.kindDone.proposal": {
+    "value": "Proposed a change"
+  },
+  "ask.kindDone.agent": {
+    "value": "Proposed a new agent"
+  },
+  "ask.kindDone.team": {
+    "value": "Proposed a team"
+  },
+  "ask.kindDone.code": {
+    "value": "Suggested a code session"
+  },
+  "ask.kindDoneOther.approval": {
+    "value": "Asked for approval"
+  },
+  "ask.kindDoneOther.location": {
+    "value": "Asked for a location"
+  },
+  "ask.kindDoneOther.browser": {
+    "value": "Needed someone in the browser"
+  },
+  "ask.kindDoneOther.desktop": {
+    "value": "Needed someone on the computer"
   },
   "ask.waitingYou": {
     "value": "waiting for you"
@@ -13613,6 +13709,9 @@
   },
   "ask.bar.question": {
     "value": "<b>{{name}}</b> is waiting for an answer"
+  },
+  "ask.bar.location": {
+    "value": "<b>{{name}}</b> is waiting for your location"
   },
   "ask.bar.browser": {
     "value": "<b>{{name}}</b> needs you in the browser"
@@ -49240,6 +49339,96 @@
   "chat.consult.handedOff": {
     "value": "{{to}} is working on what {{from}} handed off"
   },
+  "chat.consultLine.answering": {
+    "value": "Answering {{name}}"
+  },
+  "chat.consultLine.helping": {
+    "value": "Helping {{name}}"
+  },
+  "chat.consultLine.yourApproval": {
+    "value": "Waiting for your approval"
+  },
+  "chat.consultLine.yourAnswer": {
+    "value": "Waiting for your answer"
+  },
+  "chat.consultLine.waitingApproval": {
+    "value": "Waiting for an approval"
+  },
+  "chat.consultLine.waitingInput": {
+    "value": "Waiting for an answer"
+  },
+  "chat.consultLine.waitingComputer": {
+    "value": "Waiting for the computer"
+  },
+  "chat.consultLine.waitingProvider": {
+    "value": "The AI isn't answering · retries by itself"
+  },
+  "chat.consultLine.waitingAgents": {
+    "value": "Handed part of it on, waiting to hear back"
+  },
+  "chat.consultLine.queued": {
+    "value": "In line"
+  },
+  "chat.consultLine.answered": {
+    "value": "Writing, {{name}} answered"
+  },
+  "chat.consultLine.done": {
+    "value": "Writing, {{name}} is done"
+  },
+  "chat.consultLine.notDone": {
+    "value": "Writing, {{name}} didn't finish"
+  },
+  "chat.consultLine.writing": {
+    "value": "Writing"
+  },
+  "chat.talkCard.state.answering": {
+    "value": "Answering"
+  },
+  "chat.talkCard.state.working": {
+    "value": "Working on it"
+  },
+  "chat.talkCard.state.waitingApproval": {
+    "value": "Waiting for approval"
+  },
+  "chat.talkCard.state.waitingInput": {
+    "value": "Waiting for an answer"
+  },
+  "chat.talkCard.state.waitingComputer": {
+    "value": "Waiting for its computer"
+  },
+  "chat.talkCard.state.waitingProvider": {
+    "value": "AI not answering"
+  },
+  "chat.talkCard.state.waitingYourApproval": {
+    "value": "Waiting for your approval"
+  },
+  "chat.talkCard.state.waitingYourAnswer": {
+    "value": "Waiting for your answer"
+  },
+  "chat.talkCard.state.queued": {
+    "value": "In line"
+  },
+  "chat.talkCard.state.handedOn": {
+    "value": "Waiting on other agents"
+  },
+  "chat.talkCard.state.noAnswer": {
+    "value": "Didn't answer"
+  },
+  "chat.talkCard.state.notFinished": {
+    "value": "Didn't finish"
+  },
+  "chat.talkCard.state.stopped": {
+    "value": "Stopped"
+  },
+  "chat.talkCard.state.neverStarted": {
+    "value": "Never started"
+  },
+  "chat.talkCard.state.noReply": {
+    "value": "Ended without replying"
+  },
+  "chat.talkCard.state.someAnswered": {
+    "value": "{{done}} of {{total}} answered"
+  },
   "chat.consultation.answered": {
     "value": "{{name}} answered"
   },
@@ -49788,6 +49977,9 @@
   "chat.work.step.askingQuestion": {
     "value": "Asked a question"
   },
+  "chat.work.step.askingLocation": {
+    "value": "Asked for the location"
+  },
   "chat.work.step.reacting": {
     "value": "Reacted to the message"
   },
@@ -50153,6 +50345,9 @@
   },
   "chat.activity.askingQuestion": {
     "value": "preparing a question"
+  },
+  "chat.activity.askingLocation": {
+    "value": "asking for the location"
   },
   "chat.activity.reacting": {
     "value": "reacting"
@@ -51053,6 +51248,12 @@
   },
   "builtinTools.ask_user.description": {
     "value": "Asks a short question and waits for the answer."
+  },
+  "builtinTools.ask_location.label": {
+    "value": "Ask for the location"
+  },
+  "builtinTools.ask_location.description": {
+    "value": "Asks the person to share where they are, once, for what they asked (places nearby, routes)."
   },
   "builtinTools.vault_list.label": {
     "value": "Look in the Vault"
@@ -54220,6 +54421,9 @@
   },
   "taskManager.state.ok": {
     "value": "Waiting for you"
+  },
+  "taskManager.state.okOther": {
+    "value": "Waits for approval"
   },
   "taskManager.state.answer": {
     "value": "Waits for an answer"

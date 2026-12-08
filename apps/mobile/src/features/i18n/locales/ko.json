@@ -141,7 +141,16 @@
       "request": "요청 내용",
       "why": "이유",
       "service": "서비스",
-      "nextTime": "다음부터"
+      "nextTime": "다음부터",
+      "asks": "{{name}}이(가) 승인을 요청해요",
+      "asksOther": "{{name}}이(가) 승인을 요청해요",
+      "asked": "{{name}}이(가) 승인을 요청했어요",
+      "askedOther": "{{name}}이(가) 승인을 요청했어요",
+      "wholeEmail": "이메일 전체 보기",
+      "emailTitle": "이메일",
+      "whenAsks": "{{name}}이(가) 물어보는 때",
+      "nextOnes": "다음 요청부터 적용돼요.",
+      "nextOnesLikeWorkspace": "워크스페이스와 같아요. 다음 요청부터 적용돼요."
     },
     "fromMailbox": "{{from}}에서 보냄",
     "details": {
@@ -426,6 +435,11 @@
       "answeredByYou": "내 답: {{answer}}",
       "taken": "이미 답했거나 닫힌 질문이에요.",
       "closed": "답변 없이 닫혔어요."
+    },
+    "location": {
+      "denied": "위치가 허용되지 않았어요. 허용하려면 공유를 탭하세요.",
+      "blocked": "위치 접근이 꺼져 있어요. 설정에서 켜 주세요.",
+      "off": "이 기기의 위치 서비스가 꺼져 있어요. 공유하려면 켜 주세요."
     },
     "approvalPreview": "승인 요청",
     "reactionLabel": "{{emoji}} {{count}}",

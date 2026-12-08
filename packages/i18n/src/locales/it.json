@@ -1004,6 +1004,9 @@
       "account": "Il tuo account",
       "switchNote": "Puoi cambiare più tardi senza perdere nulla.",
       "usage": {
+        "ask": "Per migliorare l'app, possiamo registrare come la usi, insieme alla tua email? Mai quello che scrivi.",
+        "allow": "Consenti",
+        "deny": "Non consentire",
         "on": "Per migliorare l'app, registriamo come la usi, insieme alla tua email. Mai quello che scrivi.",
         "off": "I dati di utilizzo sono disattivati.",
         "turnOff": "Disattiva",
@@ -5709,18 +5712,35 @@
     "skip": "Salta",
     "skipFailed": "Impossibile saltare la domanda. Riprova.",
     "dismissed": "{{name}} ha saltato questa domanda.",
-    "dismissedByYou": "Hai saltato questa domanda."
+    "dismissedByYou": "Hai saltato questa domanda.",
+    "location": {
+      "group": "Richiesta di posizione da {{agent}}",
+      "share": "Condividi",
+      "decline": "Rifiuta",
+      "blocked": "Consenti la posizione per questo sito nel browser, poi riprova.",
+      "unavailable": "Non è stato possibile rilevare la tua posizione. Riprova.",
+      "failed": "Non è stato possibile condividere la tua posizione. Riprova.",
+      "declineFailed": "Non è stato possibile rifiutare. Riprova.",
+      "shared": "Condivisa",
+      "sharedBy": "Condivisa da {{name}}",
+      "approximate": "approssimativa",
+      "declinedByYou": "Hai rifiutato",
+      "declined": "{{name}} ha rifiutato",
+      "answeredInChat": "Risposto nella conversazione"
+    }
   },
   "ask": {
     "kindOther": {
       "approval": "Chiede un'approvazione",
+      "location": "Chiede una posizione",
       "browser": "Ha bisogno di qualcuno nel browser",
       "desktop": "Ha bisogno di qualcuno sul computer"
     },
     "kind": {
       "approval": "Chiede la tua approvazione",
       "secret": "Chiede un segreto",
-      "question": "Chiede",
+      "question": "Domanda",
+      "location": "Chiede la tua posizione",
       "browser": "Ha bisogno di te nel browser",
       "desktop": "Ha bisogno di te sul computer",
       "proposal": "Propone una modifica",
@@ -5728,6 +5748,24 @@
       "team": "Propone un team",
       "firstTask": "Primo compito",
       "code": "Suggerisce una sessione di codice"
+    },
+    "kindDone": {
+      "approval": "Ha chiesto la tua approvazione",
+      "secret": "Ha chiesto un segreto",
+      "question": "Ha chiesto",
+      "location": "Ha chiesto la tua posizione",
+      "browser": "Aveva bisogno di te nel browser",
+      "desktop": "Aveva bisogno di te sul computer",
+      "proposal": "Ha proposto una modifica",
+      "agent": "Ha proposto un nuovo agente",
+      "team": "Ha proposto un team",
+      "code": "Ha suggerito una sessione di codice"
+    },
+    "kindDoneOther": {
+      "approval": "Ha chiesto un'approvazione",
+      "location": "Ha chiesto una posizione",
+      "browser": "Aveva bisogno di qualcuno nel browser",
+      "desktop": "Aveva bisogno di qualcuno sul computer"
     },
     "waitingYou": "ti aspetta",
     "waitingFor": "aspetta {{name}}",
@@ -5738,6 +5776,7 @@
       "approval": "<b>{{name}}</b> aspetta la tua approvazione",
       "secret": "<b>{{name}}</b> aspetta un segreto",
       "question": "<b>{{name}}</b> aspetta una risposta",
+      "location": "<b>{{name}}</b> aspetta la tua posizione",
       "browser": "<b>{{name}}</b> ha bisogno di te nel browser",
       "desktop": "<b>{{name}}</b> ha bisogno di te sul computer",
       "proposal": "<b>{{name}}</b> propone una modifica",
@@ -20688,6 +20727,42 @@
       "notDone": "{{to}} non ha finito. {{from}} sta scrivendo",
       "handedOff": "{{to}} lavora su ciò che {{from}} gli ha passato"
     },
+    "consultLine": {
+      "answering": "Risponde a {{name}}",
+      "helping": "Aiuta {{name}}",
+      "yourApproval": "Aspetta la tua approvazione",
+      "yourAnswer": "Aspetta la tua risposta",
+      "waitingApproval": "Aspetta un'approvazione",
+      "waitingInput": "Aspetta una risposta",
+      "waitingComputer": "Aspetta il computer",
+      "waitingProvider": "L'IA non risponde · riprova da sola",
+      "waitingAgents": "Ha passato una parte ad altri e aspetta notizie",
+      "queued": "In coda",
+      "answered": "Sta scrivendo, {{name}} ha risposto",
+      "done": "Sta scrivendo, {{name}} ha finito",
+      "notDone": "Sta scrivendo, {{name}} non ha finito",
+      "writing": "Sta scrivendo"
+    },
+    "talkCard": {
+      "state": {
+        "answering": "Risponde",
+        "working": "Al lavoro",
+        "waitingApproval": "In attesa di approvazione",
+        "waitingInput": "In attesa di una risposta",
+        "waitingComputer": "In attesa del computer",
+        "waitingProvider": "L'IA non risponde",
+        "waitingYourApproval": "Aspetta la tua approvazione",
+        "waitingYourAnswer": "Aspetta la tua risposta",
+        "queued": "In coda",
+        "handedOn": "In attesa di altri agenti",
+        "noAnswer": "Non ha risposto",
+        "notFinished": "Non ha finito",
+        "stopped": "Fermato",
+        "neverStarted": "Mai iniziato",
+        "noReply": "Ha finito senza rispondere",
+        "someAnswered": "{{done}} su {{total}} hanno risposto"
+      }
+    },
     "consultation": {
       "answered": "{{name}} ha risposto",
       "expired": "{{name}} non ha risposto in tempo",
@@ -20914,6 +20989,7 @@
         "checkingCalendar": "Ha controllato il calendario",
         "schedulingEvent": "Ha programmato nel calendario",
         "askingQuestion": "Ha fatto una domanda",
+        "askingLocation": "Ha chiesto la posizione",
         "reacting": "Ha reagito al messaggio",
         "sendingGif": "Ha inviato una GIF",
         "sendingSticker": "Ha inviato uno sticker",
@@ -21039,6 +21115,7 @@
       "checkingCalendar": "controllando il calendario",
       "schedulingEvent": "programmando un evento",
       "askingQuestion": "preparando una domanda",
+      "askingLocation": "chiedendo la posizione",
       "reacting": "reagendo",
       "sendingGif": "inviando una GIF",
       "sendingSticker": "inviando uno sticker",
@@ -21358,6 +21435,10 @@
     "ask_user": {
       "label": "Chiedi alla persona",
       "description": "Fa una domanda breve e aspetta la risposta."
+    },
+    "ask_location": {
+      "label": "Chiedere la posizione",
+      "description": "Chiede alla persona di condividere dove si trova, una volta, per ciò che ha chiesto (luoghi vicini, percorsi)."
     },
     "vault_list": {
       "label": "Cercare nel Vault",
@@ -22954,6 +23035,7 @@
     "state": {
       "working": "Al lavoro",
       "ok": "Ti aspetta",
+      "okOther": "In attesa di approvazione",
       "answer": "Aspetta una risposta",
       "computerOffline": "Aspetta il computer",
       "plan": "Aspetta il piano",

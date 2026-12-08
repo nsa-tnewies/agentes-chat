@@ -304,9 +304,15 @@ export interface AuthConfig {
   /**
    * The server collects product analytics (ADR 0274): the app runs its tracker (`@agenteschat/analytics`, through
    * `account.track`) with these cookie names and domain, and shows the person's switch (`User.productAnalytics`). Null
-   * or absent: nothing goes, and the app shows neither.
+   * or absent: nothing goes, and the app shows neither. Not `productAnalytics`, the name apps from before `asks` read:
+   * they track without asking, so for them the server collects nothing.
    */
-  productAnalytics?: { cookiePrefix: string; cookieDomain: string | null } | null;
+  analytics?: {
+    cookiePrefix: string;
+    cookieDomain: string | null;
+    /** The law asks first where I am: with nobody signed in, nothing is tracked. */
+    asks: boolean;
+  } | null;
   /** An outside chat surface is bridged (ADR 0187); whether I may link it is `surfaces.list().allowed`. */
   surface?: boolean;
   /** A computer's own install at an address only that computer opens: its invitation links work nowhere else. */
@@ -533,10 +539,12 @@ export interface User {
   /** Their own area, asked once during the onboarding (`WORK_AREAS`), or `skipped`; null until asked. */
   workArea?: string | null;
   /**
-   * The server sends product analytics about them where it has it (`AuthConfig.productAnalytics`): on until they turn
-   * it off. Absent (a server from before it): on.
+   * The server sends product analytics about them where it has it (`AuthConfig.analytics`): what they
+   * chose, else on, but off where the law asks first. Absent (a server from before it): on.
    */
   productAnalytics?: boolean;
+  /** They didn't choose yet and the law asks first where they are: the onboarding asks. */
+  productAnalyticsAsk?: boolean;
 }
 
 /** ADR 0056 §8: `hold` pauses the agents, `suspended` closes the workspace. */
@@ -3958,6 +3966,23 @@ export interface GifPage {
   next: number | null;
 }
 
+/**
+ * What a page says about itself (Open Graph / oEmbed), read by the server for a link in a message (ADR 0278): the
+ * reader's app never opens the page to show its card. Outside text: shown as words, never as markup.
+ */
+export interface LinkPreview {
+  /** The address asked for. */
+  url: string;
+  title: string | null;
+  description: string | null;
+  /** `og:site_name`, or the oEmbed provider's name. */
+  siteName: string | null;
+  /** https only, absolute: loaded from its site, as `SiteIcon` loads a favicon. */
+  image: string | null;
+  /** The page's declared icon, https only, absolute; null: none declared (`/favicon.ico` may still be there). */
+  icon: string | null;
+}
+
 /** A GIF search: free text, a category, or neither (what is trending); `lang` is the person's (two letters). */
 export interface GifQuery {
   q?: string;
@@ -4267,6 +4292,30 @@ export interface AgentQuestion {
   withdrawn?: true;
   /** A person (`answeredByUserId`) skipped it: the agent went on without an answer. */
   dismissed?: true;
+  /**
+   * `location`: the agent asked for the person's location (`ask_location`). Share sends it once
+   * (`questions.shareLocation`), Decline skips it (`questions.dismiss`); `text` is what the agent said. Absent: a
+   * question to answer.
+   */
+  kind?: "location";
+  /**
+   * A location question once shared: the place as the person's device named it, and whether the device gave only an
+   * approximate point. `address` is null when the device named none (the web) or others read this conversation: the
+   * place is the asker's alone, and `answer` is never sent for a location question.
+   */
+  sharedLocation?: { address: string | null; approximate: boolean } | null;
+}
+
+/** What a device sends to share its location once (`questions.shareLocation`). */
+export interface SharedLocationInput {
+  latitude: number;
+  longitude: number;
+  /** The point's accuracy radius, in meters. */
+  accuracy: number;
+  /** The place as the device's own geocoder named it (street and number, neighborhood, city); none on the web. */
+  address?: string | null;
+  /** The person allowed only an approximate location (iOS Precise off, Android coarse only). */
+  approximate?: boolean;
 }
 
 /**
@@ -4489,7 +4538,7 @@ export type ArtifactLiveContent =
   | { kind: "slides"; preview: SlidesPreview }
   | { kind: "canvas"; preview: CanvasPreview };
 
-/** One question of a choice card (ADR 0124): its options show as A, B, C…, then "Outra resposta". */
+/** One question of a choice card (ADR 0124): its options show as 1, 2, 3…, then "Outra resposta". */
 export interface ChoiceQuestion {
   question: string;
   options: { label: string; description?: string }[];

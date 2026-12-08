@@ -225,6 +225,7 @@ import type {
   JoinClaim,
   JoinRequest,
   LearnedSkill,
+  LinkPreview,
   LiveActivityInput,
   LocalSpeech,
   Machine,
@@ -344,6 +345,7 @@ import type {
   SeriesScope,
   ServerTelemetry,
   SetupStep,
+  SharedLocationInput,
   SidebarItem,
   SidebarItems,
   SidebarPlace,
@@ -1789,6 +1791,8 @@ export interface ApiClient {
     answer(orgId: string, questionId: string, input: { choice?: string; text?: string }): Promise<AgentQuestion>;
     /** Skips it: the agent goes on without an answer. */
     dismiss(orgId: string, questionId: string): Promise<AgentQuestion>;
+    /** Shares the person's location once, for a location question (`kind: "location"`): the agent continues. */
+    shareLocation(orgId: string, questionId: string, input: SharedLocationInput): Promise<AgentQuestion>;
   };
   /** Secrets agents ask for (ADR 0027): only the person asked answers; the value goes sealed. */
   secrets: {
@@ -2594,6 +2598,14 @@ export interface ApiClient {
   gifs?: {
     /** Free text (`q`), a category, or neither (what is trending), at the workspace's rating. */
     search(orgId: string, query: GifQuery): Promise<GifPage>;
+  };
+  /**
+   * Link previews (ADR 0278): what a page says about itself, read by our server for the card under an address in a
+   * message (`messageId`). Every member; rate limited per person (429). `preview` null: nothing to show, or an address
+   * an agent made up.
+   */
+  links?: {
+    preview(orgId: string, url: string, messageId: string): Promise<{ preview: LinkPreview | null }>;
   };
   /**
    * AI apps (ADR 0119): the consent page an app's sign-in opens (`/autorizar?req=`), and Settings → AI apps. A

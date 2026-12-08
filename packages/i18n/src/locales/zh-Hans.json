@@ -962,6 +962,9 @@
       "account": "你的账号",
       "switchNote": "之后可以随时切换，不会丢失任何内容。",
       "usage": {
+        "ask": "为了改进应用，我们可以记录你的使用方式，并附上你的邮箱吗？绝不记录你写的内容。",
+        "allow": "允许",
+        "deny": "不允许",
         "on": "为了改进应用，我们会记录你的使用方式，并附上你的邮箱。绝不记录你写的内容。",
         "off": "使用数据已关闭。",
         "turnOff": "关闭",
@@ -5295,18 +5298,35 @@
     "skip": "跳过",
     "skipFailed": "无法跳过此问题，请重试。",
     "dismissed": "{{name}}跳过了此问题。",
-    "dismissedByYou": "你跳过了此问题。"
+    "dismissedByYou": "你跳过了此问题。",
+    "location": {
+      "group": "来自 {{agent}} 的位置请求",
+      "share": "共享",
+      "decline": "拒绝",
+      "blocked": "请在浏览器中允许此网站使用位置，然后重试。",
+      "unavailable": "无法获取你的位置，请重试。",
+      "failed": "无法共享你的位置，请重试。",
+      "declineFailed": "无法拒绝，请重试。",
+      "shared": "已共享",
+      "sharedBy": "{{name}} 已共享",
+      "approximate": "大致位置",
+      "declinedByYou": "你已拒绝",
+      "declined": "{{name}} 已拒绝",
+      "answeredInChat": "已在对话中回答"
+    }
   },
   "ask": {
     "kindOther": {
       "approval": "请求审批",
+      "location": "请求位置",
       "browser": "需要有人在浏览器中操作",
       "desktop": "需要有人在电脑上操作"
     },
     "kind": {
       "approval": "请求你的审批",
       "secret": "请求机密信息",
-      "question": "提问",
+      "question": "问题",
+      "location": "请求你的位置",
       "browser": "需要你在浏览器中操作",
       "desktop": "需要你在电脑上操作",
       "proposal": "提议一项更改",
@@ -5314,6 +5334,24 @@
       "team": "提议一个团队",
       "firstTask": "第一个任务",
       "code": "建议开一个代码会话"
+    },
+    "kindDone": {
+      "approval": "已请求你的审批",
+      "secret": "已请求机密信息",
+      "question": "已提问",
+      "location": "已请求你的位置",
+      "browser": "曾需要你在浏览器中操作",
+      "desktop": "曾需要你在电脑上操作",
+      "proposal": "已提议一项更改",
+      "agent": "已提议创建新智能体",
+      "team": "已提议一个团队",
+      "code": "已建议开一个代码会话"
+    },
+    "kindDoneOther": {
+      "approval": "已请求审批",
+      "location": "已请求位置",
+      "browser": "曾需要有人在浏览器中操作",
+      "desktop": "曾需要有人在电脑上操作"
     },
     "waitingYou": "等你处理",
     "waitingFor": "等待 {{name}}",
@@ -5324,6 +5362,7 @@
       "approval": "<b>{{name}}</b> 正在等你审批",
       "secret": "<b>{{name}}</b> 正在等待机密信息",
       "question": "<b>{{name}}</b> 正在等待回答",
+      "location": "<b>{{name}}</b> 正在等待你的位置",
       "browser": "<b>{{name}}</b> 需要你在浏览器中操作",
       "desktop": "<b>{{name}}</b> 需要你在电脑上操作",
       "proposal": "<b>{{name}}</b> 提议一项更改",
@@ -19421,6 +19460,42 @@
       "notDone": "{{to}} 没有完成。{{from}} 正在撰写",
       "handedOff": "{{to}} 正在处理 {{from}} 交给它的工作"
     },
+    "consultLine": {
+      "answering": "正在回答 {{name}}",
+      "helping": "正在协助 {{name}}",
+      "yourApproval": "正在等你批准",
+      "yourAnswer": "正在等你回答",
+      "waitingApproval": "正在等待批准",
+      "waitingInput": "正在等待回答",
+      "waitingComputer": "正在等待电脑",
+      "waitingProvider": "AI 没有响应 · 会自动重试",
+      "waitingAgents": "把部分工作交了出去，正在等待回复",
+      "queued": "正在排队",
+      "answered": "正在撰写，{{name}} 已回答",
+      "done": "正在撰写，{{name}} 已完成",
+      "notDone": "正在撰写，{{name}} 没有完成",
+      "writing": "正在撰写"
+    },
+    "talkCard": {
+      "state": {
+        "answering": "正在回答",
+        "working": "处理中",
+        "waitingApproval": "等待批准",
+        "waitingInput": "等待回答",
+        "waitingComputer": "等待电脑",
+        "waitingProvider": "AI 没有响应",
+        "waitingYourApproval": "等你批准",
+        "waitingYourAnswer": "等你回答",
+        "queued": "排队中",
+        "handedOn": "等待其他智能体",
+        "noAnswer": "未回答",
+        "notFinished": "未完成",
+        "stopped": "已停止",
+        "neverStarted": "未开始",
+        "noReply": "结束了，没有回复",
+        "someAnswered": "{{total}} 个中 {{done}} 个已回答"
+      }
+    },
     "consultation": {
       "answered": "{{name}} 已回答",
       "expired": "{{name}} 没有及时回答",
@@ -19637,6 +19712,7 @@
         "checkingCalendar": "查看了日历",
         "schedulingEvent": "在日历中安排了日程",
         "askingQuestion": "提了一个问题",
+        "askingLocation": "请求了位置",
         "reacting": "回应了消息",
         "sendingGif": "发送了 GIF",
         "sendingSticker": "发送了贴纸",
@@ -19762,6 +19838,7 @@
       "checkingCalendar": "查看日历",
       "schedulingEvent": "安排日程",
       "askingQuestion": "准备问题",
+      "askingLocation": "请求位置",
       "reacting": "回应",
       "sendingGif": "发送 GIF",
       "sendingSticker": "发送贴纸",
@@ -20073,6 +20150,10 @@
     "ask_user": {
       "label": "询问成员",
       "description": "提出一个简短的问题并等待回答。"
+    },
+    "ask_location": {
+      "label": "询问位置",
+      "description": "请对方为其所请求的事（附近地点、路线）共享一次所在位置。"
     },
     "vault_list": {
       "label": "查看 Vault",
@@ -21619,6 +21700,7 @@
     "state": {
       "working": "工作中",
       "ok": "等你处理",
+      "okOther": "等待批准",
       "answer": "等待回答",
       "computerOffline": "等待电脑",
       "plan": "等待套餐重置",
