@@ -55,9 +55,16 @@
     const el = worded(labelOrEl);
     const classes = (typeof el.className === "string" ? el.className : (el.className?.baseVal ?? ""))
       .split(/\s+/)
-      // A dialog's size (`ac-dialog--sm`) is its width, not what it is: a dialog keeps its name whatever its size.
+      // A dialog's size (`ac-dialog--sm`) is its width, not what it is: a dialog keeps its name whatever its size. An
+      // icon's tone (`ac-icon--faint`) is only its color: an icon keeps its name, and its baseline entry, when a screen
+      // asks the kit for a tone. Other icon modifiers (`ac-icon--inline`) move the icon and stay in its name. `edgesOf`
+      // in check.ts leaves the same tones out of a screen's pairs.
       .filter(
-        (c) => c && !/^(ac-captop|ac-iconline|ac-actrow|ac-tail|ac-lay-|is-|has-)|^ac-dialog--(sm|md|lg|full)$/.test(c),
+        (c) =>
+          c &&
+          !/^(ac-captop|ac-iconline|ac-actrow|ac-tail|ac-lay-|is-|has-)|^ac-dialog--(sm|md|lg|full)$|^ac-icon--(faint|muted|ink|ink2|ok|warn|danger)$/.test(
+            c,
+          ),
       )
       .slice(0, 3);
     return el.tagName.toLowerCase() + classes.map((c) => `.${c}`).join("");
@@ -545,11 +552,22 @@
         const s = style(el);
         if (!hasSurface(s) || s.display === "inline") continue;
         const b = el.getBoundingClientRect();
+        // A frame with its actions inside (a bubble's tab): a tinted action is a plate within the frame, never on or
+        // past its edge (where it also makes the frame overflow), and the words keep the same room at both ends.
+        const plate = [...el.querySelectorAll(":scope > [class*='__actions'] > *")].find(
+          (a) => seen(a) && painted(style(a).backgroundColor),
+        );
+        if (plate) {
+          const p = plate.getBoundingClientRect();
+          const inside = Math.min(p.left - b.left, b.right - p.right);
+          if (inside < 0.5) {
+            out.push({ rule: "pad", node: el, el: sig(el), side: "plate", px: +inside.toFixed(1), text: words(el) });
+            continue;
+          }
+        }
         if (b.width > 320 || el.scrollWidth > el.clientWidth + 1) continue;
         // A face at the start of a pill sits tighter than the words at the other end (`nest` checks its corner).
         if (el.firstElementChild?.matches(".ac-avatar,.ac-rolemark,canvas,[class*='face']")) continue;
-        // A frame split into segments (an event pill's actions, each after a hairline) pads each one, not the whole.
-        if (el.querySelector(":scope > [class*='__actions']")) continue;
         // Words that wrap end where their widest line does, not where the box does: the right side is their rag.
         if (wraps(el)) continue;
         const c = contentRect(el);
@@ -2184,6 +2202,9 @@
         );
         const [only] = buttons;
         if (buttons.length !== 1 || !only.matches(".ac-btn--primary")) continue;
+        // An agent's request keeps its capsule in the agent's tone at its words' width on every screen, as the phone app
+        // does (ADR 0277).
+        if (only.matches(".ac-btn--tint")) continue;
         const s = style(box);
         const inside =
           box.getBoundingClientRect().width -
@@ -2797,6 +2818,8 @@
   };
 
   window.geometry = {
+    /** The name a finding gives an element, as its baseline entry spells it. */
+    sig,
     /** Puts a captured screen in the page and waits for the type its words use. */
     async load(html) {
       document.body.innerHTML = html;

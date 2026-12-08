@@ -88,7 +88,7 @@ import {
   useWikiTree,
   type WaitingItem,
 } from "@agenteschat/client";
-import { actionCardOf } from "@agenteschat/client/lib/action-cards";
+import { actionCardOf, cardKeepsWords } from "@agenteschat/client/lib/action-cards";
 import {
   barConsultTime,
   barEntries,
@@ -272,6 +272,7 @@ import { tokenizeBody } from "@/chat/body";
 import { ChatMedia } from "@/chat/ChatMedia";
 import { ChatVoice } from "@/chat/ChatVoice";
 import { ClippedBody } from "@/chat/ClippedBody";
+import { LinkPreviews } from "@/chat/LinkPreviews";
 import { LongDraftNotice } from "@/chat/LongDraftNotice";
 import { useConversationLook, useConversationWallpaper } from "@/chat/look";
 import { MessageBody } from "@/chat/MessageBody";
@@ -836,8 +837,9 @@ export function ChannelPage({
 
 /**
  * The whole conversation loading (header, messages, composer) with the real layout, so nothing jumps when it
- * arrives: the header's one row (a thread's in the panel), the same message rows the conversation shows while its
- * messages load, and the composer's box at its resting height (its text line and its toolbar, no bar in it).
+ * arrives: the header (a thread's two rows, as a page or in the panel), the same message rows the conversation shows
+ * while its messages load, and the composer's box at its resting height (its text line and its toolbar, no bar in
+ * it).
  */
 export function ChannelSkeleton({
   thread,
@@ -869,29 +871,29 @@ export function ChannelSkeleton({
             {dm === "agent" && <Skeleton shape="block" width={88} height={28} />}
           </header>
         ) : thread ? (
-          // `ThreadHeader`: back to the channel (as a page), who, the title and its line, ⋯ (and, in the panel,
-          // full screen and close).
-          <header className={cx("channel__header thread-head", panel && "thread-head--panel")}>
-            {!panel && (
-              <>
-                <NavToggle />
-                <Skeleton shape="block" width={28} height={28} />
-              </>
-            )}
-            <span className="thread-head__who">
-              <Skeleton shape="circle" width={24} height={24} />
-            </span>
-            <div className="thread-head__text">
-              <span className="channel__skeleton-title">
-                <Skeleton width={180} height={14} />
+          // `ThreadHeader`'s two rows: the bar (back to the channel as a page, who, where, ⋯ and, in the panel, full
+          // screen and close), then the title.
+          <header className={cx("channel__header thread-head thread-head--rows", panel && "thread-head--panel")}>
+            <div className="thread-head__bar">
+              {!panel && (
+                <>
+                  <NavToggle />
+                  <Skeleton shape="block" width={28} height={28} />
+                </>
+              )}
+              <span className="thread-head__who">
+                <Skeleton shape="square" width={24} height={24} />
               </span>
-              <span className="channel__skeleton-meta">
-                <Skeleton width={140} height={10} />
+              <span className="thread-head__place">
+                <Skeleton width={72} height={10} />
               </span>
+              {(panel ? [0, 1, 2] : [0]).map((i) => (
+                <Skeleton key={i} shape="block" width={28} height={28} />
+              ))}
             </div>
-            {(panel ? [0, 1, 2] : [0]).map((i) => (
-              <Skeleton key={i} shape="block" width={28} height={28} />
-            ))}
+            <span className="channel__skeleton-title thread-head__skeleton-title">
+              <Skeleton width={220} height={12} />
+            </span>
           </header>
         ) : (
           // `ChannelHeader`'s rows: the # and the name on its line, the glyphs after them.
@@ -5118,8 +5120,9 @@ export const TimelineMessage = memo(function TimelineMessage({
   const noAi = m.author.type === "agent" && noAiCardOf(meta) !== null;
   // An agent's card whose button opens the app's own dialog, filled in ("Conectar uma IA para Ada").
   const actionCard = m.author.type === "agent" && actionCardOf(meta) !== null;
-  // Lodi's weekly card opens with its week in words: the message's text, in a bubble where words go, the card under it.
-  const weekCard = actionCard && actionCardOf(meta)?.kind === "team_week";
+  // A card whose message's words carry what it means (Lodi's week, why an agent gave no answer): the text in a
+  // bubble where words go, the card under it.
+  const cardWords = actionCard && cardKeepsWords(actionCardOf(meta));
   // "I'll answer when the plan resets": "Don't run it" while that run still waits.
   const usageWait = m.author.type === "agent" ? usageWaitOf(meta) : null;
   // A picture or PDF it opened reached its AI as text only: "Trocar modelo" under the reply that says so.
@@ -5163,7 +5166,7 @@ export const TimelineMessage = memo(function TimelineMessage({
       !issueWork &&
       !waitNotice &&
       !noAi &&
-      !(actionCard && !weekCard) &&
+      !(actionCard && !cardWords) &&
       // A question's card already says it: its own text isn't repeated above.
       !(question && body.trim() === question.text.trim()) &&
       !(voice && !body.trim()) &&
@@ -5244,10 +5247,10 @@ export const TimelineMessage = memo(function TimelineMessage({
     ) : (
       name
     );
-  // A message that is only a request (an approval, a question, a secret) says one time: when it was asked while it
-  // waits, when it ended once it has, never both (ADR 0273, addendum of 2026-12-03). In bubbles it is a bubble of its
-  // own: its name leads the card's top line and the asked time ends it. In the other looks its name line keeps the asked
-  // time until the card ends with its own (request-card.css). A grouped row and Compact keep their own times.
+  // A message that is only a request (an approval, a question, a secret) says one time at most, never two (ADR 0273,
+  // addendum of 2026-12-03). In bubbles it is a bubble of its own: its name leads the card's first line, which says no
+  // time while it waits. In the other looks its name line keeps the asked time until the card ends with its own
+  // (request-card.css). A grouped row and Compact keep their own times.
   const rowLook = helpingLook ?? look;
   const askOnly =
     !live &&
@@ -5259,12 +5262,7 @@ export const TimelineMessage = memo(function TimelineMessage({
     !voice &&
     [approvalId, question, secretRequest].filter(Boolean).length === 1;
   const bubbled = rowLook?.style === "bubbles";
-  const requestHead = askOnly
-    ? {
-        who: bubbled && rowLook?.names !== false ? authorNode : null,
-        time: bubbled ? <time dateTime={m.createdAt}>{formatTime(i18n.language, m.createdAt)}</time> : null,
-      }
-    : null;
+  const requestHead = askOnly ? { who: bubbled && rowLook?.names !== false ? authorNode : null } : null;
   const row = (
     <>
       {pair}
@@ -5460,6 +5458,7 @@ export const TimelineMessage = memo(function TimelineMessage({
               )}
               {choiceReply && <ChoiceReply body={body} meta={m.meta} />}
               {media && <ChatMedia media={media} />}
+              {bodyShown && !m.local && <LinkPreviews body={shownBody} messageId={m.id} />}
               {voice && <ChatVoice message={m} voice={voice} />}
               {m.author.type === "agent" && meta.speedFallback === true && <SpeedFallbackLine agent={agent} />}
               {m.author.type === "agent" && standIn && <ModelStandInLine text={standIn} agent={agent} meta={meta} />}

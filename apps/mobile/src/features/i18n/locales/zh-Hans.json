@@ -141,7 +141,16 @@
       "request": "请求内容",
       "why": "原因",
       "service": "服务",
-      "nextTime": "下次"
+      "nextTime": "下次",
+      "asks": "{{name}} 请求你审批",
+      "asksOther": "{{name}} 请求审批",
+      "asked": "{{name}} 已请求你审批",
+      "askedOther": "{{name}} 已请求审批",
+      "wholeEmail": "查看完整邮件",
+      "emailTitle": "邮件",
+      "whenAsks": "{{name}} 何时询问",
+      "nextOnes": "适用于之后的请求。",
+      "nextOnesLikeWorkspace": "与工作区相同。适用于之后的请求。"
     },
     "fromMailbox": "来自 {{from}}",
     "details": {
@@ -426,6 +435,11 @@
       "answeredByYou": "你回答：{{answer}}",
       "taken": "这个问题已被回答或已关闭。",
       "closed": "未回答即已关闭。"
+    },
+    "location": {
+      "denied": "未允许使用位置。轻点“共享”以允许。",
+      "blocked": "位置访问已关闭。请在设置中开启。",
+      "off": "此设备的定位服务已关闭。开启后才能共享。"
     },
     "approvalPreview": "待审批的请求",
     "reactionLabel": "{{emoji}} {{count}}",

@@ -147,7 +147,16 @@
       "request": "Het verzoek",
       "why": "Waarom",
       "service": "Dienst",
-      "nextTime": "Volgende keer"
+      "nextTime": "Volgende keer",
+      "asks": "{{name}} vraagt je goedkeuring",
+      "asksOther": "{{name}} vraagt om goedkeuring",
+      "asked": "{{name}} vroeg je goedkeuring",
+      "askedOther": "{{name}} vroeg om goedkeuring",
+      "wholeEmail": "Hele e-mail bekijken",
+      "emailTitle": "De e-mail",
+      "whenAsks": "Wanneer {{name}} vraagt",
+      "nextOnes": "Geldt voor de volgende verzoeken.",
+      "nextOnesLikeWorkspace": "Zoals de werkruimte. Geldt voor de volgende verzoeken."
     },
     "fromMailbox": "vanaf {{from}}",
     "details": {
@@ -442,6 +451,11 @@
       "answeredByYou": "Je antwoordde: {{answer}}",
       "taken": "Deze vraag is al beantwoord of gesloten.",
       "closed": "Gesloten zonder antwoord."
+    },
+    "location": {
+      "denied": "Locatie is niet toegestaan. Tik op Delen om het toe te staan.",
+      "blocked": "Locatietoegang staat uit. Zet het aan in Instellingen.",
+      "off": "Locatie staat uit op dit apparaat. Zet het aan om te delen."
     },
     "approvalPreview": "Verzoek om goedkeuring",
     "reactionLabel": "{{emoji}} {{count}}",

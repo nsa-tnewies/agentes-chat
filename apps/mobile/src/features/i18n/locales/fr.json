@@ -153,7 +153,16 @@
       "request": "La demande",
       "why": "Pourquoi",
       "service": "Service",
-      "nextTime": "La prochaine fois"
+      "nextTime": "La prochaine fois",
+      "asks": "{{name}} demande votre approbation",
+      "asksOther": "{{name}} demande une approbation",
+      "asked": "{{name}} a demandé votre approbation",
+      "askedOther": "{{name}} a demandé une approbation",
+      "wholeEmail": "Voir l'e-mail en entier",
+      "emailTitle": "L'e-mail",
+      "whenAsks": "Quand {{name}} demande",
+      "nextOnes": "S'applique aux prochaines demandes.",
+      "nextOnesLikeWorkspace": "Comme l'espace de travail. S'applique aux prochaines demandes."
     },
     "fromMailbox": "depuis {{from}}",
     "details": {
@@ -458,6 +467,11 @@
       "answeredByYou": "Vous avez répondu : {{answer}}",
       "taken": "Cette question a déjà reçu une réponse ou a été fermée.",
       "closed": "Fermée sans réponse."
+    },
+    "location": {
+      "denied": "La position n'a pas été autorisée. Touchez Partager pour l'autoriser.",
+      "blocked": "L'accès à la position est désactivé. Activez-le dans Réglages.",
+      "off": "La localisation est désactivée sur cet appareil. Activez-la pour partager."
     },
     "approvalPreview": "Demande à approuver",
     "reactionLabel": "{{emoji}} {{count}}",

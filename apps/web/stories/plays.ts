@@ -12,6 +12,30 @@ export async function openMenu(name: string | RegExp) {
   return within.call(null, await within(document.body).findByRole("menu", {}, { timeout: 5000 }));
 }
 
+/**
+ * Waits for the soft plate on the message a link opened at (`highlightMessage` in ChannelPage.tsx) to go. It goes on a
+ * timer of its own, which the catalog's frozen clock does not hold: a picture taken before it ends showed the plate,
+ * one taken on a slower machine did not.
+ */
+export async function plateGone() {
+  await waitFor(() => expect(document.querySelector(".ac-msg--focus")).toBeNull(), { timeout: 5000 });
+}
+
+/**
+ * The first element that matches `selector`, once it is on the page. A screen that has settled can still draw a part
+ * a moment later on a slower machine, and a single look for that part then finds nothing.
+ */
+export function onPage(selector: string) {
+  return waitFor(
+    () => {
+      const found = document.querySelector<HTMLElement>(selector);
+      if (!found) throw new Error(`nothing matches ${selector} yet`);
+      return found;
+    },
+    { timeout: 5000 },
+  );
+}
+
 /** Waits for a dialog (named `name` when given) and checks it shows. */
 export async function dialogOpen(name?: string | RegExp) {
   const dialog = await within(document.body).findByRole("dialog", name ? { name } : {}, { timeout: 5000 });

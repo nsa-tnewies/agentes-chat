@@ -141,7 +141,16 @@
       "request": "リクエスト内容",
       "why": "理由",
       "service": "サービス",
-      "nextTime": "次回以降"
+      "nextTime": "次回以降",
+      "asks": "{{name}}があなたの承認を求めています",
+      "asksOther": "{{name}}が承認を求めています",
+      "asked": "{{name}}があなたの承認を求めました",
+      "askedOther": "{{name}}が承認を求めました",
+      "wholeEmail": "メール全体を見る",
+      "emailTitle": "メール",
+      "whenAsks": "{{name}}が確認を求めるとき",
+      "nextOnes": "次回以降の依頼に適用されます。",
+      "nextOnesLikeWorkspace": "ワークスペースと同じです。次回以降の依頼に適用されます。"
     },
     "fromMailbox": "{{from}}から",
     "details": {
@@ -426,6 +435,11 @@
       "answeredByYou": "あなたの回答: {{answer}}",
       "taken": "この質問はすでに回答済みか、終了しています。",
       "closed": "回答がないまま終了しました。"
+    },
+    "location": {
+      "denied": "位置情報が許可されませんでした。「共有」をタップして許可してください。",
+      "blocked": "位置情報へのアクセスがオフです。設定でオンにしてください。",
+      "off": "このデバイスの位置情報サービスがオフです。共有するにはオンにしてください。"
     },
     "approvalPreview": "承認のリクエスト",
     "reactionLabel": "{{emoji}} {{count}}",

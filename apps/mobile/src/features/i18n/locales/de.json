@@ -147,7 +147,16 @@
       "request": "Die Anfrage",
       "why": "Warum",
       "service": "Dienst",
-      "nextTime": "Nächstes Mal"
+      "nextTime": "Nächstes Mal",
+      "asks": "{{name}} bittet um deine Freigabe",
+      "asksOther": "{{name}} bittet um Freigabe",
+      "asked": "{{name}} hat um deine Freigabe gebeten",
+      "askedOther": "{{name}} hat um Freigabe gebeten",
+      "wholeEmail": "Ganze E-Mail ansehen",
+      "emailTitle": "Die E-Mail",
+      "whenAsks": "Wann {{name}} fragt",
+      "nextOnes": "Gilt für die nächsten Anfragen.",
+      "nextOnesLikeWorkspace": "Wie im Workspace. Gilt für die nächsten Anfragen."
     },
     "fromMailbox": "von {{from}}",
     "details": {
@@ -442,6 +451,11 @@
       "answeredByYou": "Du hast geantwortet: {{answer}}",
       "taken": "Diese Frage wurde schon beantwortet oder geschlossen.",
       "closed": "Ohne Antwort geschlossen."
+    },
+    "location": {
+      "denied": "Der Standort wurde nicht erlaubt. Tippe auf Teilen, um ihn zu erlauben.",
+      "blocked": "Der Standortzugriff ist aus. Schalte ihn in den Einstellungen ein.",
+      "off": "Die Ortungsdienste sind auf diesem Gerät aus. Schalte sie ein, um zu teilen."
     },
     "approvalPreview": "Anfrage zur Freigabe",
     "reactionLabel": "{{emoji}} {{count}}",
