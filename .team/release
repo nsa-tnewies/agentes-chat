@@ -1,46 +1,17 @@
-#!/usr/bin/env bash
-# Team release without GitHub Actions (GitHub refuses Actions on this fork since 2026-12-04, for good). Does what
-# the Team release and Team image workflows did, from a Mac signed in to gh with write:packages:
-#   .team/release 0.1.23-team.4            # build team/main's tip on dok, push the image, then tag it
-#   .team/release 0.1.23-team.4 --dry-run  # checks and build only: no push, no tag
-# The image is built on dok (amd64, like the chat VM) from GitHub's copy of the commit, never from a local checkout,
-# and pushed from there as ghcr.io/nsa-tnewies/chat:<version>. The tag team-v<version> is pushed only after the image is, so a
-# tag always has its image. The token goes to a throwaway Docker config that is deleted at the end.
-set -euo pipefail
-repo=nsa-tnewies/agentes-chat
-image=ghcr.io/nsa-tnewies/chat
-version=${1:?usage: .team/release X.Y.Z-team.N [--dry-run]}
-dry=${2:-}
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-team\.[0-9]+$ ]] || { echo "not X.Y.Z-team.N: $version" >&2; exit 2; }
-tag=team-v$version
-if [ -n "$(git ls-remote --tags "https://github.com/$repo.git" "refs/tags/$tag")" ]; then
-  echo "$tag already exists" >&2; exit 1
-fi
-sha=$(gh api "repos/$repo/commits/team/main" --jq .sha)
-echo "release $version: team/main at ${sha:0:9}, building on dok"
+# Team fork of agentes.chat
 
-# The build runs on dok without this connection (a long SSH session gets dropped); this side polls for its end.
-id=release-$version
-ssh -o BatchMode=yes dok "mkdir -p ~/team-ci/runs && rm -f ~/team-ci/runs/$id.* && setsid nohup bash -c 'docker build --platform linux/amd64 -t $image:$version --label org.opencontainers.image.source=https://github.com/$repo --label org.opencontainers.image.revision=$sha --label org.opencontainers.image.version=$version https://github.com/$repo.git#$sha > ~/team-ci/runs/$id.out 2>&1; echo \\$? > ~/team-ci/runs/$id.rc' < /dev/null > /dev/null 2>&1 &"
-while :; do
-  sleep 20
-  rc=$(ssh -o BatchMode=yes -o ConnectTimeout=10 dok "cat ~/team-ci/runs/$id.rc 2>/dev/null") || continue
-  [ -n "$rc" ] && break
-done
-ssh -o BatchMode=yes dok "tail -5 ~/team-ci/runs/$id.out"
-[ "$rc" = 0 ] || { echo "build failed (log: dok:~/team-ci/runs/$id.out)" >&2; exit 1; }
-if [ "$dry" = --dry-run ]; then echo "dry run: built $image:$version on dok, not pushed, no tag"; exit 0; fi
+This is the [nsa-tnewies](https://github.com/nsa-tnewies) team's fork of
+[agentes.chat](https://github.com/agentes-chat/agentes-chat) by AGENTESCHAT, LLC: what our own server runs, plus
+the changes we build for it. It is not an official agentes.chat build. The code is AGPL-3.0-only
+([LICENSE](LICENSE), [NOTICE](NOTICE)), and the name and logo stay theirs ([TRADEMARKS.md](TRADEMARKS.md)), so
+our image has a neutral name.
 
-# Push from dok's daemon with this Mac's gh token, in a throwaway Docker config.
-cfg=$(mktemp -d); trap 'rm -rf "$cfg"' EXIT
-printf '{"cliPluginsExtraDirs":["%s"]}\n' "$HOME/.docker/cli-plugins" > "$cfg/config.json"
-gh auth token | DOCKER_CONFIG=$cfg docker login ghcr.io -u "$(gh api user --jq .login)" --password-stdin >/dev/null
-DOCKER_CONFIG=$cfg DOCKER_HOST=ssh://dok docker push -q "$image:$version"
+How the code is written follows upstream: [CONTRIBUTING.md](CONTRIBUTING.md) and [CLAUDE.md](CLAUDE.md) (stack,
+migrations, env vars, i18n, ADRs). This file covers only how our team works in the fork.
 
-tmp=$(mktemp -d); trap 'rm -rf "$cfg" "$tmp"' EXIT
-git -C "$tmp" init -q && git -C "$tmp" fetch -q --filter=blob:none "https://github.com/$repo.git" "$sha"
-git -C "$tmp" -c user.name="$(gh api user --jq .login)" -c user.email=noreply@users.noreply.github.com \
-  tag -a "$tag" "$sha" -m "Team release $version"
-git -C "$tmp" push -q "https://github.com/$repo.git" "refs/tags/$tag"
-echo "pushed $image:$version and tagged ${sha:0:9} as $tag"
-echo "deploy: scripts/agentes-deploy $image:$version   (in the team repo; --yes needs the operator's go-ahead)"
+## Branches
+
+| Branch | What it is | Who writes |
+| --- | --- | --- |
+| `team/main` | The upstream release we run, plus our commits. The default branch | Pull requests only |
+| `feat/<topic>` | One change, from `team team-v0.1.23-team.4
