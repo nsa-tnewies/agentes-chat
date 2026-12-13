@@ -43,4 +43,4 @@ git -C "$tmp" -c user.name="$(gh api user --jq .login)" -c user.email=noreply@us
   tag -a "$tag" "$sha" -m "Team release $version"
 git -C "$tmp" push -q "https://github.com/$repo.git" "refs/tags/$tag"
 echo "pushed $image:$version and tagged ${sha:0:9} as $tag"
-echo "deploy: scripts/agentes-deploy $image:$version   (in the team repo; --yes needs the operator's go-ahead)"
+echo "deploy: the server's operator deploys $image:$version (TEAM.md, Deploying); agents never deploy"
