@@ -24,8 +24,8 @@ gh pr create --repo "$repo" --base team/main --head "$branch" \
   --title "chore(team): adopt upstream $tag" \
   --body "Merges upstream release $tag into team/main. Read its release notes and new migrations before approving: https://github.com/agentes-chat/agentes-chat/releases/tag/$tag"
 
-# Upstream workflows publish to upstream's registry and need its secrets: only ours (team-*) run here.
+# Upstream workflows publish to upstream's registry and need its secrets: none run here.
 gh workflow list --repo "$repo" --all --json path,state -q '.[] | select(.state == "active") | .path' |
   while read -r path; do
-    case $path in .github/workflows/team-*) ;; *) gh workflow disable --repo "$repo" "$path" && echo "disabled $path" ;; esac
+    gh workflow disable --repo "$repo" "$path" && echo "disabled $path"
   done
