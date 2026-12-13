@@ -20,7 +20,7 @@ migrations, env vars, i18n, ADRs). This file covers only how our team works in t
 
 The fork keeps no copy of upstream's `main`: use the `upstream` remote (`git fetch upstream`). GitHub's "N commits
 behind agentes-chat:main" on `team/main` is expected and never reaches 0, because `team/main` follows upstream's
-**releases**, not its daily `main`. Since 2026-12-08 upstream's releases are the `desktop-v*` tags: each carries the
+**releases**, not its daily `main`. Since 2026-12-08 (observed; upstream doesn't say so) its releases are the `desktop-v*` tags: each carries the
 server too, while `apps/server/package.json` keeps its version (0.1.29), so a version number no longer says which
 release a build has. Don't press **Sync fork**; adopt a release with `.team/sync` instead.
 
