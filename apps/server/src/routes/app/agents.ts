@@ -1,6 +1,7 @@
 import {
   type AgentBrainSummary,
   type Agent as AgentRow,
+  type AudienceInput,
   adjustTeamAgent,
   agentBrainLines,
   agentBudgetsThisMonth,
@@ -38,7 +39,6 @@ import {
   type EndpointNet,
   editAgent,
   editorsOf,
-  endpointOrgsOf,
   getAgent,
   getAgentBrain,
   getAgentProposal,
@@ -53,6 +53,7 @@ import {
   listsAgentTo,
   listTeamTemplates,
   type Membership,
+  modelListOrgsOf,
   moveAgentToGroup,
   NEW_AGENT_DEFAULTS,
   NotFoundError,
@@ -136,14 +137,14 @@ import {
 const tags = ["Agents"];
 
 /** How this server reaches endpoints people type (ADR 0146). */
-const endpointNet = (deps: AppDeps): EndpointNet => ({
+export const endpointNet = (deps: AppDeps): EndpointNet => ({
   allowPrivate: allowsPrivateEndpoints(deps.config),
   fetch: deps.extras?.http,
   resolveHost: deps.extras?.resolveHost,
 });
 
 /** One test call per model of an endpoint, when this server has a model gateway. */
-const endpointChecks = (deps: AppDeps, userId: string, orgId: string, credentialId: string) => {
+export const endpointChecks = (deps: AppDeps, userId: string, orgId: string, credentialId: string) => {
   const gateway = deps.extras?.context?.gateway;
   return gateway ? checkEndpoint(deps.db, gateway, userId, orgId, credentialId) : Promise.resolve([]);
 };
@@ -216,6 +217,12 @@ const AgentFields = z.object({
   mediaReplies: z.boolean().optional().openapi({
     description:
       "It may send a sticker or a GIF (ADR 0091): when someone asks for one, and after a light reply as often as the workspace's `agentMedia` allows; off: never. Like the other fields, editing it needs `manage_agents`. Default on.",
+  }),
+  voiceId: z.string().min(1).max(64).nullable().optional().openapi({
+    description: "Its voice in calls (ADR 0298): an id of `GET /voices`. Who edits its instructions may change it.",
+  }),
+  callLook: z.enum(["calm", "natural", "expressive"]).optional().openapi({
+    description: "How lively its face is in calls (ADR 0298). Who edits its instructions may change it.",
   }),
   brakes: AgentBrakes.partial().optional().openapi({
     description: "Its autonomy brakes (ADR 0131); the fields given change, the rest stay. Needs `manage_agents`.",
@@ -412,7 +419,7 @@ const TeamProposalCard = z
 /** Provider credentials, agents, usage and the model catalog. */
 export function agentRoutes(deps: AppDeps) {
   const { db, adapters } = deps;
-  const keyWrappers = [adapters.keyWrapper, ...adapters.legacyKeyWrappers];
+  const keyWrappers = [adapters.keyWrapper];
   const app = createAppRouter(deps);
   app.use("/organizations/*", requireSession(deps.auth));
   app.use("/models", requireSession(deps.auth));
@@ -445,7 +452,7 @@ export function agentRoutes(deps: AppDeps) {
         {
           defaultModel: NEW_AGENT_DEFAULTS.model,
           planModels: learnedPlanModels(),
-          models: (await pickerModels(db, await endpointOrgsOf(db, c.get("user").id))).map(([id, m]) => ({
+          models: (await pickerModels(db, await modelListOrgsOf(db, c.get("user").id))).map(([id, m]) => ({
             id,
             label: m.label,
             provider: m.provider,
@@ -455,6 +462,7 @@ export function agentRoutes(deps: AppDeps) {
             ...(m.pick !== undefined ? { pick: m.pick } : {}),
             ...(m.tier ? { tier: m.tier } : {}),
             ...pickerEndpoint(id, m),
+            ...(m.estimated ? { estimated: true, listedBy: m.listedBy ?? [] } : {}),
           })),
         },
         200,
@@ -1100,7 +1108,8 @@ export function agentRoutes(deps: AppDeps) {
     async (c) => {
       const { monthlyBudgetUsd, audience, editors, appearance, proposal, brakes, ...input } = c.req.valid("json");
       const orgId = c.req.valid("param").orgId;
-      const make = () =>
+      // `proposed`: who its proposal's card says may talk to it, over what the app sent.
+      const make = (proposed?: AudienceInput) =>
         createAgent(
           db,
           c.get("user").id,
@@ -1111,7 +1120,7 @@ export function agentRoutes(deps: AppDeps) {
             ...(brakes ? { autonomyBrakes: brakes } : {}),
             // Who talks to it, who edits it besides its owner (ADR 0085 addendum of 2026-11-17) and its look, made
             // with it: an audience that leaves its creator out never refuses the rest, and a value refused makes none.
-            ...(audience ? { audience } : {}),
+            ...(proposed ? { audience: { ...audience, ...proposed } } : audience ? { audience } : {}),
             ...(editors ? { editors } : {}),
             ...(appearance ? { appearance } : {}),
           },
@@ -1583,7 +1592,7 @@ export function agentRoutes(deps: AppDeps) {
             }),
             coordinator: z.boolean().optional().openapi({
               deprecated: true,
-              description: "Ignored. Older apps send it: the team's coordinator (ADR 0093) is retired (ADR 0137).",
+              description: "Ignored. Older apps send it: the team's coordinator is retired (ADR 0137).",
             }),
             acceptPlanTerms: z.boolean().optional().openapi({
               deprecated: true,
@@ -2043,7 +2052,7 @@ export function agentRoutes(deps: AppDeps) {
           z.object({
             scope: BrainScope.optional(),
             brain: BrainKind.optional(),
-            model: z.string().max(80).nullable().optional().openapi({
+            model: z.string().max(100).nullable().optional().openapi({
               description:
                 "Claude Code: `fable`, `opus`, `sonnet`, `haiku`, a Claude model id or one of a coding plan's models by id (`@agenteschat/providers/plans`; another account runs `sonnet` for it); Codex: a model name; `auto` (each run picks the tier). Null = the brain's default; omitted = keep (reset when the brain changes).",
             }),

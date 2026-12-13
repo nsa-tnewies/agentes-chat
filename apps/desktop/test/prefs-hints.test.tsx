@@ -200,8 +200,9 @@ describe("Settings › This computer: its sections", () => {
       async (el, host) => {
         expect(navItems(el)).toEqual(["Overview", "Folders and tools", "Activity", "App settings"]);
         expect(el.querySelector(".dk-sx .ac-dialog__title")?.textContent).toBe("This Mac");
-        // Nothing would be under it: no ×.
+        // Nothing would be under it: no ×, and nothing kept in its place.
         expect(el.querySelector(".dk-sx--stay")).not.toBeNull();
+        expect(el.querySelector(".dk-sx .ac-dialog__close")).toBeNull();
         // A row like the others: what is missing, Try again at its end, what still works behind its ⓘ.
         expect(row(el, "No connection with Acme.")).toEqual({
           title: "No connection with Acme.",
@@ -248,8 +249,7 @@ describe("Settings › This computer › Overview", () => {
     pane(
       "selfhost",
       <Settings />,
-      (el) =>
-        el.querySelector(".dk-sx__head h2")?.textContent === "MacBook de Você" && el.querySelector(".dk-sx__warn"),
+      (el) => el.querySelector(".dk-sx__head h2")?.textContent === "Ana's MacBook" && el.querySelector(".dk-sx__warn"),
       (el) => {
         // The three permissions are off on this Mac until allowed: one row, one thing that needs the person.
         expect(el.querySelector(".dk-sx__headtext > p")?.className).toBe("dk-sx__warn");
@@ -309,7 +309,7 @@ describe("Settings › This computer › Overview", () => {
       async (el, host) => {
         await act(async () => el.querySelector<HTMLButtonElement>(".dk-sx__head h2 button")?.click());
         const input = el.querySelector<HTMLInputElement>("#machine-name") as HTMLInputElement;
-        expect(input.value).toBe("MacBook de Você");
+        expect(input.value).toBe("Ana's MacBook");
         const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
         await act(async () => input.dispatchEvent(esc));
         expect(el.querySelector("#machine-name")).toBeNull();
@@ -344,6 +344,46 @@ describe("Settings › This computer › Overview", () => {
         expect(el.querySelector('[data-focus="reach"] .dk-sx__choose')).not.toBeNull();
       },
     ));
+
+  test("the asked row stays centred while rows arrive after it, until the person acts", async () => {
+    const centred: string[] = [];
+    // What watches the settings page's size once the asked row was centred (the kit's own observers start earlier).
+    const watching = new Set<() => void>();
+    const scroll = HTMLElement.prototype.scrollIntoView;
+    const Observer = globalThis.ResizeObserver;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      if (this.dataset.focus) centred.push(this.dataset.focus);
+    };
+    globalThis.ResizeObserver = class {
+      constructor(private cb: () => void) {}
+      observe(el: Element) {
+        if (centred.length > 0 && el.classList.contains("dk-page")) watching.add(this.cb);
+      }
+      unobserve() {}
+      disconnect() {
+        watching.delete(this.cb);
+      }
+    } as unknown as typeof ResizeObserver;
+    try {
+      await pane(
+        "here",
+        <Settings section="app" focus="updates" />,
+        () => watching.size > 0,
+        async () => {
+          expect(centred).toEqual(["updates"]);
+          // The page grew under it: centred again.
+          for (const cb of [...watching]) cb();
+          expect(centred).toEqual(["updates", "updates"]);
+          // The person pressed something: the page stays where it is.
+          window.dispatchEvent(new Event("pointerdown"));
+          expect(watching.size).toBe(0);
+        },
+      );
+    } finally {
+      HTMLElement.prototype.scrollIntoView = scroll;
+      globalThis.ResizeObserver = Observer;
+    }
+  });
 
   test("the order: what needs the person, then what is optional and off, then what is on", () => {
     const e = (id: Essential["id"], state: Essential["state"], optional = false): Essential => ({
@@ -1005,9 +1045,8 @@ describe("App settings › Updates", () => {
       async (el, host) => {
         const version = rowEl(el, "Version 0.6.0") as HTMLElement;
         expect(row(el, "Version 0.6.0")?.line).toBe("Version 9.9.9 is available · Not checked yet");
-        expect(version.querySelector(".ac-setrow__text > small .dk-sx__warn")?.textContent).toBe(
-          "Version 9.9.9 is available",
-        );
+        // Good news in the line's own ink, never the waiting colour: its button is the call.
+        expect(version.querySelector(".ac-setrow__text > small .dk-sx__warn")).toBeNull();
         expect(el.querySelector(".ac-chip")).toBeNull();
         // Update and reopen alone at the row's end, the screen's one filled button.
         const end = version.querySelector(".ac-setrow__end") as HTMLElement;
@@ -1275,7 +1314,7 @@ describe("App settings: Compatibility mode (Linux)", () => {
         await until(() => document.querySelector('[role="dialog"]:not(.dk-sx)'));
         const dialog = document.querySelector('[role="dialog"]:not(.dk-sx)')?.textContent;
         expect(dialog).toContain("Reopen agentes.chat?");
-        expect(dialog).toContain("agentes.chat stops on this computer: nobody can use it");
+        expect(dialog).toContain("agentes.chat stops on this computer for everyone");
         expect(reopened).toBe(0);
       },
       {

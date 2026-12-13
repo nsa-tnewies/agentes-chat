@@ -65,7 +65,6 @@ import {
   DialogBody,
   DialogFooter,
   Icon,
-  type IconName,
   ProviderLogo,
   SettingNote,
   Spinner,
@@ -101,6 +100,7 @@ import { AudienceCard } from "@/components/arrival/AudienceCard";
 import { ConnectChoices } from "@/components/arrival/ConnectChoices";
 import { bestHave, ConnectHave, haveId } from "@/components/arrival/ConnectHave";
 import { ConnectScene, isScenePlan, TeamScene, useDawn } from "@/components/arrival/TeamScene";
+import { FootNote } from "@/components/FootNote";
 import { NEW_AGENT_EVENT } from "@/components/new-agent/events";
 import type { NewAgentRequest } from "@/components/new-agent/new-agent-context";
 import { useOrg } from "@/components/org-context";
@@ -147,14 +147,6 @@ const panelTitle = (t: TFunction, choice: AiChoice, stage: PlanStage | null, age
     : t("connectAi.which.titleAll", { brand });
 };
 
-/** A footer's note: its icon on the words' first line, the footer's buttons outside it, centred with the line. */
-const footNote = (icon: IconName, text: string) => (
-  <span className="ac-iconline">
-    <Icon name={icon} />
-    <span>{text}</span>
-  </span>
-);
-
 /** How many names a line of who stayed without an AI says before "and N more". */
 const NAMES_TEAM = 3;
 
@@ -174,7 +166,8 @@ export function ConnectAiDialog(props: ConnectAiDialogProps) {
   if (!request.account) return <ConnectAiFlow {...props} />;
   return (
     <AddAccountDialog
-      {...(request.start && request.start !== "key" ? { start: request.start } : {})}
+      {...(request.start ? { start: request.start } : {})}
+      {...(request.provider ? { provider: request.provider } : {})}
       poll={props.poll}
       onClose={props.onClose}
       {...(props.settingUp ? {} : { onPairComputer: props.onPairComputer })}
@@ -582,11 +575,15 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
   // Over a draft a Settings page opens in a new tab: the draft behind this dialog stays.
   const toSettings = (section: "usage") => {
     if (request.forNewAgent || request.overDraft) {
-      window.open(`/org/${org.id}/settings/${section}`, "_blank", "noopener");
+      window.open(`/org/${org.id}/settings/${section}?tab=accounts`, "_blank", "noopener");
       return;
     }
     onClose();
-    void navigate({ to: "/org/$orgId/settings/$section", params: { orgId: org.id, section } });
+    void navigate({
+      to: "/org/$orgId/settings/$section",
+      params: { orgId: org.id, section },
+      search: { tab: "accounts" },
+    });
   };
   const toComputers = settingUp ? undefined : onPairComputer;
   const keySelect = mayAddKey && !keySaved && (
@@ -649,6 +646,9 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
           setPickedTarget(target);
           setHeldReader(reader);
         }}
+        // AI status can turn ready before the directory reports the plan. Keep each successful sign-in
+        // in the group while the remaining agents finish or retry.
+        onAssigned={(id) => setLinked((l) => ({ ...l, [id]: choice }))}
         locked={locked}
         {...(login?.choice === choice ? { login } : {})}
         {...(use && planOfAccount(use) === choice ? { use } : {})}
@@ -843,12 +843,6 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
       setHeldReader(undefined);
       setRound((n) => n + 1);
     };
-    const note = (text: string) => (
-      <span className="ac-iconline">
-        <Icon name="info" />
-        <span>{text}</span>
-      </span>
-    );
     const shown = rowsOf(forTeam);
     return (
       <BandDialog
@@ -881,7 +875,9 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
         actsRef={stepping ? setFootAt : undefined}
         footer={
           choosing ? (
-            <DialogFooter note={note(t("connectAi.team.marked", { n: pickDraft.length, total: teamIds.length }))}>
+            <DialogFooter
+              note={<FootNote>{t("connectAi.team.marked", { n: pickDraft.length, total: teamIds.length })}</FootNote>}
+            >
               <Button variant="primary" disabled={pickDraft.length === 0} onClick={applyPick}>
                 {t("connectAi.team.useThese", { count: pickDraft.length })}
               </Button>
@@ -914,7 +910,7 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
             </DialogFooter>
           ) : (
             !chosen && (
-              <DialogFooter note={note(t("arrival.connect.without"))}>
+              <DialogFooter note={<FootNote>{t("arrival.connect.without")}</FootNote>}>
                 <Button onClick={onClose}>{t("arrival.connect.later")}</Button>
               </DialogFooter>
             )
@@ -1154,9 +1150,11 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
           ) : picking && selected ? (
             <DialogFooter
               note={
-                lends
-                  ? footNote("mail", t("connectAi.chat.told", { name: account?.ownerName?.split(" ")[0] ?? "" }))
-                  : undefined
+                lends ? (
+                  <FootNote icon="mail">
+                    {t("connectAi.chat.told", { name: account?.ownerName?.split(" ")[0] ?? "" })}
+                  </FootNote>
+                ) : undefined
               }
             >
               <Button variant="primary" loading={have.busy} disabled={have.busy} onClick={confirm}>
@@ -1167,7 +1165,7 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
             </DialogFooter>
           ) : (
             !chosen && (
-              <DialogFooter note={footNote("info", t("arrival.connect.without"))}>
+              <DialogFooter note={<FootNote>{t("arrival.connect.without")}</FootNote>}>
                 <Button onClick={onClose}>{t("arrival.connect.later")}</Button>
               </DialogFooter>
             )
@@ -1264,12 +1262,6 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
     const ready = !(dir.loading || status.isPending);
     const lead = rightHandOf(dir.agents);
     const stepping = chosen && !connected;
-    const without = (
-      <span className="ac-iconline">
-        <Icon name="info" />
-        <span>{t("arrival.connect.without")}</span>
-      </span>
-    );
     return (
       <Dialog
         open
@@ -1361,7 +1353,7 @@ function ConnectAiFlow({ request, poll, settingUp, onClose, onConnected, onPairC
           {connected || (chosen && freeDone)
             ? doneFooter
             : !chosen && (
-                <DialogFooter note={without}>
+                <DialogFooter note={<FootNote>{t("arrival.connect.without")}</FootNote>}>
                   <Button onClick={onClose}>{t("arrival.connect.later")}</Button>
                 </DialogFooter>
               )}

@@ -264,7 +264,7 @@ function ComputerFlow({
           <li>
             <span className="apps-step">
               <span>{t("devices.computer.step1")}</span>
-              <DownloadWithGuide primary onLine={onLine} />
+              <DownloadWithGuide primary />
             </span>
           </li>
           <li>
@@ -278,7 +278,6 @@ function ComputerFlow({
             </span>
           </li>
         </ol>
-        <p className="small muted">{t("devices.computer.shows")}</p>
         {found ? (
           <p className="setup-progress setup-progress--line ac-iconline" role="status">
             <Icon name="check" size={14} />
@@ -522,7 +521,7 @@ function OpenInApp({
       </div>
       <section className="dv-app dv-app--get" aria-labelledby="dv-app-get">
         <GroupHeading level={3} id="dv-app-get" title={t("devices.thisApp.noApp")} />
-        <DownloadWithGuide onLine={onLine} />
+        <DownloadWithGuide />
         <p className="small muted">{t("devices.thisApp.afterInstall")}</p>
         <p className="small muted">
           <button type="button" className="ac-link" onClick={() => onLine?.()}>

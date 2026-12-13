@@ -26,7 +26,6 @@ test("a channel's # is no louder than a category's chevron, in its column, and e
 });
 
 test("space, not lines, sets the sidebar's parts apart: 16px over each one with the list's gap", () => {
-  expect(declarations(css, ".sidebar__divider")).toEqual([]);
   expect(value('.sidebar:not([data-rail="true"]) .sidebar__block + .sidebar__block', "margin-top")).toBe("10px");
   expect(value('.sidebar:not([data-rail="true"]) .sidebar__scroll', "gap")).toBe("6px");
 });
@@ -54,7 +53,8 @@ test("a row's hover buttons get their own room instead of covering the name and 
   const wide = `.sidebar:not([data-rail="true"]) ${open} > .sidebar__item`;
   expect(value(wide, "padding-right")).toBe("var(--acts-room, 32px)");
   expect(value(`${open} > .sidebar__item`, "padding-right")).toBeUndefined();
-  expect(value('.sidebar__row[data-acts="2"]', "--acts-room")).toBe("56px");
+  // Two: the words 8 from the first icon, as from one (the icons 16 apart).
+  expect(value('.sidebar__row[data-acts="2"]', "--acts-room")).toBe("64px");
   expect(value(".sidebar__row-acts", "opacity")).toBe("0");
   // Centred on the row, as the face is, on a two-line row too.
   expect([value(".sidebar__row-acts", "top"), value(".sidebar__row-acts", "translate")]).toEqual(["50%", "0 -50%"]);
@@ -190,18 +190,17 @@ test("every role mark is a full circle", async () => {
   expect(declarations(ui, ".ac-rolemark").findLast(([p]) => p === "border-radius")?.[1]).toBe("50%");
 });
 
-test("Personalizar: a tool's line has four columns, its arrows one group 8 apart, on a phone on its first line", () => {
+test("Personalizar: a tool's line has four columns, its arrows one group 8 apart, on a phone on its first line with the choices at the row's whole width under it", () => {
   expect(value(".sidebar-setup", "grid-template-columns")).toBe("auto 1fr auto");
   const first = declarations(css, ".sidebar-setup").find(([p]) => p === "grid-template-columns")?.[1];
   expect(first?.split(/ (?![^(]*\))/)).toHaveLength(4);
   expect(value(".sidebar-setup__moves", "gap")).toBe("var(--space-2)");
-  expect(value(".sidebar-setup__row > .ac-seg", "grid-column")).toBe("2 / -1");
+  expect(value(".sidebar-setup__row > .ac-seg", "grid-column")).toBe("1 / -1");
 });
 
 test("New agent's empty face is the agents' own: their size token in each mode and on the rail, their radius and gap (ADR 0164)", async () => {
   // The tokens: an agent has a message's face, in a team's workspace and a personal one alike (ADR 0159); the rail 28.
   expect(value(".sidebar", "--sidebar-agent-face")).toBe("var(--name-face)");
-  expect(declarations(css, ".sidebar[data-personal]")).toEqual([]);
   // The agents' faces read the token, the personal workspace's plain list too (no size of its own).
   const agentFace =
     '.sidebar:not([data-rail="true"]) :is([data-agent-row] > .sidebar__item, .sidebar__item[data-right-hand]) > .ac-avatar--sm';

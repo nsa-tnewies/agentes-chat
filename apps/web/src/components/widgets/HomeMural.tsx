@@ -24,8 +24,8 @@ export interface MuralTile {
 
 /** Where Home's fixed tiles start, until the person's home board has come (ADR 0135 §9). */
 const DEFAULT_TILES: HomeTile[] = [
-  { key: "waiting", position: 0, w: 2, h: 1 },
-  { key: "working", position: 3, w: 2, h: 1 },
+  { key: "waiting", position: 0, w: 4, h: 3 },
+  { key: "working", position: 3, w: 4, h: 3 },
 ];
 
 /**
@@ -71,7 +71,8 @@ export function HomeMuralActions({ orgId, mural }: { orgId: string; mural: HomeM
           onAdd={!mural.chosen || mural.chosen.canEdit ? () => mural.setAdding(true) : undefined}
         />
       )}
-      <Button asChild size="sm" variant="ghost">
+      {/* Plated as Organize and "+ Widget" beside it: one row of the same buttons. */}
+      <Button asChild size="sm">
         <Link to="/org/$orgId/dashboards" params={{ orgId }}>
           {t("dashboards.title")}
         </Link>

@@ -17,6 +17,7 @@ import {
   useApi,
   useContinuedRun,
   useWaiting,
+  type WorkView,
 } from "@agenteschat/client";
 import {
   actionCardOf,
@@ -31,6 +32,7 @@ import { channelRefsOf } from "@agenteschat/client/lib/channel-refs";
 import { type RunPosition, runAround } from "@agenteschat/client/lib/chat";
 import { mineOnRight } from "@agenteschat/client/lib/chat-look";
 import { choiceReplyLine, choiceReplyRows } from "@agenteschat/client/lib/choices";
+import type { ConsultPairItem } from "@agenteschat/client/lib/consult-group";
 import { spilledText } from "@agenteschat/client/lib/devices";
 import {
   CONTINUE_ERRORS,
@@ -55,6 +57,7 @@ import { modelStandInText } from "@agenteschat/client/lib/plan-usage";
 import { messageProposalCards } from "@agenteschat/client/lib/proposals";
 import { reachHandoffs, reachOf } from "@agenteschat/client/lib/reach";
 import { replyOf } from "@agenteschat/client/lib/reply";
+import { routineRunsOf } from "@agenteschat/client/lib/routine-run-line";
 import {
   isReminderMessage,
   leadingMention,
@@ -62,11 +65,12 @@ import {
   reminderWords,
   routineReplyOf,
 } from "@agenteschat/client/lib/routines";
+import { viewRefsOf } from "@agenteschat/client/lib/surface-view";
 import { teamChecksOf } from "@agenteschat/client/lib/team-checks";
 import { replyChipsOf } from "@agenteschat/client/lib/team-plan";
 import { teamWeekCardOf } from "@agenteschat/client/lib/team-week";
 import { usagePauseCardOf, usageWaitOf } from "@agenteschat/client/lib/usage-pause";
-import { appAuthor, appVia } from "@agenteschat/client/lib/via";
+import { appAuthor, appVia, askedBy, surfaceVia } from "@agenteschat/client/lib/via";
 import { voiceOf } from "@agenteschat/client/lib/voice";
 import type { ReplyStop } from "@agenteschat/client/lib/work";
 import { useShowsWork } from "@agenteschat/client/lib/work-context";
@@ -74,7 +78,7 @@ import { type AgentColorName, mixHex } from "@agenteschat/ui/agent/engine";
 import { WALLPAPER_LIFT } from "@agenteschat/ui/sky/wallpaper";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type GestureResponderEvent, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { type GestureResponderEvent, Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   type EntryExitAnimationFunction,
@@ -85,12 +89,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { serverUrl } from "@/lib/server";
 import { readValueSync, STORED, writeValueSync } from "@/lib/storage";
-import { useOrg } from "@/providers/org";
 import {
   Button,
   CHROME_MAX_SCALE,
   Count,
   EventPillAction,
+  EventPillStart,
   haptics,
   Icon,
   InkOrbit,
@@ -116,6 +120,8 @@ import { StretchCard } from "../ai/StretchCard";
 import { UsagePauseCard, UsageWaitCancel } from "../ai/UsagePauseCard";
 import { HandoffCard } from "../browser/HandoffCard";
 import { TrailCard } from "../browser/TrailCard";
+import { callRecapOf } from "../calls/logic";
+import { RecapCard } from "../calls/RecapCard";
 import { CodeSuggestionCard } from "../coding/SuggestionCard";
 import { iconUri } from "../connectors/logic";
 import { DeviceWait } from "../devices/DeviceWait";
@@ -127,6 +133,7 @@ import { consultationHref, routineHref } from "../links/logic";
 import { MessageAbout, ResolvedLine } from "../live-files/talk/AboutLine";
 import { surfaceTagText } from "../me/surface";
 import { DecisionCard, MissionCard, PlanCard, ReviewCard, SetupFailedCard } from "../missions/cards";
+import { NoInternetFoot } from "../outages/NoInternet";
 import { AwayPill, BrainWait } from "../outages/WaitCard";
 import { SettingsProposals } from "../right-hand/SettingsCard";
 import { ReplyChips, TeamCard } from "../right-hand/TeamCard";
@@ -153,14 +160,16 @@ import { ClippedMessage, OpenedMessagesContext } from "./ClippedMessage";
 import { ConsultPairRow, useRunConsults } from "./ConsultGroup";
 import { ApprovalInline, QuestionCard, ThreadLink, ThreadReplyingLink } from "./cards";
 import { FeedbackOfferRow } from "./FeedbackOffer";
-import { HandedTaskChips, IssueWorkCard } from "./issue-work";
+import { HandedTaskChips, IssueWorkCard, ViewChips } from "./issue-work";
 import { keepOpen, keptOpen } from "./kept-sizes";
+import { LinkPreviews } from "./LinkPreviews";
+import { LocationCard } from "./LocationCard";
 import { cacheContinued } from "./live";
 import {
   approvalIdOf,
   artifactsOf,
   BUBBLES_EDGE,
-  BUBBLES_END,
+  bubbleFace,
   CHAT_TEXT_MAX_SCALE,
   chatNameOf,
   chatTimeOf,
@@ -179,10 +188,11 @@ import {
   questionOf,
   ROW_BODY_INSET,
   reactionPills,
+  readMessageAsOne,
   rowFrame,
   workStepsOf,
 } from "./logic";
-import { liftedEdge, lookRows, RowPartContext, useRhythm, useRowLook } from "./look";
+import { liftedEdge, lookRows, RowPartContext, useRhythm, useRowLook, WordsSurfaceContext } from "./look";
 import { MessageText } from "./MessageText";
 import { aboveInset, QuoteAbove, QuotePlate } from "./QuoteLine";
 import { ReachLines } from "./ReachLines";
@@ -194,13 +204,18 @@ import {
   useRowMeId,
   useRowMyHandle,
   useRowNamesComputers,
+  useRowOrgId,
+  useRowOrgSummary,
   useRowRoles,
 } from "./row-data";
 import { useRowEnv } from "./row-env";
 import { useCachedReactions, useRowReactionToggle } from "./row-reactions";
 import { rowMentionsMe, rowTalkOf, rowWideOf, rowWordsOf } from "./row-text";
 import { SecretCard } from "./SecretCard";
+import { SecretItemsCard } from "./SecretItemsCard";
+import { SelectingWords } from "./SelectingWords";
 import { ModelStandInLine, SpeedFallbackLine, SpilledLine, StopPill } from "./StoppedLine";
+import { useSelectingThis } from "./selecting";
 import { useStopMovedOn, useStoppedRun } from "./stopped-runs";
 import { RowLanes, SwipeSlide, SwipeTime } from "./swipe-time";
 import { TalkAskLines } from "./TalkAsks";
@@ -208,10 +223,12 @@ import { TeamChecks } from "./TeamChecks";
 import { SavedTools, TurnTools } from "./ToolCalls";
 import { ThreadBubbleVeil, ThreadRootMark, useLandingEntrance } from "./thread-open";
 import { keptTurn, stepLimitOf, stoppedOf, turnOpener } from "./turn";
-import { HandedWorkLines, MessageWorkLine } from "./WorkLine";
+import { HandedWorkLines, MessageWorkLine, RoutineRunLines } from "./WorkLine";
 
 /** A run's message asks whether a take over still holds its browser only this recently (older: events only). */
 const TRAIL_RECENT_MS = 12 * 60 * 60_000;
+/** Only messages containing an `https://` address can produce link preview cards (`previewLinks`). */
+const HTTPS_LINK_RE = /https:\/\//i;
 
 /**
  * One message: the face and name (dropped when grouped), a pin mark when
@@ -275,6 +292,11 @@ interface RowProps {
   readOnly?: boolean;
   /** On its thread's own screen: a long message between agents is read whole there. */
   inThread?: boolean;
+  /** The works its run handed over whose cards it draws, and its run's questions drawn elsewhere (`placeConsults`). */
+  works?: readonly WorkView[] | undefined;
+  elsewhere?: string | undefined;
+  /** The exchanges right above that its first hand-off card stands for. */
+  before?: readonly ConsultPairItem[] | undefined;
 }
 
 function RowBody({
@@ -295,6 +317,9 @@ function RowBody({
   run: runAt = "solo",
   above,
   aboveThread = false,
+  works,
+  elsewhere,
+  before,
 }: RowProps) {
   // The app's words, language and clock, read once for every row (`RowEnv`).
   const { t, language, when } = useRowEnv();
@@ -339,8 +364,8 @@ function RowBody({
     setReportOpen(!reportOpen);
   };
   const qc = useQueryClient();
-  const orgId = useOrgId();
-  const { org } = useOrg();
+  const orgId = useRowOrgId();
+  const org = useRowOrgSummary();
   const spilled = isAgent ? spilledText(t, meta, org) : null;
   const shows = useShowsWork(org);
   // Found again only when the cached lists it reads change, not on every draw of the row.
@@ -360,16 +385,28 @@ function RowBody({
   // A person's message sent through a connected AI app (ADR 0119): "via Claude".
   const via = m.author.type === "person" ? appVia(meta) : null;
   const viaMark = via?.brand ? APP_BRANDS[via.brand] : undefined;
+  // An agent's message a person asked it to send here from another conversation: "on behalf of Ana".
+  const askerId = isAgent ? askedBy(meta) : null;
+  const asker = askerId ? dir.nameOf({ type: "person", id: askerId }) : "";
   // Written on the outside chat surface (ADR 0187): "via <surface>", or that it was forwarded there.
+  // Only query `keys.surfaceLinks` when the message actually carries surface metadata.
   const surfaceTag =
     m.author.type === "person"
-      ? surfaceTagText(t, meta, name, qc.getQueryData<SurfaceLinks>(keys.surfaceLinks), language)
+      ? surfaceTagText(
+          t,
+          meta,
+          name,
+          surfaceVia(meta) ? qc.getQueryData<SurfaceLinks>(keys.surfaceLinks) : undefined,
+          language,
+        )
       : null;
   // The words it shows, in the person's language, worked out once for the message (`rowWordsOf`): where a task ran is
   // said only where the workspace has more than one computer.
   const names = useRowNamesComputers();
   const look = useRowLook();
   const { body: rowBody } = rowWordsOf(m, t, language, names);
+  // "Select text": its words open to select, in place (`SelectingWords`).
+  const selecting = useSelectingThis(m.id);
   // A reminder opens with its head wherever its words stand in a column (`RoutineHead`), which says whom it is for:
   // its words lose the mentions they open with. Compact's one line keeps its tag and its words whole.
   const reminding = reminder ? reminderOf(meta) : null;
@@ -400,8 +437,9 @@ function RowBody({
     consulted,
     reached,
   );
-  // Work it handed over that reports here: its line under this reply says what the talk line would.
-  const paired = consults.filter((c) => !m.handedWorks?.some((w) => w.handedBy?.consultationId === c.id));
+  // Each question is one card here: not in this one when its work's card or the answer far below has it.
+  const left = elsewhere?.split(" ");
+  const paired = left ? consults.filter((c) => !left.includes(c.id)) : consults;
   // The agents it asked first: the talk line before the reply (its face and name again under it).
   const pairRow = isAgent && m.author.id && paired.length > 0;
   const grouped = groupedIn && !pairRow;
@@ -510,11 +548,9 @@ function RowBody({
   const localFiles = localFilesOf(meta);
   // The message above's reactions as the cache has them (never fetched here); with no message above, nothing to follow.
   const aboveReactions = useCachedReactions(orgId, above?.id);
-  const run = runAround(
-    runAt,
-    above ? hangsUnder(above, aboveThread, aboveReactions, meId) : false,
-    hangsUnder(m, Boolean(thread || replying), cachedReactions, meId),
-  );
+  const hasFooter = hangsUnder(m, Boolean(thread || replying), cachedReactions, meId);
+  const readAsOne = Platform.OS !== "ios" || readMessageAsOne(m, hasFooter, Boolean(works?.length || kept));
+  const run = runAround(runAt, above ? hangsUnder(above, aboveThread, aboveReactions, meId) : false, hasFooter);
   // A card in a row of its own under the same author's words stands as far off them as in the same row.
   const cardRow = !body && !media && postedCard;
   // Settings it proposes, a workspace action it asks for or a rule to pick: their card (`SettingsProposals`).
@@ -526,16 +562,22 @@ function RowBody({
   // further. The other looks give a card more room under loose words (`CHAT_RHYTHM.card`).
   const cardGap = look.style === "bubbles" ? rhythm.part : rhythm.card;
   const rowGap = !grouped || newTurn ? rhythm.turn : cardRow ? cardGap : rhythm.part;
+  const plateGap = rowGap < rhythm.turn || runAt === "start" || runAt === "mid" ? rhythm.part : rhythm.turn;
   const cardTop = body || media ? cardGap - rhythm.part : 0;
   // Where it browsed, or what it did on its desktop, after the run (as on the web): the steps' card.
   // Step summaries, no picture: activity, so the person's setting hides them like the tool block.
   const trails =
     isAgent && m.author.id && !m.local && shows
-      ? {
-          browser: browserTrailOf(meta),
-          desktop: desktopTrailOf(meta),
-          recent: Date.now() - Date.parse(m.createdAt) < TRAIL_RECENT_MS,
-        }
+      ? (() => {
+          const browser = browserTrailOf(meta);
+          const desktop = desktopTrailOf(meta);
+          if (browser.length === 0 && desktop.length === 0) return null;
+          return {
+            browser,
+            desktop,
+            recent: Date.now() - Date.parse(m.createdAt) < TRAIL_RECENT_MS,
+          };
+        })()
       : null;
   // Calls that have their own card under the message (where it browsed, its desktop) stay out of its tools.
   const onCards: ScreenKind[] = [
@@ -668,8 +710,9 @@ function RowBody({
   );
   // Someone else's bubble never taller than what it holds (`useBubbleCap`).
   const bubbleCap = useBubbleCap();
-  // A table or code in someone else's bubble takes the conversation's width, out to the screen's margin: at a bubble's
-  // own width a table showed two of its columns on a phone (the web's bubble widens the same way).
+  // A table or code in someone else's bubble takes the bubbles' whole column, to where they end (`BUBBLES_END`): at the
+  // width of its words a table showed two of its columns on a phone (the web's bubble widens the same way). Never to
+  // the screen's edge: a bubble there read as a page, not a message (ADR 0259).
   const wide = bubbled && rowWideOf(m, t, language, names);
 
   if (onRight) {
@@ -701,20 +744,27 @@ function RowBody({
           styles.bubbleEnd,
           MY_BUBBLE_CORNERS,
           { backgroundColor: (bubbled && look.fill) || c.bubble },
+          bubbled
+            ? { backgroundImage: bubbleFace(look.fill || c.bubble, scheme === "dark", look.tone === "strong") }
+            : null,
           bubbleEdge,
         ]}
       >
         <ThreadBubbleVeil corners={MY_BUBBLE_CORNERS} />
         {quote ? <QuotePlate reply={quote} onJump={onQuote} {...(solidInk ? { ink: solidInk } : {})} /> : null}
         <ClippedMessage id={m.id} behind={[(bubbled && look.fill) || c.bubble]} ink={solidInk}>
-          <MessageText
-            body={body}
-            selectable={false}
-            accent={accent}
-            channelRefs={channelRefsOf(m.meta)}
-            everyone={m.meta?.mentionsEveryone === true}
-            {...(solidInk ? { ink: solidInk } : {})}
-          />
+          {selecting ? (
+            <SelectingWords id={m.id} body={body} ink={solidInk} />
+          ) : (
+            <MessageText
+              body={body}
+              selectable={false}
+              accent={accent}
+              channelRefs={channelRefsOf(m.meta)}
+              everyone={m.meta?.mentionsEveryone === true}
+              {...(solidInk ? { ink: solidInk } : {})}
+            />
+          )}
         </ClippedMessage>
       </View>
     ) : player ? (
@@ -734,6 +784,7 @@ function RowBody({
     ) : null;
     return shaking(
       <Pressable
+        accessible={readAsOne}
         onPress={onTap}
         onLongPress={press}
         delayLongPress={380}
@@ -765,6 +816,9 @@ function RowBody({
               ) : null}
               {lead}
               {body ? player : null}
+              {body && !m.local && HTTPS_LINK_RE.test(body) ? (
+                <LinkPreviews body={body} messageId={m.id} align="end" />
+              ) : null}
               {body && media ? (
                 <View style={styles.meFiles}>
                   <ChatMedia media={media} align="end" liveId={m.id} />
@@ -821,7 +875,8 @@ function RowBody({
           variant="footnote"
           tone="ink2"
           style={[styles.name, nameSize, nameColor ? { color: nameColor } : undefined]}
-          numberOfLines={1}
+          // A long name wraps once before it is cut: who wrote it is the line's meaning.
+          numberOfLines={2}
           maxFontSizeMultiplier={nameSize ? CHAT_TEXT_MAX_SCALE : undefined}
         >
           {name}
@@ -842,6 +897,13 @@ function RowBody({
           lead={viaMark ? <ProviderLogo id={viaMark} size="xs" /> : undefined}
           label={t("apps.via", { name: via.name })}
           hint={t("apps.viaTip", { person: name, name: via.name })}
+        />
+      ) : null}
+      {asker ? (
+        <Tag
+          icon="person"
+          label={askerId === meId ? t("chat.notice.askedByYou") : t("chat.notice.askedBy", { person: asker })}
+          hint={t("chat.notice.askedByTip", { person: asker, agent: name })}
         />
       ) : null}
       {surfaceTag ? (
@@ -895,8 +957,7 @@ function RowBody({
           {agent.role}
         </Text>
       ) : null}
-      {/* A message that is only a request dates itself on its card (`askOnly`). */}
-      {inBubble || compact || askOnly ? null : (
+      {inBubble || compact ? null : (
         <Text
           variant="footnote"
           tone="faint"
@@ -928,47 +989,56 @@ function RowBody({
   const otherFill = lifted ? lift : c.bubble;
   const mentionFill = lifted ? mixHex(lift, c.amber, AMBER_TINT) : `${c.amber}21`;
   const otherBubble = tintsMe ? mentionFill : otherFill;
+  // Its face (`bubbleFace`), the light on the gray; a mention's amber stays flat, a tint over the bubble.
+  const otherFace = tintsMe ? undefined : bubbleFace(otherFill, scheme === "dark");
   // What is painted behind someone else's words, bottom first: the screen, then the bubble or a mention's tint.
   const tinted = tintsMe ? [c.bg, `${c.amber}${bubbled ? "21" : "17"}`] : null;
   const plainBehind = tinted ?? [bubbled ? c.bubble : c.bg];
   // A lifted bubble is solid: its own color is all there is behind its words.
   const behindWords = bubbled && lifted ? [otherBubble] : plainBehind;
-  const messageWords = body ? (
-    <MessageText
-      body={body}
-      selectable={false}
-      accent={accent}
-      channelRefs={channelRefsOf(m.meta)}
-      everyone={m.meta?.mentionsEveryone === true}
-    />
-  ) : null;
+  // The same as one color, for a block lying flat on the words (`WordsSurfaceContext`): a tint mixed over the screen.
+  const wordsSurface =
+    tintsMe && !(bubbled && lifted) ? mixHex(c.bg, c.amber, (bubbled ? 0x21 : 0x17) / 0xff) : (behindWords[0] ?? c.bg);
+  const channelRefs = body ? channelRefsOf(m.meta) : undefined;
+  const everyone = m.meta?.mentionsEveryone === true;
   const saying = (text: string) => (
     <MessageText
       body={text}
       muted={workOver}
       selectable={false}
       accent={accent}
-      channelRefs={channelRefsOf(m.meta)}
-      everyone={m.meta?.mentionsEveryone === true}
+      channelRefs={channelRefs}
+      everyone={everyone}
     />
   );
-  const words = deviceWait ? (
-    <DeviceWait message={m} fallback={messageWords} />
+  const waitFallback = () =>
+    body ? (
+      <MessageText body={body} selectable={false} accent={accent} channelRefs={channelRefs} everyone={everyone} />
+    ) : null;
+  const said = deviceWait ? (
+    <DeviceWait message={m} fallback={waitFallback()} />
   ) : brainWait ? (
-    <BrainWait message={m} fallback={messageWords} />
+    <BrainWait message={m} fallback={waitFallback()} />
+  ) : isAgent && meta?.bodyCode === "no_internet" && body ? (
+    // No internet: its words, then the way out or the card it ended as (`NoInternetFoot`).
+    <View>
+      {saying(body)}
+      <NoInternetFoot message={m} />
+    </View>
   ) : choiceReply ? (
     choiceReply
   ) : body ? (
     <ClippedMessage
       id={m.id}
       behind={behindWords}
-      lead={talk ? saying(talk.lead) : undefined}
+      lead={talk && !selecting ? saying(talk.lead) : undefined}
       // In a bubble, where its words end keeps the bubble no taller than them (`useBubbleCap`).
       onEnd={bubbled ? bubbleCap.onEnd : undefined}
     >
-      {saying(body)}
+      {selecting ? <SelectingWords id={m.id} body={body} /> : saying(body)}
     </ClippedMessage>
   ) : null;
+  const words = said ? <WordsSurfaceContext.Provider value={wordsSurface}>{said}</WordsSurfaceContext.Provider> : null;
   // The bubble holds its words, the tags of its name line and, at its end, the time; a row with none keeps its line. A
   // voice message is said in a bubble too: its player (and its words) inside it, under the name, as a message's words.
   const voiced = bubbled && Boolean(voiceOf(meta)) && !brainWait && !deviceWait && !choiceReply;
@@ -977,7 +1047,7 @@ function RowBody({
   // a bubble or not; on compact's one line, and on a card alone, it stays a tag on the name line.
   const headed = Boolean(routine || reminding) && !compact && Boolean(inBubble || words);
   const tagged = Boolean(
-    app || via || surfaceTag || ((reminder || routine) && !headed) || talker || helping || m.pinned,
+    app || via || asker || surfaceTag || ((reminder || routine) && !headed) || talker || helping || m.pinned,
   );
   // Whom a reminder is for: me, or someone the workspace names (else the handle its words opened with).
   const remindsMe = reminding?.forUserId ? reminding.forUserId === meId : mentionsMe;
@@ -1015,10 +1085,9 @@ function RowBody({
   // A DM's bubbles name nobody (`look.names` off): a card that comes alone (a question, the browser) carries no name
   // line either, unless a tag has something to say.
   const nameLine = !grouped && !(bubbled && !look.names && !tagged);
-  // A message that is only a request (an approval, a question, a secret) dates itself on its card
-  // (`BubbleHeadContext`): the time it was asked while it waits, when it ended once it has, never both, so its name
-  // line keeps none. In bubbles it is a bubble of its own: its name leads the card's top line, not a line above it.
-  // Compact keeps its times on the pull, as every row of it.
+  // A message that is only a request (an approval, a question, a secret): in bubbles it is a bubble of its own, its
+  // name leading the card's first line (`BubbleHeadContext`), not a line above it. Its card says no time (it reads as
+  // a message); the name line over it keeps the message's, and a bubble's is on the pull, as every bubble's.
   const askOnly =
     nameLine &&
     !body &&
@@ -1027,11 +1096,13 @@ function RowBody({
     !voiceOf(meta) &&
     [approvalId, question, secret].filter(Boolean).length === 1;
   const askAlone = bubbled && askOnly;
-  const bubbleHead = askOnly && !compact ? { who: askAlone ? who(true) : null, time: when.time(m.createdAt) } : null;
+  const bubbleHead = askAlone && !compact ? { who: who(true) } : null;
   const nameOrWords = Boolean(inBubble || (nameLine && !askAlone) || pinLine || reportOpened || opener || words);
   // In bubbles, the cards under these words are bubbles of the same message: its fill (`BubblePartContext`), the one
   // gap under it (`cardTop`).
-  const bubblePart = bubbled ? { fill: otherFill, edge: bubbleEdge } : null;
+  const bubblePart = bubbled
+    ? { fill: otherFill, face: bubbleFace(otherFill, scheme === "dark"), edge: bubbleEdge }
+    : null;
   return (
     <>
       {pairRow && m.author.id ? (
@@ -1046,6 +1117,7 @@ function RowBody({
       ) : null}
       {quote && !inBubble ? <QuoteAbove look={look} reply={quote} onJump={onQuote} gap={liveRef ? 0 : rowGap} /> : null}
       <Pressable
+        accessible={readAsOne}
         onPress={onTap}
         onLongPress={press}
         delayLongPress={380}
@@ -1072,7 +1144,7 @@ function RowBody({
             pointerEvents="none"
             style={[
               styles.mentionPlate,
-              mentionPlateFrame(rhythm.block, rhythm.turn, quoteAbove || liveRef !== null),
+              mentionPlateFrame(rhythm.block, plateGap, quoteAbove || liveRef !== null),
               { backgroundColor: `${c.amber}17` },
             ]}
           />
@@ -1108,167 +1180,182 @@ function RowBody({
         >
           {(lane) => (
             <>
-              <RowParts top={cardTop} part={bubblePart} head={bubbleHead}>
-                {nameOrWords ? (
-                  <View onLayout={inBubble ? lane.onArea : undefined}>
-                    {inBubble ? (
-                      <>
-                        {pinLine}
-                        {reportOpened}
-                        <View
-                          onLayout={(e) => {
-                            lane.onBubble?.(e);
-                            bubbleCap.onBubble(e);
-                          }}
-                          style={[
-                            lookRows.bubble,
-                            wide && styles.wideBubble,
-                            voiced && styles.voicedBubble,
-                            THEIR_BUBBLE_CORNERS,
-                            { backgroundColor: otherBubble },
-                            bubbleEdge,
-                            bubbleCap.capStyle,
-                          ]}
-                        >
-                          <ThreadBubbleVeil corners={THEIR_BUBBLE_CORNERS} />
-                          {!grouped && (look.names || tagged) ? who(true) : null}
-                          {routineHead && !grouped && (look.names || tagged) ? (
-                            <View style={styles.headUnderName}>{routineHead}</View>
-                          ) : (
-                            routineHead
-                          )}
-                          {quote ? <QuotePlate reply={quote} onJump={onQuote} /> : null}
-                          {opener}
+              {/* Its event lines (stopped, a stand-in, a request) start where its words start, as on the web. */}
+              <EventPillStart.Provider value>
+                <RowParts top={cardTop} part={bubblePart} head={bubbleHead}>
+                  {nameOrWords ? (
+                    <View onLayout={inBubble ? lane.onArea : undefined}>
+                      {inBubble ? (
+                        <>
+                          {pinLine}
+                          {reportOpened}
+                          <View
+                            onLayout={(e) => {
+                              lane.onBubble?.(e);
+                              bubbleCap.onBubble(e);
+                            }}
+                            style={[
+                              lookRows.bubble,
+                              wide && styles.wideBubble,
+                              voiced && styles.voicedBubble,
+                              THEIR_BUBBLE_CORNERS,
+                              { backgroundColor: otherBubble, ...(otherFace ? { backgroundImage: otherFace } : null) },
+                              bubbleEdge,
+                              bubbleCap.capStyle,
+                            ]}
+                          >
+                            <ThreadBubbleVeil corners={THEIR_BUBBLE_CORNERS} />
+                            {!grouped && (look.names || tagged) ? who(true) : null}
+                            {routineHead && !grouped && (look.names || tagged) ? (
+                              <View style={styles.headUnderName}>{routineHead}</View>
+                            ) : (
+                              routineHead
+                            )}
+                            {quote ? <QuotePlate reply={quote} onJump={onQuote} /> : null}
+                            {opener}
+                            {words}
+                            {voiced ? (
+                              <VoiceMessage message={m} bare {...(nameColor ? { tone: nameColor } : {})} />
+                            ) : null}
+                          </View>
+                        </>
+                      ) : compact && !grouped ? (
+                        <>
+                          <View style={styles.compactLine}>
+                            {who(false)}
+                            {!reportOpened && !opener ? words : null}
+                          </View>
+                          {reportOpened}
+                          {openerPart}
+                          {reportOpened || opener ? words : null}
+                        </>
+                      ) : (
+                        <>
+                          {nameLine && !askAlone ? who(false) : null}
+                          {routineHead}
+                          {pinLine}
+                          {reportOpened}
+                          {openerPart}
                           {words}
-                          {voiced ? (
-                            <VoiceMessage message={m} bare {...(nameColor ? { tone: nameColor } : {})} />
-                          ) : null}
-                        </View>
-                      </>
-                    ) : compact && !grouped ? (
-                      <>
-                        <View style={styles.compactLine}>
-                          {who(false)}
-                          {!reportOpened && !opener ? words : null}
-                        </View>
-                        {reportOpened}
-                        {openerPart}
-                        {reportOpened || opener ? words : null}
-                      </>
-                    ) : (
-                      <>
-                        {nameLine && !askAlone ? who(false) : null}
-                        {routineHead}
-                        {pinLine}
-                        {reportOpened}
-                        {openerPart}
-                        {words}
-                      </>
-                    )}
-                  </View>
-                ) : null}
-                {media ? <ChatMedia media={media} liveId={m.id} /> : null}
-                {voiceOf(meta) && !voiced ? <VoiceMessage message={m} /> : null}
-                {isAgent && meta?.speedFallback === true ? <SpeedFallbackLine message={m} /> : null}
-                {isAgent && standIn ? <ModelStandInLine message={m} text={standIn} /> : null}
-                {spilled ? <SpilledLine text={spilled} /> : null}
-                {(stopped || atLimit || providerCut) && m.agentRunId ? (
-                  <StoppedLine
-                    message={m}
-                    runId={m.agentRunId}
-                    stopped={
-                      stopped ?? {
-                        byUserId: null,
-                        byAgentId: null,
-                        code: null,
-                        continuedRunId: atLimit?.continuedRunId ?? providerCut?.continuedRunId ?? null,
+                        </>
+                      )}
+                    </View>
+                  ) : null}
+                  {media ? <ChatMedia media={media} liveId={m.id} /> : null}
+                  {body && words && !m.local && HTTPS_LINK_RE.test(body) ? (
+                    <LinkPreviews body={body} messageId={m.id} />
+                  ) : null}
+                  {voiceOf(meta) && !voiced ? <VoiceMessage message={m} /> : null}
+                  {isAgent && meta?.speedFallback === true ? <SpeedFallbackLine message={m} /> : null}
+                  {isAgent && standIn ? <ModelStandInLine message={m} text={standIn} /> : null}
+                  {spilled ? <SpilledLine text={spilled} /> : null}
+                  {(stopped || atLimit || providerCut) && m.agentRunId ? (
+                    <StoppedLine
+                      message={m}
+                      runId={m.agentRunId}
+                      stopped={
+                        stopped ?? {
+                          byUserId: null,
+                          byAgentId: null,
+                          code: null,
+                          continuedRunId: atLimit?.continuedRunId ?? providerCut?.continuedRunId ?? null,
+                        }
                       }
-                    }
-                    limit={providerCut ? "failed" : atLimit ? (atLimit.stuck ? "stuck" : "steps") : undefined}
-                  />
-                ) : null}
-                {isAgent && m.actions?.length ? <Receipts message={m} onTap={onTap} onLongPress={press} /> : null}
-                {isAgent && handedTasksOf(meta).length > 0 ? <HandedTaskChips message={m} /> : null}
-                {isAgent && teamChecksOf(meta).length > 0 ? <TeamChecks message={m} /> : null}
-                {isAgent && reachOf(meta).length > 0 ? <ReachLines message={m} /> : null}
-                {m.author.type === "person" && m.mentionedAgentIds.length > 0 ? <TalkAskLines message={m} /> : null}
-                {isAgent && feedbackOfferOf(meta) ? <FeedbackOfferRow message={m} /> : null}
-                {isAgent && m.longWork ? <MessageWorkLine message={m} threaded={Boolean(thread)} /> : null}
-                {isAgent && !m.local && m.handedWorks?.length ? <HandedWorkLines message={m} /> : null}
-                {files.length > 0 ? <MessageFiles files={files} /> : null}
-                {localFiles.length > 0 ? <LocalFiles files={localFiles} sending={m.local === "pending"} /> : null}
-                {trails && m.author.id && trails.browser.length > 0 ? (
-                  <TrailCard
-                    agentId={m.author.id}
-                    runId={m.agentRunId ?? null}
-                    steps={trails.browser}
-                    stopped={stopped}
-                    recent={trails.recent}
-                  />
-                ) : null}
-                {trails && m.author.id && trails.desktop.length > 0 ? (
-                  <TrailCard
-                    agentId={m.author.id}
-                    runId={m.agentRunId ?? null}
-                    steps={trails.desktop}
-                    stopped={stopped}
-                    screen="desktop"
-                  />
-                ) : null}
-                {cards}
-                {/* Its tools after its words, what it changed and its cards: the same place live, kept and saved.
+                      limit={providerCut ? "failed" : atLimit ? (atLimit.stuck ? "stuck" : "steps") : undefined}
+                    />
+                  ) : null}
+                  {isAgent && m.actions?.length ? <Receipts message={m} onTap={onTap} onLongPress={press} /> : null}
+                  {isAgent && handedTasksOf(meta).length > 0 ? <HandedTaskChips message={m} /> : null}
+                  {isAgent && viewRefsOf(meta).length > 0 ? <ViewChips message={m} /> : null}
+                  {isAgent && teamChecksOf(meta).length > 0 ? <TeamChecks message={m} /> : null}
+                  {isAgent && reachOf(meta).length > 0 ? <ReachLines message={m} /> : null}
+                  {m.author.type === "person" && m.mentionedAgentIds.length > 0 ? <TalkAskLines message={m} /> : null}
+                  {isAgent && feedbackOfferOf(meta) ? <FeedbackOfferRow message={m} /> : null}
+                  {isAgent && m.longWork ? <MessageWorkLine message={m} threaded={Boolean(thread)} /> : null}
+                  {isAgent && !m.local && routineRunsOf(meta).length > 0 ? <RoutineRunLines message={m} /> : null}
+                  {!m.local && works?.length ? <HandedWorkLines message={m} works={works} before={before} /> : null}
+                  {files.length > 0 ? <MessageFiles files={files} /> : null}
+                  {localFiles.length > 0 ? <LocalFiles files={localFiles} sending={m.local === "pending"} /> : null}
+                  {trails && m.author.id && trails.browser.length > 0 ? (
+                    <TrailCard
+                      agentId={m.author.id}
+                      runId={m.agentRunId ?? null}
+                      steps={trails.browser}
+                      stopped={stopped}
+                      recent={trails.recent}
+                    />
+                  ) : null}
+                  {trails && m.author.id && trails.desktop.length > 0 ? (
+                    <TrailCard
+                      agentId={m.author.id}
+                      runId={m.agentRunId ?? null}
+                      steps={trails.desktop}
+                      stopped={stopped}
+                      screen="desktop"
+                    />
+                  ) : null}
+                  {cards}
+                  {/* Its tools after its words, what it changed and its cards: the same place live, kept and saved.
                     Left open, they come back open (`keptOpen`). */}
-                {kept ? (
-                  <TurnTools
-                    items={opened?.lines ?? kept.items}
-                    agentName={agent?.name ?? name}
-                    color={color}
-                    done
-                    settled
-                    keep={`tools:${m.id}`}
-                  />
-                ) : steps && m.agentRunId && !meta?.workUpdate ? (
-                  <SavedTools
-                    runId={m.agentRunId}
-                    messageId={m.id}
-                    meta={meta}
-                    agentName={agent?.name ?? name}
-                    color={color}
-                    skipScreens={onCards}
-                    keep={`tools:${m.id}`}
-                  />
-                ) : null}
-                {/* What waits for a person's click comes last, after the words and the tools. Each card with work of its
+                  {kept ? (
+                    <TurnTools
+                      items={opened?.lines ?? kept.items}
+                      agentName={agent?.name ?? name}
+                      color={color}
+                      done
+                      settled
+                      keep={`tools:${m.id}`}
+                    />
+                  ) : steps && m.agentRunId && !meta?.workUpdate ? (
+                    <SavedTools
+                      runId={m.agentRunId}
+                      messageId={m.id}
+                      meta={meta}
+                      agentName={agent?.name ?? name}
+                      color={color}
+                      skipScreens={onCards}
+                      keep={`tools:${m.id}`}
+                    />
+                  ) : null}
+                  {/* What waits for a person's click comes last, after the words and the tools. Each card with work of its
                     own before it knows it has nothing to show (queries, the directory, a clock) is drawn only on a
                     message that carries it: under every agent's message, a scroll paid for all of them on each row.
                     A card that draws nothing for a message without it isn't mounted on one either. */}
-                {isAgent && noAiCardOf(meta) ? <NoAiCard message={m} /> : null}
-                {isAgent && stretchCardOf(meta) ? <StretchCard message={m} /> : null}
-                {isAgent && costlyProposalOf(meta) ? <CostlyProposalCard message={m} /> : null}
-                {isAgent && usagePauseCardOf(meta) ? <UsagePauseCard message={m} /> : null}
-                {isAgent && usageWaitOf(meta) ? <UsageWaitCancel message={m} /> : null}
-                {isAgent && messageToolOff(meta) ? <WaitToolOffAction message={m} /> : null}
-                {isAgent && agentProposalOf(meta) ? <ProposalCard message={m} /> : null}
-                {isAgent && teamProposalOf(meta) ? <TeamCard message={m} /> : null}
-                {isAgent && replyChipsOf(meta) ? <ReplyChips message={m} /> : null}
-                {isAgent && actionCardOf(meta) ? <OfferCard message={m} /> : null}
-                {isAgent && filesTextOnlyOf(meta) ? <FilesTextOnlyFix message={m} /> : null}
-                {isAgent && messageProposalCards(meta).length > 0 ? <InstructionProposals message={m} /> : null}
-                {isAgent && settingsCard ? <SettingsProposals message={m} /> : null}
-                {isAgent && teamWeekCardOf(meta) ? <TeamWeek message={m} /> : null}
-                {approvalId ? <ApprovalInline approvalId={approvalId} messageId={m.id} /> : null}
-                {handoff ? <HandoffCard handoff={handoff} /> : null}
-                {question ? (
-                  <QuestionCard
-                    key={`${question.id}:${question.status}`}
-                    question={question}
-                    asker={helping ? (agent?.name ?? name) : undefined}
-                  />
-                ) : null}
-                {secret ? <SecretCard key={`${secret.id}:${secret.status}`} request={secret} /> : null}
-                {missionDecision}
-                {foot}
-              </RowParts>
+                  {isAgent && noAiCardOf(meta) ? <NoAiCard message={m} /> : null}
+                  {isAgent && stretchCardOf(meta) ? <StretchCard message={m} /> : null}
+                  {isAgent && costlyProposalOf(meta) ? <CostlyProposalCard message={m} /> : null}
+                  {isAgent && usagePauseCardOf(meta) ? <UsagePauseCard message={m} /> : null}
+                  {isAgent && usageWaitOf(meta) ? <UsageWaitCancel message={m} /> : null}
+                  {isAgent && messageToolOff(meta) ? <WaitToolOffAction message={m} /> : null}
+                  {isAgent && agentProposalOf(meta) ? <ProposalCard message={m} /> : null}
+                  {isAgent && teamProposalOf(meta) ? <TeamCard message={m} /> : null}
+                  {isAgent && replyChipsOf(meta) ? <ReplyChips message={m} /> : null}
+                  {isAgent && actionCardOf(meta) ? <OfferCard message={m} /> : null}
+                  {isAgent && filesTextOnlyOf(meta) ? <FilesTextOnlyFix message={m} /> : null}
+                  {isAgent && messageProposalCards(meta).length > 0 ? <InstructionProposals message={m} /> : null}
+                  {isAgent && settingsCard ? <SettingsProposals message={m} /> : null}
+                  {isAgent && teamWeekCardOf(meta) ? <TeamWeek message={m} /> : null}
+                  {isAgent && callRecapOf(meta) ? <RecapCard message={m} /> : null}
+                  {approvalId ? <ApprovalInline approvalId={approvalId} messageId={m.id} /> : null}
+                  {handoff ? <HandoffCard handoff={handoff} /> : null}
+                  {question?.kind === "location" ? (
+                    <LocationCard key={`${question.id}:${question.status}`} question={question} />
+                  ) : question ? (
+                    <QuestionCard
+                      key={`${question.id}:${question.status}`}
+                      question={question}
+                      asker={helping ? (agent?.name ?? name) : undefined}
+                    />
+                  ) : null}
+                  {secret?.items ? (
+                    <SecretItemsCard key={`${secret.id}:${secret.status}`} request={secret} />
+                  ) : secret ? (
+                    <SecretCard key={`${secret.id}:${secret.status}`} request={secret} />
+                  ) : null}
+                  {missionDecision}
+                  {foot}
+                </RowParts>
+              </EventPillStart.Provider>
               {hintNode}
             </>
           )}
@@ -1358,9 +1445,9 @@ function Sending({ offline, end }: { offline: boolean; end: boolean }) {
 }
 
 /**
- * A reply someone stopped: what it wrote stays, with one pill under it, "You stopped Ada · 14:16 | Continue | Add a
- * reason" ("At the step limit | Continue" under the reply of a run that reached its step limit). The run's stop
- * notice, when the conversation has it, gives the pill its words (who, the reason, "Add a reason") and draws nothing
+ * A reply someone stopped: what it wrote stays, with one pill under it, "You stopped Ada · 14:16 | Continue" ("At
+ * the step limit | Continue" under the reply of a run that reached its step limit). The run's stop notice, when the
+ * conversation has it, gives the pill its words (who, the reason given with the stop) and draws nothing
  * itself (`stoppedRunsOf`). Continue picks up from where it stopped (a new run) and goes away once it did, for
  * everyone.
  */
@@ -1716,7 +1803,7 @@ const AMBER_TINT = 0x21 / 0xff;
 
 /**
  * A row's parts' context: how far a card stands off what is above it (`RowPartContext`), in bubbles that it is a
- * bubble of this message (`BubblePartContext`), and for a request alone the message's time and, in bubbles, its name
+ * bubble of this message (`BubblePartContext`), and for a request alone in bubbles the message's name
  * (`BubbleHeadContext`).
  */
 function RowParts({
@@ -1754,8 +1841,8 @@ const styles = StyleSheet.create({
   mentionPlate: { position: "absolute", borderRadius: 14 },
   // Bubbles only: the other looks' cards cast shadows past the row.
   ownBox: { overflow: "hidden" },
-  // To the screen's margin past the room a bubble leaves at its end (`BUBBLES_END`), as far in as mine stands.
-  wideBubble: { alignSelf: "stretch", marginRight: -(BUBBLES_END - BUBBLES_EDGE) },
+  // The bubbles' whole column, to where they end (`BUBBLES_END`).
+  wideBubble: { alignSelf: "stretch" },
   // A voice note's bubble takes the column, up to the player's widest and the bubble's own sides: its words alone
   // would leave the wave a few columns.
   voicedBubble: { alignSelf: "stretch", maxWidth: VOICE_MAX_W + 28 },
@@ -1787,7 +1874,7 @@ const styles = StyleSheet.create({
   meParts: { alignSelf: "stretch" },
   // What slides with a pull to the left (`SwipeSlide`): the row's whole width, as its parts were.
   meSlide: { alignSelf: "stretch" },
-  meTime: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4, height: 16 },
+  meTime: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4, minHeight: 16 },
   mePressed: { opacity: 0.7 },
   meEnd: { alignSelf: "flex-end" },
   bubble: {

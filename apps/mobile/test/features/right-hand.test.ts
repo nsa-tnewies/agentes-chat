@@ -278,7 +278,7 @@ test("its DM, cards and profile treat it apart through the one shared helper", (
   expect(profile).toContain("{details ? <AgentComputerCard agentId={id} style={styles.computer} /> : null}");
   expect(profile).toContain("const mailboxes = useAgentMailboxes(id, details);");
   expect(profile).toContain("{thinks && !rightHand ? (");
-  // No coordinator anywhere on the phone (ADR 0093, superseded by 0137).
+  // No coordinator anywhere on the phone (retired by ADR 0137).
   for (const f of [
     "agents/AgentEditScreen.tsx",
     "agents/edit.ts",
@@ -308,7 +308,7 @@ test("it waves on the person's first visit only: its DM never read by them, on a
 });
 
 test("its wave moves, then ends on its still frame, so stopping shows no jump", () => {
-  const look = { color: "teal", eyes: "happy", accessory: "headset" };
+  const look = { color: "sky", eyes: "round", accessory: "headset" };
   const still = JSON.stringify(stickerFrame(look, "wave", 110, STICKER_STILL_T));
   expect(JSON.stringify(stickerFrame(look, "wave", 110, 0.1))).not.toBe(still);
   expect(JSON.stringify(stickerFrame(look, "wave", 110, WAVE_SECONDS))).toBe(still);

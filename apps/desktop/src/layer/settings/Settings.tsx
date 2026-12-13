@@ -126,18 +126,35 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
 
   // The asked row, brought into view once its section drew it. No ring: a ring is for keyboard focus alone.
   const askedFocus = picked ? undefined : asked.focus;
+  const pageRef = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: again once another section drew its rows
   useEffect(() => {
     // The site's and the popover's row names are plain words (main_window.rs checks them).
     if (!askedFocus || !/^[a-z]+$/i.test(askedFocus)) return;
     let tries = 0;
+    let follow: ResizeObserver | undefined;
+    const stop = () => {
+      follow?.disconnect();
+      for (const type of PERSON_ACTS) window.removeEventListener(type, stop, true);
+    };
     const timer = setInterval(() => {
       const el = document.querySelector<HTMLElement>(`[data-focus="${askedFocus}"]`);
       if (!el && ++tries < 20) return;
       clearInterval(timer);
-      el?.scrollIntoView?.({ block: "center" });
+      if (!el) return;
+      const center = () => el.scrollIntoView?.({ block: "center" });
+      center();
+      // Rows the host answers later (the server here, the workspaces, the versions) move it, above it or by changing
+      // how far the page scrolls: it stays centred while the page settles, until the person scrolls, presses or types.
+      if (!pageRef.current || typeof ResizeObserver === "undefined") return;
+      follow = new ResizeObserver(center);
+      follow.observe(pageRef.current);
+      for (const type of PERSON_ACTS) window.addEventListener(type, stop, { capture: true, passive: true });
     }, 100);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   }, [askedFocus, open]);
 
   // With no site behind it, ⌘W keeps the settings (the layer's own keys would step it aside onto nothing). Esc is the
@@ -204,6 +221,7 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
         onOpenChange={(next) => !next && site.there && void host.hideLayer().catch(() => {})}
         title={t("desktop.settings.nav.thisDevice")}
         size="lg"
+        closable={site.there}
         className={site.there ? "dk-sx" : "dk-sx dk-sx--stay"}
         onEscapeKeyDown={(e) => {
           if (e.target instanceof Element && e.target.closest("[data-own-escape]")) e.preventDefault();
@@ -221,10 +239,11 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
         >
           <HeadActions.Provider value={acts}>
             <TopOnChange value={open} />
-            <div className="dk-page">
+            <div className="dk-page" ref={pageRef}>
               {!site.there && awayName && (
                 <SettingRow
-                  title={t("desktop.settings.away.title", { name: awayName })}
+                  // In the waiting colour: this Mac's "All set" under it is about the Mac, this is what is wrong.
+                  title={<span className="dk-sx__warn">{t("desktop.settings.away.title", { name: awayName })}</span>}
                   hint={hintFor(
                     t,
                     t("desktop.settings.away.title", { name: awayName }),
@@ -244,6 +263,9 @@ export function Settings({ section, focus, shownAt }: { section?: LayerSection; 
     </>
   );
 }
+
+/** What the person does that ends keeping an asked row in view. */
+const PERSON_ACTS = ["wheel", "touchstart", "pointerdown", "keydown", "click"] as const;
 
 /** The sections whose actions sit on the dialog's head, beside ×. */
 const HEAD_ACTIONS: ReadonlySet<LayerSection> = new Set(["activity", "server"]);

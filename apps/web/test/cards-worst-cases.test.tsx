@@ -101,7 +101,7 @@ describe("a request card at its worst", () => {
     const card = screen().getByRole("group", { name: "Pergunta de Ada" });
     expect(card.classList.contains("rq--ended")).toBe(true);
     expect(card.querySelector(".rq__lead")?.textContent).toContain("Para qual endereço mando a nota fiscal");
-    const answer = card.querySelector(".rq__answer-text") as HTMLElement;
+    const answer = card.querySelector(".rq__result-text") as HTMLElement;
     expect(answer.textContent).toContain("Respondida por João Guilherme de Albuquerque Vasconcelos Neto");
     expect(answer.querySelector("b")?.textContent).toContain(LONG_ADDRESS);
     // Ended: the choices are gone and nothing in it can be pressed.
@@ -301,7 +301,7 @@ describe("headers at their worst: the name wraps whole, the glyphs go under it a
     expect(acts.lastElementChild?.matches(".dm-side-toggle")).toBe(true);
   });
 
-  test("a channel: the # and its name, then threads, pins, settings, members and the search", async () => {
+  test("a channel: the # and its name (its menu), then the search and the column's toggle", async () => {
     const state = seedState();
     const eng = state.channels.find((c) => c.id === ENG_ID);
     if (!eng) throw new Error("no #eng");
@@ -311,6 +311,8 @@ describe("headers at their worst: the name wraps whole, the glyphs go under it a
     const { header, line, acts } = lineOf();
     expect(line.firstElementChild?.matches(".channel__head-text")).toBe(true);
     expect(within(header).getByRole("heading", { level: 1, name: LONG_CHANNEL })).toBeTruthy();
-    expect(within(acts).getByRole("button", { name: "Configurações do canal" })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: LONG_CHANNEL }).getAttribute("aria-haspopup")).toBe("menu");
+    expect(within(acts).getByRole("button", { name: "Buscar" })).toBeTruthy();
+    expect(acts.lastElementChild?.matches(".channel__side-toggle")).toBe(true);
   });
 });

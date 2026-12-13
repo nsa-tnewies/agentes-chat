@@ -145,7 +145,7 @@ html:not([data-pointer]) .spec-block__slider input[type="range"]:focus-visible {
 .spec-block__stat {
   padding: 10px 12px;
   border-radius: 12px 12px 12px 4px;
-  background: color-mix(in srgb, var(--sunken) 45%, var(--raised));
+  background: color-mix(in srgb, var(--tray, var(--sunken)) 45%, var(--raised));
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .spec-block__stat span {
@@ -181,7 +181,7 @@ html:not([data-pointer]) .spec-block__slider input[type="range"]:focus-visible {
   padding: 10px 14px 12px;
   text-align: center;
   border-radius: 14px 14px 14px 4px;
-  background: color-mix(in srgb, var(--sunken) 45%, var(--raised));
+  background: color-mix(in srgb, var(--tray, var(--sunken)) 45%, var(--raised));
   box-shadow: inset 0 0 0 1px var(--line);
   overflow: hidden;
 }

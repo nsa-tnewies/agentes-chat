@@ -194,8 +194,15 @@ export function starterApps(pick: { role?: RoleId | null; starter?: string | nul
   );
 }
 
-/** How a starter or a ready-made role introduces itself, in its own voice (`newAgent.hello.{id}`, ADR 0164). */
-export const helloKey = (id: PersonalStarter["id"] | Exclude<RoleId, "custom">) => `newAgent.hello.${id}` as const;
+/**
+ * The level a connected app comes onto a new agent's card at (ADR 0164): write for a person's own agent (ADR 0159
+ * §3a), a team's at its role's preset (an app the role doesn't name, read); null where the role keeps it off.
+ */
+export function cardLevelFor(personal: boolean, role: RoleId | null, appId: string): CardLevel | null {
+  if (personal) return "write";
+  const level = (ROLE_DEFAULTS[role ?? "custom"].levels as Record<string, Level>)[appId];
+  return level === "none" ? null : level === "write" ? "write" : "read";
+}
 
 /** The look a draft starts with (before a role is picked). */
 export const BLANK_LOOK = { color: "sky", eyes: "round", accessory: "none" } as const satisfies RoleLook;
@@ -241,6 +248,10 @@ export const cleanHandle = (value: string) =>
 
 /** The @ that follows the name while nobody edited it ("" for no name yet). */
 export const handleForName = (name: string) => (name.trim() ? handleFrom(name) : "");
+
+/** The Create button names the agent ("Create Ada") up to this many letters, then reads "Create agent": it keeps its
+ * size, and the card shows the name. */
+export const NAMED_CREATE = 16;
 
 export type HandleProblem = "empty" | "format" | "taken";
 

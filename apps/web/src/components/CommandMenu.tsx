@@ -190,6 +190,8 @@ export function CommandMenu() {
       if (!listsAgent(org, a)) continue;
       const mark = <AgentAvatar agentId={a.id} size="sm" name={a.name} />;
       const keywords = [a.handle, t("palette.agentKeywords")].join(" ");
+      // The agent's name alone finds its page; a word past it finds the rest, never a dozen "Ada ·" rows for "ada".
+      const subject = `${a.name} ${a.handle}`;
       const params = { orgId, agentId: a.id };
       // Who manages the agent changes everything; its owner who thinks, its look, audience and computer (the server's
       // rules, per agent: ADR 0085 addendum of 2026-11-17).
@@ -203,6 +205,7 @@ export function CommandMenu() {
           keywords: [keywords, t("palette.changeModelKeywords")].join(" "),
           mark,
           searchOnly: true,
+          subject,
           // "Quem pensa" opens from the address (`?sec=brain`).
           onSelect: () => void navigate({ to: "/org/$orgId/agents/$agentId", params, search: { sec: "brain" } }),
         });
@@ -217,6 +220,7 @@ export function CommandMenu() {
           keywords,
           mark,
           searchOnly: true,
+          subject: tab === "overview" ? undefined : subject,
           onSelect: () =>
             void navigate({
               to: "/org/$orgId/agents/$agentId",
@@ -236,6 +240,7 @@ export function CommandMenu() {
           keywords,
           mark,
           searchOnly: true,
+          subject,
           onSelect: () =>
             void navigate({ to: "/org/$orgId/agents/$agentId", params, search: { tab: "settings", sec } }),
         });
@@ -259,6 +264,7 @@ export function CommandMenu() {
           t(`settings.sectionText.${s.id}`, { defaultValue: "" }),
           s.id === "usage" ? t("palette.keysKeywords") : "",
           s.id === "account" ? t("palette.accountKeywords") : "",
+          s.id === "vault" ? t("palette.vaultKeywords") : "",
         ].join(" "),
         mark: s.id === "account" ? <MyFace size="xs" /> : <Icon name={s.icon} size={16} />,
         onSelect: () => void navigate({ to: "/org/$orgId/settings/$section", params: { orgId, section: s.id } }),

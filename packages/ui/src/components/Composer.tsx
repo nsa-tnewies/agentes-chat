@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { channelQuery, insertChannelRef } from "../channel-refs";
 import { cx } from "../cx";
 import { composes, onScreenKeyboard } from "../device";
@@ -34,7 +35,7 @@ import { typeInto } from "../type-into";
 import { Button } from "./Button";
 import { type EmojiPickerLabels, EmojiPickerPopover, type PickerTab } from "./EmojiPicker";
 import { useAutoGrow, useLocked, useStillDefaultText } from "./Field";
-import { modKey } from "./Kbd";
+import { Kbd, modKey } from "./Kbd";
 import { Menu, MenuItem } from "./Menu";
 import { PixelStop } from "./PixelMarks";
 import { Spinner } from "./Skeleton";
@@ -243,21 +244,17 @@ export interface ComposerProps {
   add?: ComposerAddLabels;
 }
 
-/** The "+" and its menu's words. An item shows only where the box has what it does (`onFiles`, `emoji`, …). */
+/**
+ * The "+" and its menu's words. An item shows only where the box has what it does (`onFiles`, `emoji`, …), one line
+ * each: the key that does the same in the text (":", "@", "/") ends its line as a key chip, never a sentence under it.
+ */
 export interface ComposerAddLabels {
   /** The button's name ("Adicionar"). */
   button: string;
   /** Its hover tip, what is in the menu ("Anexar, emoji, agente ou comando"); the name when absent. */
   tip?: string;
-  /** Under the attach item (named by `attachLabel`): "Do computador, ou arraste para cá". */
-  attachText?: string;
-  /** Under the emoji item (named by `emoji.button`): "Ou digite : e o nome". */
-  emojiText?: string;
-  /** With `mentions`: the item that puts an "@" at the caret ("Chamar um agente"), and its line. */
+  /** With `mentions`: the item that puts an "@" at the caret ("Chamar um agente"). */
   mention?: string;
-  mentionText?: string;
-  /** Under the commands item (named by `commands.listLabel`), shown while the box is empty: "Ou digite / no começo". */
-  commandsText?: string;
 }
 
 /**
@@ -266,6 +263,40 @@ export interface ComposerAddLabels {
  * script address. Any other address shows the file's icon instead.
  */
 const thumbnailSrc = (url: string | undefined) => (url?.startsWith("blob:") ? encodeURI(url) : undefined);
+
+/**
+ * A composer before its conversation exists (a file's comments with none yet): the card and its row as `Composer`
+ * draws them, the "+" and send as circles at rest around the placeholder. One button: the press starts the
+ * conversation, and the real composer takes its place with nothing in view moving.
+ */
+export function ComposerStart({
+  placeholder,
+  onStart,
+  className,
+}: {
+  /** The words the composer will show while empty ("Escrever sobre a imagem…"); the button's name too. */
+  placeholder: string;
+  onStart: () => void;
+  className?: string;
+}) {
+  return (
+    <button type="button" className={cx("ac-composer", "ac-composer--start", className)} onClick={onStart}>
+      <span className="ac-composer__row">
+        <span className="ac-composer__tools" aria-hidden="true">
+          <span className="ac-composer__key">
+            <Icon name="plus" />
+          </span>
+        </span>
+        <span className="ac-composer__start-words">{placeholder}</span>
+        <span className="ac-composer__tools" aria-hidden="true">
+          <span className="ac-composer__key ac-composer__key--send">
+            <Icon name="send" />
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
 
 /**
  * A file in the composer, as a tile beside the others: an image shows its
@@ -349,7 +380,7 @@ export function ComposerFile({
         )}
       </span>
       <span className="ac-composer__file-text">
-        <span className="ac-composer__file-name" title={name}>
+        <span className="ac-composer__file-name ac-captop" title={name}>
           {name}
         </span>
         {(statusLabel || detail) && <span className="ac-composer__file-detail">{statusLabel ?? detail}</span>}
@@ -532,17 +563,36 @@ function useOneLinePlaceholder(ref: RefObject<HTMLTextAreaElement | null>, place
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !placeholder?.includes(" · ")) return;
-    const pen = document.createElement("canvas").getContext("2d");
-    if (!pen) return;
     let live = true;
     const measure = () => {
       // Hidden (a closed panel): it keeps the last answer.
       if (!live || !el.clientWidth) return;
       const s = getComputedStyle(el);
-      pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      // The words laid out in the box's own type. A canvas can't stand in for it: it knows neither the app's
+      // font-size-adjust nor its font features, so it measured them narrower than the box draws them.
+      const probe = document.createElement("span");
+      probe.textContent = placeholder;
+      const { fontFamily, fontSize, fontStyle, fontWeight, fontStretch, fontSizeAdjust, fontFeatureSettings } = s;
+      Object.assign(probe.style, {
+        position: "absolute",
+        visibility: "hidden",
+        whiteSpace: "pre",
+        fontFamily,
+        fontSize,
+        fontStyle,
+        fontWeight,
+        fontStretch,
+        fontSizeAdjust,
+        fontFeatureSettings,
+        letterSpacing: s.letterSpacing,
+      });
+      (el.parentElement ?? document.body).append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
       // A style not computed yet gives "" (NaN), which would read as no room at all.
       const room = el.clientWidth - (Number.parseFloat(s.paddingLeft) || 0) - (Number.parseFloat(s.paddingRight) || 0);
-      setFits(pen.measureText(placeholder).width + 2 <= room);
+      // No slack: the probe is the box's own layout, so words that end flush with its edge still draw whole.
+      setFits(width <= room);
     };
     measure();
     // The web font may land after the first measure, a little wider than the fallback.
@@ -697,7 +747,9 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   // The emoji picker, opened from the "+" menu and placed on the "+".
   const [picking, setPicking] = useState(false);
-  // The menu closing after its emoji item leaves the focus in the picker (given back to the box, it would close it).
+  // The menu's emoji item was chosen: the picker opens once the menu is gone. Opened while the menu fades out, it lands
+  // under the pointer on top of the menu, the item gets a pointer leave and the menu takes the focus back, which
+  // closes the picker (a non-modal popover closes when the focus leaves it) before it was ever seen.
   const toPicker = useRef(false);
   const caretAfter = useRef<number | null>(null);
   // A selection to restore after the text changes (formatting, an emoji).
@@ -1193,10 +1245,15 @@ export function Composer({
         side="top"
         align="start"
         label={add.button}
-        // Back to the text box, unless the emoji item opened the picker, which has the focus.
+        // Back to the text box, or into the picker when the emoji item was chosen: rendered now, so the picker has
+        // the focus before the menu would give it back to the "+".
         onClosed={() => {
-          if (!toPicker.current) ref.current?.focus();
+          if (!toPicker.current) {
+            ref.current?.focus();
+            return;
+          }
           toPicker.current = false;
+          if (!disabled) flushSync(() => setPicking(true));
         }}
         trigger={
           <Button
@@ -1212,33 +1269,32 @@ export function Composer({
         }
       >
         {canAttach && (
-          <MenuItem
-            icon="attach"
-            description={add.attachText}
-            onSelect={onAttach ?? (() => fileInput.current?.click())}
-          >
+          <MenuItem icon="attach" onSelect={onAttach ?? (() => fileInput.current?.click())}>
             {attachLabel}
           </MenuItem>
         )}
         {emoji && (
           <MenuItem
             icon="smile"
-            description={add.emojiText}
+            hint={<Kbd aria-hidden="true">:</Kbd>}
             onSelect={() => {
               toPicker.current = true;
-              setPicking(true);
             }}
           >
             {emoji.button}
           </MenuItem>
         )}
         {canCall && (
-          <MenuItem icon="at" description={add?.mentionText} onSelect={callAgent}>
+          <MenuItem icon="at" hint={<Kbd aria-hidden="true">@</Kbd>} onSelect={callAgent}>
             {add?.mention}
           </MenuItem>
         )}
         {canCommand && (
-          <MenuItem icon="bolt" description={add.commandsText} onSelect={() => edit(insertText(value, 0, 0, "/"))}>
+          <MenuItem
+            icon="bolt"
+            hint={<Kbd aria-hidden="true">/</Kbd>}
+            onSelect={() => edit(insertText(value, 0, 0, "/"))}
+          >
             {commands?.listLabel}
           </MenuItem>
         )}

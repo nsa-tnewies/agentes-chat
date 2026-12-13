@@ -105,6 +105,28 @@ test("a handoff needs a signed-in browser with a fresh sign-in", async () => {
   expect(rows).toHaveLength(0);
 });
 
+test("DESKTOP_HANDOFF_MAX_AGE_MINUTES: an older browser sign-in hands over, and the window's session keeps its age", async () => {
+  t = await createTestServer({ env: { DESKTOP_HANDOFF_MAX_AGE_MINUTES: "120" } });
+  const site = browser(t);
+  const window = browser(t);
+  await signUp(site, "bia@acme.com");
+  const signedInAt = new Date(Date.now() - 60 * 60_000);
+  await t.db.update(schema.sessions).set({ createdAt: signedInAt });
+  const { verifier, challenge } = pair();
+  const { requestId } = await open(window, challenge);
+
+  expect(await (await site("/api/auth/desktop/handoff", { json: { requestId } })).json()).toEqual({ ok: true });
+  expect(await (await window("/api/auth/desktop/redeem", { json: { verifier } })).json()).toEqual({ signedIn: true });
+  const rows = await t.db.select().from(schema.sessions);
+  expect(rows).toHaveLength(2);
+  for (const row of rows) expect(Math.abs(row.createdAt.getTime() - signedInAt.getTime())).toBeLessThan(1_000);
+
+  // Past the limit it is still refused.
+  await t.db.update(schema.sessions).set({ createdAt: new Date(Date.now() - 3 * 60 * 60_000) });
+  const again = await open(window, pair().challenge);
+  expect((await site("/api/auth/desktop/handoff", { json: { requestId: again.requestId } })).status).toBe(403);
+});
+
 test("a revoked browser session cannot hand off with its old cookies", async () => {
   t = await createTestServer();
   const site = browser(t);

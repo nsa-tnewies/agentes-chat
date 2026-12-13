@@ -1,6 +1,7 @@
 import type { TrackerSend } from "@agenteschat/analytics";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
+import type { CallsApi } from "../calls/api";
 import type { CodeApi } from "../code/api";
 import type { DashboardsApi } from "../dashboards/api";
 import type { ChatPrefs } from "../lib/chat-look";
@@ -8,6 +9,23 @@ import type { OnboardingStepId } from "../lib/onboarding";
 import type { LegacyPrefsPatch, LodiPrefs, LodiPrefsPatch } from "../lib/right-hand-prefs";
 import type { Seat } from "../lib/seat";
 import type { ServerRelease } from "../lib/server-release";
+import type {
+  SurfaceView,
+  ViewApproval,
+  ViewBoard,
+  ViewConnect,
+  ViewConnectAi,
+  ViewConnectReturn,
+  ViewHaveUse,
+  ViewKey,
+  ViewPlan,
+  ViewScreen,
+  ViewSecret,
+  ViewSecretValue,
+  ViewSignIn,
+  ViewSignInStatus,
+  ViewTask,
+} from "../lib/surface-view";
 import type { TeamWeekAct } from "../lib/team-week";
 import type { UnreadThreads } from "../lib/unread";
 import type { Wallpaper } from "../lib/wallpaper";
@@ -16,7 +34,9 @@ import type { WikiAccess } from "../lib/wiki";
 import type { WorkAreaAnswer } from "../lib/work-area";
 import type { LiveApi } from "../live/api";
 import type { LiveRefInput } from "../live/types";
+import type { PluginCatalog, PluginInstall, PluginInstallInput } from "../plugins/types";
 import type {
+  SecretRequestSaved,
   SecretToVaultInput,
   VaultAccess,
   VaultConnectInput,
@@ -41,6 +61,7 @@ import type {
   AccountLoginStatus,
   AccountOrderGroup,
   AccountPermissions,
+  AccountReleaseResult,
   ActiveRun,
   AdminAsk,
   Agent,
@@ -225,6 +246,7 @@ import type {
   JoinClaim,
   JoinRequest,
   LearnedSkill,
+  LinkPreview,
   LiveActivityInput,
   LocalSpeech,
   Machine,
@@ -281,6 +303,7 @@ import type {
   NotificationCount,
   NotificationFilter,
   NotificationPage,
+  OAuthStart,
   Organization,
   OrgOverview,
   OrgPlanUsage,
@@ -331,9 +354,6 @@ import type {
   RunConsultation,
   RunStep,
   S3Input,
-  SandboxSettings,
-  SandboxSettingsInput,
-  ScheduleParse,
   ScopeGrant,
   ScreenKind,
   SearchFilterInput,
@@ -344,6 +364,7 @@ import type {
   SeriesScope,
   ServerTelemetry,
   SetupStep,
+  SharedLocationInput,
   SidebarItem,
   SidebarItems,
   SidebarPlace,
@@ -372,11 +393,11 @@ import type {
   StorageMigration,
   StorageTestResult,
   SuggestedAi,
+  SupportChatIdentity,
   SurfaceLink,
   SurfaceLinkCode,
   SurfaceLinks,
   SurfaceNudge,
-  SurfacePage,
   TalkAsk,
   TaskManagerView,
   TaskOutput,
@@ -397,6 +418,8 @@ import type {
   UndoAllResult,
   UnreadFile,
   UnreadTask,
+  UsageOverview,
+  UsageOverviewPeriod,
   UsageQueue,
   UsageReport,
   WaitingList,
@@ -524,6 +547,8 @@ export interface ApiClient {
      * opened from, where the service sends me back.
      */
     referralsLink(returnTo?: string): Promise<{ url: string; expiresAt: string }>;
+    /** Who I am to the support chat (`AuthConfig.supportChat`); `support_chat.off` 404 on a server without one. */
+    supportChatIdentity(): Promise<SupportChatIdentity>;
     /**
      * Whether the e-mail has an account and how it signs in (rate limited: `rate_limited` 429). `access`: the
      * early-access link's token, when the page has one. `humanCheck`: the bot check's token, when the server has one
@@ -595,6 +620,67 @@ export interface ApiClient {
      */
     undoEmailChange(token: string): Promise<{ email: string }>;
   };
+  /**
+   * A page opened from a link in an outside chat (ADR 0187 §12). No sign-in: `open` trades the link's token, again
+   * while it lasts, for the `session` every other call carries. `view.gone` (404) once the link or the page ran out,
+   * or its person lost what it shows; `view.done` (409) once a page of the link did what it is for;
+   * `view.not_allowed` (403) for another view's read.
+   */
+  views: {
+    open(token: string): Promise<{ session: string; view: SurfaceView }>;
+    me(session: string): Promise<SurfaceView>;
+    board(session: string): Promise<ViewBoard>;
+    /** A task's page reads its own task; a board's page any task its person sees. */
+    task(session: string, taskId: string): Promise<ViewTask>;
+    screen(session: string): Promise<ViewScreen>;
+    /** Takes control of the screen, by the app's rule of who may: the page then closes sooner (`view`). */
+    takeover(session: string): Promise<{ handoff: BrowserHandoff; view: SurfaceView }>;
+    /** Hands the screen back; `handoff` null when the person held none. */
+    done(session: string): Promise<{ handoff: BrowserHandoff | null }>;
+    plan(session: string): Promise<ViewPlan>;
+    /**
+     * A plan view's link to the billing service, which sends the person back to `/v` (the page goes on to `/v/plan`). `billing.off` (404) with no
+     * billing service, `billing.not_held` (409) once the workspace has its plan.
+     */
+    billingLink(session: string): Promise<{ url: string }>;
+    secret(session: string): Promise<ViewSecret>;
+    /** Saves what was typed in the Vault, and ends the page. */
+    saveSecret(session: string, input: ViewSecretValue): Promise<{ title: string; keyHint: string | null }>;
+    /** Sends the sealed value to the agent's computer, with `keep` also to the Vault, and ends the page. */
+    answerSecret(session: string, input: { box: SecretBox; keep?: ViewSecretValue }): Promise<{ saved: boolean }>;
+    /** Not now: an agent's request goes on without it. Ends the page. */
+    declineSecret(session: string): Promise<void>;
+    connectAi(session: string): Promise<ViewConnectAi>;
+    /**
+     * Adds the workspace's API key or its own endpoint, checked first, puts it where the app's connect flow would, and
+     * ends the page.
+     */
+    saveKey(session: string, input: ViewKey): Promise<Credential & { checks?: EndpointCheck[] }>;
+    /** What a workspace's own endpoint lists, before it is saved. */
+    endpointModels(
+      session: string,
+      input: { style: EndpointStyle; baseURL: string; apiKey?: string },
+    ): Promise<{ baseURL: string; models: { id: string; label?: string }[]; error?: string }>;
+    /** Uses a row of what the person already has (`ViewConnectAi.have`), and ends the page. */
+    pickHave(session: string, input: ViewHaveUse): Promise<{ label: string }>;
+    /** Begins a plan's sign-in on the workspace's computer. `view.no_computer` (409) where there is none. */
+    beginSignIn(session: string, input: ViewSignIn): Promise<AccountLoginStart>;
+    /** Gives up on one of the page's sign-ins (by the id `beginSignIn` gave): the computer stops it. */
+    cancelSignIn(session: string, loginId: string): Promise<void>;
+    sendSignInCode(session: string, loginId: string, box: SecretBox): Promise<void>;
+    /** Once `done`, the agents offered think with it and the page ends. */
+    signInStatus(session: string, loginId: string): Promise<ViewSignInStatus>;
+    connect(session: string): Promise<ViewConnect>;
+    /** The app's own sign-in to open in this tab; `connected` when it needed none (the page ends). */
+    startConnect(session: string): Promise<{ url: string | null; connected: boolean; via?: "computer" }>;
+    /** Back from the provider: finishes connecting, and ends the page. */
+    completeConnect(session: string, input: ViewConnectReturn): Promise<{ connected: boolean }>;
+    /** Connects a database by its connection string; a failed test is a 422 with why. Ends the page. */
+    connectDatabase(session: string, url: string): Promise<{ label: string }>;
+    approval(session: string): Promise<ViewApproval>;
+    /** Approves or refuses the page's request, and ends the page. */
+    decide(session: string, input: { decision: "approve" | "refuse"; reason?: string }): Promise<{ status: string }>;
+  };
   /** Linking an outside chat surface to my account (ADR 0187). Per person, not per organization. */
   surfaces: {
     /** The surface, whether I may link it, and my links; the "off" shape when the server bridges none. */
@@ -604,31 +690,25 @@ export interface ApiClient {
      * or `forbidden` (403), `surface.no_assistant` (409), `rate_limited` (429).
      */
     mintCode(orgId: string): Promise<SurfaceLinkCode>;
-    /** The pending link's sender is me. `surface.link_gone` (404), `surface.taken` and the workspace's refusals (409). */
-    confirm(linkId: string): Promise<SurfaceLink>;
-    /** Cancels a pending link or unlinks an active one. `surface.link_gone` (404). */
+    /**
+     * The pending link's sender is me. An `asked` link takes `digits`, the two the surface's chat shows, checked
+     * against all my waiting requests: the answer is the one they confirm, which may be another than `linkId`. Digits
+     * of none end them all (`surface.digits_wrong`, 403), and so do digits two of them share (`surface.digits_shared`,
+     * 409). `surface.link_gone` (404), `surface.accounts_full` (the sender is linked to as many accounts as it can
+     * be), `surface.digits_needed` and the workspace's refusals (409).
+     */
+    confirm(linkId: string, digits?: string): Promise<SurfaceLink>;
+    /** Cancels a pending link or unlinks an active one, mine only. `surface.link_gone` (404). */
     remove(linkId: string): Promise<void>;
+    /**
+     * The workspace my active link answers in: one of mine whose assistant may talk to me. The link stays as it is.
+     * `surface.link_gone` (404), `surface.not_allowed` (403), `surface.no_workspace` or `surface.no_assistant` (409).
+     */
+    setWorkspace(linkId: string, orgId: string): Promise<SurfaceLink>;
     /** My unread nudge on an active link. `surface.link_gone` (404). */
     setNudge(linkId: string, input: Partial<SurfaceNudge>): Promise<SurfaceNudge>;
-    /** Chooses my PIN (ADR 0226), replacing any. `surface.pin_shape` (400), `surface.link_gone` (404), `rate_limited`. */
-    setPin(linkId: string, pin: string): Promise<void>;
     /** "Not you? Unlink it" from the "linked" email: no session needed. `surface.undo_gone` (404), `rate_limited` (429). */
     undo(token: string): Promise<{ unlinked: boolean; surface: string; display: string | null }>;
-    /**
-     * A page the surface linked to (ADR 0226), no session needed: the first open binds it to this browser.
-     * `surface.page_gone` (404), `surface.page_elsewhere` (403), `rate_limited` (429).
-     */
-    openPage(token: string): Promise<SurfacePage>;
-    /**
-     * Approve (with the PIN; choosing it only where `pin.canChoose`) or refuse the page's action. `surface.pin_unset`
-     * (409), `surface.pin_wrong` (403, `left`), `surface.pin_locked` (429, `until`), `surface.pin_shape` (400), and
-     * `openPage`'s.
-     */
-    decidePage(token: string, decision: "approve" | "refuse", pin?: string): Promise<SurfacePage>;
-    /** Emails a link to choose the PIN. `surface.email_unverified` (403), `rate_limited` (429). */
-    emailPin(token: string): Promise<void>;
-    /** The emailed link chooses the PIN. `surface.pin_shape` (400), `surface.pin_reset_gone` (404). */
-    pinFromEmail(token: string, pin: string): Promise<{ surface: string }>;
   };
   /** Where my pushes go: phones (ADR 0035) and browsers (ADR 0071). Per person, not per organization. */
   push: {
@@ -673,8 +753,6 @@ export interface ApiClient {
       orgId: string,
       input: { step: OnboardingStepId } | { finished: true },
     ): Promise<({ step: OnboardingStepId; finished: boolean } & OpenedWorkspace) | null>;
-    get(orgId: string): Promise<Organization>;
-    update(orgId: string, input: { name?: string; context?: string }): Promise<void>;
     /** Owners: emails me the code that deleting this workspace takes (as `account.deletionCode`). */
     deletionCode(orgId: string): Promise<CodeSent>;
     /**
@@ -784,10 +862,6 @@ export interface ApiClient {
      */
     passwordLink(orgId: string, userId: string): Promise<{ url: string; expiresAt: string }>;
     invitations(orgId: string): Promise<Invitation[]>;
-    invite(
-      orgId: string,
-      input: { email: string; role?: Role; roleIds?: string[] },
-    ): Promise<{ invitation: Invitation; url: string }>;
     revokeInvitation(orgId: string, invitationId: string): Promise<void>;
     /** `null` when invalid or expired. */
     previewInvitation(token: string): Promise<InvitationPreview | null>;
@@ -829,6 +903,8 @@ export interface ApiClient {
     usageReport(orgId: string, since?: string): Promise<UsageReport>;
     /** Every plan account by computer and the API per agent, this month (ADR 0063). */
     planUsage(orgId: string): Promise<OrgPlanUsage>;
+    /** Configurações › IA e uso › Uso (ADR 0296): will the AI last until it renews, and a period's use. */
+    usageOverview(orgId: string, period?: UsageOverviewPeriod): Promise<UsageOverview>;
     /** Uso › Pessoas (ADR 0141): each person's use, their limit and what they do now (`view_usage`). */
     peopleUsage(orgId: string, period?: { since?: string; until?: string }): Promise<PeopleUsage>;
     /** Where the CSV of `peopleUsage` downloads from, one row per person per day. */
@@ -1070,8 +1146,6 @@ export interface ApiClient {
      * when given (ADR 0128). `chain`: what it asked of other agents stops with it, all the way down.
      */
     cancelRun(orgId: string, runId: string, reason?: string, chain?: boolean): Promise<void>;
-    /** "Dizer por quê" after stopping a task (only who stopped it, once): the agent reads it. */
-    stopReason?(orgId: string, runId: string, reason: string): Promise<void>;
     /**
      * "Continuar" under a reply a person stopped (same people as `cancelRun`): a new run picks up
      * where it stopped. 409 `run.not_continuable` (already continued, not stopped by a person) or
@@ -1083,7 +1157,13 @@ export interface ApiClient {
     /** The questions agents asked other agents from a conversation, latest first; `[]` while the server lacks it. */
     consultations(orgId: string, channelId: string): Promise<RunConsultation[]>;
     /** One of those questions opened: what the two agents said for it (read only); `null` once it's gone. */
-    consultation(orgId: string, channelId: string, consultationId: string): Promise<ConsultationConversation | null>;
+    /** `whole`: with the other questions between the two agents asked from this conversation. */
+    consultation(
+      orgId: string,
+      channelId: string,
+      consultationId: string,
+      whole?: boolean,
+    ): Promise<ConsultationConversation | null>;
     /** This month's usage per agent; `null` without the `view_usage` permission. */
     usage(orgId: string): Promise<AgentUsage[] | null>;
   };
@@ -1143,6 +1223,8 @@ export interface ApiClient {
         name: string;
         groupId?: string | null;
         members?: ({ userId: string } | { agentId: string })[];
+        /** A voice channel (ADR 0297). */
+        voice?: boolean;
       },
     ): Promise<Channel>;
     /** Into sector `groupId` (null: none, ADR 0240), before `beforeChannelId` or at the end. */
@@ -1304,18 +1386,35 @@ export interface ApiClient {
       orgId: string,
       input: { connector: string; apiKey: string; label?: string; personal?: boolean; serverUrl?: string },
     ): Promise<Connection>;
-    /** Returns the provider URL to open; the server redirects back to `returnTo`. `personal`: the person's own. */
-    startOAuth(orgId: string, connector: string, input: { returnTo: string; personal?: boolean }): Promise<string>;
+    /**
+     * Returns the provider URL to open; the server redirects back to `returnTo`. `personal`: the person's own.
+     * `viaComputer`: an MCP sign-in returns through the person's desktop app (ADR 0299); the answer says when it does.
+     */
+    startOAuth(
+      orgId: string,
+      connector: string,
+      input: { returnTo: string; personal?: boolean; viaComputer?: boolean },
+    ): Promise<OAuthStart>;
+    /**
+     * The desktop app's window listens for a sign-in through the computer (`connector.relay.arm`) on `device`, or its
+     * port is taken there (`busy`). 404 `connector.relay_gone`: it isn't the person's, or it ended.
+     */
+    relayReady(input: { pendingId: string; device: string; deviceId: string; busy?: true }): Promise<void>;
+    /** "Open on {{device}}": the desktop app that answered `deviceId` opens this sign-in's page in its browser. */
+    relayOpen(orgId: string, input: { pendingId: string; authorizeUrl: string; deviceId: string }): Promise<void>;
+    /** The person's desktop apps are told of the sign-in again: one opened or installed since it started answers. */
+    relayArm(orgId: string, pendingId: string): Promise<void>;
     /** The workspace's Composio calls this month and its cap (any member). */
     composioUsage(orgId: string): Promise<ComposioUsage>;
     /**
      * The phone app (`returnTo: APP_OAUTH_RETURN`) or the desktop app's window (`desktop:` + a path) finishes an
      * authorization it started with the `state` and `code` the callback handed back to it. `returnTo`: the path
-     * a desktop authorization lands on.
+     * a desktop authorization lands on. Also a sign-in through the computer whose address the person pasted
+     * (`parseRelayReturn`), with its `iss`.
      */
     completeOAuth(
       orgId: string,
-      input: { state: string; code: string },
+      input: { state: string; code: string; iss?: string },
     ): Promise<{
       connectionId: string;
       connector: string;
@@ -1374,8 +1473,6 @@ export interface ApiClient {
     ): Promise<SearchHit[]>;
   };
   sandbox: {
-    settings(orgId: string): Promise<SandboxSettings>;
-    saveSettings(orgId: string, input: SandboxSettingsInput): Promise<SandboxSettings>;
     /** Which computer the agent uses. */
     computer(orgId: string, agentId: string): Promise<AgentComputer>;
     /** Which computer the agent uses: a connected machine, or `null` for none. */
@@ -1522,12 +1619,31 @@ export interface ApiClient {
      * such agent.
      */
     takeBackPlan(orgId: string, accountId: string, agentId?: string): Promise<{ agentIds: string[] }>;
+    /**
+     * An account's "Agentes": takes these agents off it, each where it would go were the account removed (`preview`:
+     * where, nothing changed).
+     */
+    releaseAccountAgents(
+      orgId: string,
+      accountId: string,
+      agentIds: readonly string[],
+      preview?: boolean,
+    ): Promise<{ results: AccountReleaseResult[] }>;
     /** Who the viewer's plan thinks for (ADR 0059 §3): everyone in the workspace, or only them. */
     setAccountServes(
       orgId: string,
       accountId: string,
       serves: PlanServes,
     ): Promise<{ serves: PlanServes; agentIds: string[] }>;
+    /**
+     * A ChatGPT plan's agents go on into its credits once its windows are full (its owner only), off by default:
+     * `accountId` an AI account, `machineId` a computer's own sign-in.
+     */
+    setPlanCredits(
+      orgId: string,
+      target: { accountId: string } | { machineId: string },
+      on: boolean,
+    ): Promise<{ on: boolean }>;
     /**
      * "Ordem de uso" (ADR 0041 §6): every computer's Claude and ChatGPT accounts in their order, by computer and kind,
      * and the API-key switch under it (absent: an older server).
@@ -1736,13 +1852,15 @@ export interface ApiClient {
         headers?: RequestHeader[];
         /** The person's own connection, which any member adds. */
         personal?: boolean;
+        /** Its sign-in returns through the person's desktop app (ADR 0299). */
+        viaComputer?: boolean;
       },
     ): Promise<CustomConnectStart>;
-    /** Lists the server's tools again; new ones come back unclassified. */
+    /** Lists the server's tools again; new ones come in at the classifier's level. */
     refresh(orgId: string, serverId: string): Promise<CustomServer>;
     /**
-     * Saves the classification; only classified tools become available to agents. `useInstructions`, when given:
-     * whether agents get the server's own instructions.
+     * Saves the label and the level of the tools given (one or all). `useInstructions`, when given: whether agents get
+     * the server's own instructions.
      */
     saveTools(
       orgId: string,
@@ -1789,12 +1907,19 @@ export interface ApiClient {
     answer(orgId: string, questionId: string, input: { choice?: string; text?: string }): Promise<AgentQuestion>;
     /** Skips it: the agent goes on without an answer. */
     dismiss(orgId: string, questionId: string): Promise<AgentQuestion>;
+    /** Shares the person's location once, for a location question (`kind: "location"`): the agent continues. */
+    shareLocation(orgId: string, questionId: string, input: SharedLocationInput): Promise<AgentQuestion>;
   };
   /** Secrets agents ask for (ADR 0027): only the person asked answers; the value goes sealed. */
   secrets: {
     /** The request as it stands now (only the person asked): what a refused answer reads to end its card. */
     get(orgId: string, requestId: string): Promise<SecretRequest>;
-    deliver(orgId: string, requestId: string, box: SecretBox): Promise<SecretRequest>;
+    /** `username`: the account typed beside a site's password the agent named none for. */
+    deliver(orgId: string, requestId: string, box: SecretBox, username?: string): Promise<SecretRequest>;
+    /** What the person already keeps in the Vault that answers it. Optional so older fakes type-check. */
+    saved?(orgId: string, requestId: string): Promise<SecretRequestSaved[]>;
+    /** Shares one of `saved` with the agent that asked, which goes on with it. */
+    share?(orgId: string, requestId: string, itemId: string): Promise<SecretRequest>;
     decline(orgId: string, requestId: string): Promise<SecretRequest>;
     /** Names on the agent's computers (its owner or an admin). */
     list(orgId: string, agentId: string): Promise<AgentSecret[]>;
@@ -1805,6 +1930,13 @@ export interface ApiClient {
      * code), 403 `vault.team_needs_permission`. Optional so older fakes type-check.
      */
     saveToVault?(orgId: string, requestId: string, input: SecretToVaultInput): Promise<VaultItem>;
+    /** One of a request's `items`: kept in the Vault as the person's own, for the agent that asked, or skipped. */
+    answerItem?(
+      orgId: string,
+      requestId: string,
+      index: number,
+      input: { value: string; username?: string } | { skip: true },
+    ): Promise<SecretRequest>;
   };
   issues: {
     /** `projectId`: only that project's tasks, or `none` for the ones with no project. */
@@ -1867,6 +1999,8 @@ export interface ApiClient {
   dashboards: DashboardsApi;
   /** Spreadsheets, presentations and canvases edited together (ADR 0196), their pictures and Office previews. */
   live: LiveApi;
+  /** Calls with agents (ADR 0297): voice channels, DM calls, the recap and the agents' voices. */
+  calls: CallsApi;
   /** Code sessions (ADR 0215): a request in its own worktree on an agent's computer, with its conversation. */
   code: CodeApi;
   /** Missions (ADR 0029): long work by the agent's executor on a connected computer, in one thread. */
@@ -2009,8 +2143,6 @@ export interface ApiClient {
   };
   routines: {
     list(orgId: string): Promise<Routine[]>;
-    /** `timezone`: IANA zone to read the phrase in (default: the person's own, then the org's). */
-    parseSchedule(orgId: string, phrase: string, timezone?: string): Promise<ScheduleParse>;
     create(orgId: string, input: RoutineInput): Promise<Routine>;
     setActive(orgId: string, id: string, active: boolean): Promise<Routine>;
     runNow(orgId: string, id: string): Promise<Routine>;
@@ -2289,8 +2421,6 @@ export interface ApiClient {
     links(orgId: string): Promise<InviteLink[]>;
     /** Nobody new can ask with it; the requests made through it close without emails. */
     turnOff(orgId: string, linkId: string): Promise<void>;
-    /** 30 more days for the same link (ADR 0090). */
-    renewLink(orgId: string, linkId: string): Promise<{ expiresAt: string }>;
     /**
      * Emails a code that proves the address (ADR 0072): signed out the one typed, signed in the account's own.
      * `join.code_wait` (429) with `retryIn` seconds right after another. `humanCheck`: the bot check's token.
@@ -2385,6 +2515,8 @@ export interface ApiClient {
   /** Unread marks: muting a conversation, reading a thread, the threads with unread replies. */
   reads?: {
     mute(orgId: string, channelId: string, muted: boolean): Promise<void>;
+    /** "Marcar como não lida": unread again from its newest message someone else wrote (nothing such: no change). */
+    markUnread?(orgId: string, channelId: string): Promise<void>;
     markThreadRead(orgId: string, threadId: string): Promise<void>;
     /** How many threads I follow have a reply I haven't read, and how many wait on me (at most 100 each). */
     unreadThreads(orgId: string): Promise<UnreadThreads>;
@@ -2422,7 +2554,10 @@ export interface ApiClient {
      * `desktop`: started in the desktop app's window, which opens the page in the browser and gets the return back.
      * `accountId` reconnects that mailbox (one that needs it) instead of adding one.
      */
-    /** `back`: started on the onboarding or a member's welcome page, which the sign-in returns to (ADR 0264 addendum). */
+    /**
+     * `back`: started on the onboarding or a member's welcome page, which the sign-in returns to (ADR 0264 addendum);
+     * `app`, the phone app's first run, through its deep link.
+     */
     connectComposio(
       orgId: string,
       input: {
@@ -2430,7 +2565,7 @@ export interface ApiClient {
         label?: string;
         accountId?: string;
         desktop?: boolean;
-        back?: "onboarding" | "welcome";
+        back?: "onboarding" | "welcome" | "app";
       },
     ): Promise<{ accountId: string; redirectUrl: string }>;
     /** A new name, actions, other addresses and the default From, or a new app password (reconnects an IMAP mailbox). */
@@ -2540,6 +2675,26 @@ export interface ApiClient {
     request(orgId: string, agentId: string): Promise<void>;
   };
   /**
+   * Plugins (ADR 0280): programs set up on one agent's computer from the connector store. Installing and removing take
+   * managing the agent and the connectors. Optional so older fakes type-check (`createHttpApi` has it).
+   */
+  plugins?: {
+    catalog(orgId: string): Promise<PluginCatalog>;
+    /** Every agent's. */
+    list(orgId: string): Promise<PluginInstall[]>;
+    /** One install, as its flow polls it. */
+    get(orgId: string, id: string): Promise<PluginInstall>;
+    /** 409 `plugin.*` and 400 `plugin.field_*`/`plugin.file_*` are the flow's to say. */
+    install(orgId: string, input: PluginInstallInput): Promise<PluginInstall>;
+    restart(orgId: string, id: string, input?: { phone?: string }): Promise<PluginInstall>;
+    remove(orgId: string, id: string): Promise<void>;
+    /**
+     * The phone app finishes an X sign-in it opened: `search` is the query X's return brought to the app's link, as it
+     * came (`?state=…&code=…`). 409 `plugin.not_waiting` when none waits on it.
+     */
+    finishXSignIn(orgId: string, search: string): Promise<PluginInstall>;
+  };
+  /**
    * The Vault (ADR 0144): logins, keys and contacts agents use without seeing a password or a key. No answer carries
    * a value: once saved, it never comes back to an app (§2). Personal items are their owner's alone; team items take
    * `manage_credentials` to create and edit. Optional so older fakes type-check (`createHttpApi` has it).
@@ -2578,8 +2733,12 @@ export interface ApiClient {
    * starts it when it isn't running; control and "Devolver" are the browser's screen routes with `desktop`.
    */
   desktop: {
-    status(orgId: string, agentId: string, seat?: Seat): Promise<DesktopStatus>;
-    /** A recent picture of the agent's screen; never starts a stopped one. 403 for who may not watch it. */
+    /** `peek`: for a card, a header or a profile, which never wake a computer in standby. */
+    status(orgId: string, agentId: string, seat?: Seat, peek?: boolean): Promise<DesktopStatus>;
+    /**
+     * A recent picture of the agent's screen, else the last kept of its browser; never starts or wakes anything. 403
+     * for who may not watch it.
+     */
     picture(orgId: string, agentId: string, seat?: Seat): Promise<DesktopPictureView>;
     /** What the agent keeps running there (ADR 0176); 403 for who may not watch its computer. */
     holds(orgId: string, agentId: string): Promise<AgentHolds>;
@@ -2594,6 +2753,14 @@ export interface ApiClient {
   gifs?: {
     /** Free text (`q`), a category, or neither (what is trending), at the workspace's rating. */
     search(orgId: string, query: GifQuery): Promise<GifPage>;
+  };
+  /**
+   * Link previews (ADR 0278): what a page says about itself, read by our server for the card under an address in a
+   * message (`messageId`). Every member; rate limited per person (429). `preview` null: nothing to show, or an address
+   * an agent made up.
+   */
+  links?: {
+    preview(orgId: string, url: string, messageId: string): Promise<{ preview: LinkPreview | null }>;
   };
   /**
    * AI apps (ADR 0119): the consent page an app's sign-in opens (`/autorizar?req=`), and Settings → AI apps. A
@@ -2626,8 +2793,6 @@ export interface ApiClient {
   /** "Lembrar": one-off reminders in conversations (also routines in Rotinas). */
   reminders?: {
     create(orgId: string, input: ReminderInput): Promise<Reminder>;
-    /** Your pending ones, soonest first. */
-    list(orgId: string): Promise<Reminder[]>;
     cancel(orgId: string, reminderId: string): Promise<Reminder>;
   };
 }

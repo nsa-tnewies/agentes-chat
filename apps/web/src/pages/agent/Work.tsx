@@ -13,17 +13,11 @@ import {
   useUpdateAgentBrowserSettings,
 } from "@agenteschat/client";
 import { saveLevels } from "@agenteschat/client/lib/access-levels";
-import type { BrainScreen } from "@agenteschat/client/lib/agent-edit";
+import type { BrainLink } from "@agenteschat/client/lib/agent-edit";
 import { ownSignInName } from "@agenteschat/client/lib/ai-accounts";
 import { effortOf } from "@agenteschat/client/lib/brain-advanced";
 import { computerNameOf, setupPortrait, WORKSPACE_COMPUTER_KIND } from "@agenteschat/client/lib/computer";
-import {
-  LEGACY_MOVE,
-  maintenanceLine,
-  maintenanceNamed,
-  maintenanceOf,
-  maintenanceShort,
-} from "@agenteschat/client/lib/computer-maintenance";
+import { maintenanceLine, maintenanceNamed, maintenanceShort } from "@agenteschat/client/lib/computer-maintenance";
 import {
   allowsInApp,
   commandInReason,
@@ -65,6 +59,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NO_COMPUTER, useNoComputer } from "@/components/AgentComputer";
 import { usePlanHold } from "@/components/ai/plan-hold";
+import { SiteIcon } from "@/components/browser/SiteIcon";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { ToolOffWayOut, useToolOneClick } from "@/components/devices/ToolOneClick";
 import { CommandBlock } from "@/components/machine-bits";
@@ -282,7 +277,10 @@ export function WorkCard({
             sub={t("connectAi.title.any")}
             muted
             openLabel={t("connectAi.title.any")}
-            onOpen={connect ? () => connect.open({ agentId: agent.id }) : undefined}
+            // Who may change its AI adds an account or a key in "Who thinks"; anyone else reads in Connect who does.
+            onOpen={
+              can("brain") ? () => onOpen("brain") : connect ? () => connect.open({ agentId: agent.id }) : undefined
+            }
           />
         ) : (
           <Cell
@@ -325,12 +323,8 @@ export function WorkCard({
       </section>
       {machine && !machine.online && kind !== "model" && (
         <SettingNote icon="pause">
-          {machineRow?.moving
-            ? maintenanceNamed(
-                t,
-                maintenanceOf(machineRow) ?? LEGACY_MOVE,
-                computerNameOf(t, org.name, machine.name, isPersonal(org)),
-              )
+          {machineRow?.maintenance
+            ? maintenanceNamed(t, machineRow.maintenance, computerNameOf(t, org.name, machine.name, isPersonal(org)))
             : edition === "cloud"
               ? t("agentPage.work.offlineCloud", {
                   ...g,
@@ -506,17 +500,14 @@ export function WorkDialogs({
   open,
   brainAt,
   onClose,
-  onReopen,
 }: {
   open: WorkDialog | null;
   /** The screen "Quem pensa" opens on, from a link; its first one otherwise. */
-  brainAt?: BrainScreen;
+  brainAt?: BrainLink;
   onClose: () => void;
-  /** Opens "Quem pensa" again, on `at` (Back from the Connect it closed for). */
-  onReopen?: (at?: BrainScreen) => void;
 }) {
   // Who thinks has its own dialog, under the sky like Connect's (ADR 0032 §5, addendum 2026-11-10).
-  if (open === "brain") return <BrainDialog onClose={onClose} at={brainAt} onReopen={onReopen} />;
+  if (open === "brain") return <BrainDialog onClose={onClose} at={brainAt} />;
   if (open === "computer") return <ComputerDialog onClose={onClose} />;
   if (open === "browser") return <BrowserDialog onClose={onClose} />;
   return null;
@@ -617,15 +608,15 @@ function ComputerForm({ onClose }: { onClose: () => void }) {
         ? [t("agentPage.work.computer.alsoBrain", { brain: t(`brain.card.${brain}`) })]
         : []),
       ...(m && !m.online
-        ? [m.moving ? maintenanceLine(t, maintenanceOf(m) ?? LEGACY_MOVE) : t("agentPage.work.computer.alsoOffline", g)]
+        ? [m.maintenance ? maintenanceLine(t, m.maintenance) : t("agentPage.work.computer.alsoOffline", g)]
         : []),
     ];
   };
   const status = (m: Machine) =>
     m.online
       ? t("agentPage.work.computer.online")
-      : m.moving
-        ? maintenanceShort(t, maintenanceOf(m) ?? LEGACY_MOVE)
+      : m.maintenance
+        ? maintenanceShort(t, m.maintenance)
         : t("agentPage.work.computer.offline");
   const chosen = pickable.find((m) => m.id === choice);
   const use = async () => {
@@ -897,7 +888,7 @@ function BrowserForm({ onClose }: { onClose: () => void }) {
               <div className="brw-sites">
                 {sites.map((d) => (
                   <span key={d} className="brw-site">
-                    <Icon name="globe" size={14} />
+                    <SiteIcon host={d.replace(/^\*\./, "")} fallback={<Icon name="globe" size={14} />} />
                     {d}
                     <button
                       type="button"

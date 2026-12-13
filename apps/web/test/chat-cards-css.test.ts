@@ -9,6 +9,7 @@ const css = await builtCss(
   "src/components/missions/missions.css",
   "src/components/browser/browser.css",
   "src/components/request-card.css",
+  "src/components/change-in-chat.css",
 );
 const value = (selector: string, property: string) =>
   declarations(css, selector).findLast(([p]) => p === property)?.[1];
@@ -35,13 +36,13 @@ test("the cards in a message share one width: the tools, a lone call's line, the
   expect(value(":root", "--msg-card-w")).toBe("640px");
   for (const selector of [
     ".ac-tools",
-    // What it changed.
+    // What it changed, and a change it made or proposed.
     ".ag-rc",
     ".ag-rcg",
-    // A request, a memory change, a question to another agent, the older work line.
+    ".ag-chg",
+    // A request, a memory change, a question to another agent.
     ".ac-approval",
     ".consult-pair__detail",
-    ".ac-work",
     // Files, a chart, the redo-or-explain ask, an issue's work card.
     ".artifact-cards",
     ".chart-card",
@@ -84,9 +85,10 @@ test("nothing in a message wears the hover plate's own gray: cards a step up, we
     expect([selector, value(selector, "background")]).toEqual([selector, "var(--surface-raised)"]);
     expect([selector, value(selector, "box-shadow")]).toEqual([selector, "var(--card-shadow)"]);
   }
-  // A request (an agent's proposal with Revisar/Recusar, an approval, a question) is a face with its hairline.
-  expect(value(".rq", "background")).toBe("var(--raised)");
-  expect(value(".rq", "box-shadow")).toBe("0 0 0 1px var(--line2)");
+  // A request (an agent's proposal with Review/Decline, an approval, a question) reads as one of the agent's
+  // messages: the bubbles' fill, no hairline (ADR 0277).
+  expect(value(".rq", "background")).toBe("var(--msg-bubble,var(--raised))");
+  expect(value(".rq", "box-shadow")).toBeUndefined();
   // No card in a message sits on the well: the well is the hover plate's tint.
   for (const selector of [".ag-rc", ".ag-rcg", ".ac-tools", ".correction-ask", ".ac-approval", ".rq"])
     expect(`${selector} ${value(selector, "background")}`).not.toMatch(/sunken|msg-well|plate/);
@@ -107,7 +109,10 @@ test("a row's sentence and a tool's line wrap, whole; what an agent changed too,
     expect(value(selector, "white-space")).toBeUndefined();
   }
   for (const selector of [".ag-rc__sentence", ".ag-rc__by"]) expect(value(selector, "overflow-wrap")).toBe("anywhere");
-  expect(value(".ac-tools__label", "flex-wrap")).toBe("wrap");
+  // A tool's words wrap as text around its time, which ends their first line: no wrapping row strands it on a line alone.
+  expect(value(".ac-tools__label", "display")).toBeUndefined();
+  expect(value(".ac-tools__label", "overflow-wrap")).toBe("anywhere");
+  expect(value(".ac-tools__meta", "float")).toBe("right");
   // Nothing cuts a change's words with "…" any more.
   expect(css).not.toContain(".ag-rc__line");
   // A receipt is the width of every other card in a message (its tools, a request), never past the column.
@@ -134,10 +139,15 @@ test("one agent asking another is one centred line: no hairlines, no cut words, 
   expect(css).not.toContain(".consult-pair::before");
   expect(css).not.toContain(".consult-pair__row");
   expect(css).not.toContain(".handed-line");
-  // Its words wrap whole; the button's press area covers the faces and the state word too.
+  // Its words wrap whole; the button's press area covers the faces and the arrows too.
   expect(value(".ac-eventpill__text", "text-overflow")).toBeUndefined();
   expect(value(".talk-line__open::after", "inset")).toBe("0");
   expect(value(".talk-line--opens .ac-eventpill__frame", "position")).toBe("relative");
+  // At work the arrows pulse only where motion is welcome, by opacity and scale alone.
+  expect(value(".talk-line__arrows--working", "animation")).toContain("talk-line-pulse");
+  expect(css).toMatch(/prefers-reduced-motion:\s*no-preference\)\s*\{\s*\.talk-line__arrows--working/);
+  const pulse = css.slice(css.indexOf("@keyframes talk-line-pulse"));
+  expect(pulse.slice(0, pulse.indexOf("}}") + 2)).not.toMatch(/width|height|margin|padding/);
 });
 
 test("a select's list keeps room under its last row once scrolled to the bottom", () => {

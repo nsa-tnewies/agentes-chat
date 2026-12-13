@@ -15,6 +15,7 @@ import { pushOpens } from "@/lib/org-choice";
 import {
   configureForegroundPush,
   ensureAndroidChannel,
+  ensureCallsChannel,
   type PushPermission,
   pushPermission,
   pushTurnedOff,
@@ -25,7 +26,7 @@ import { readPushData } from "@/lib/push-payload";
 import { placeAccounts, placeKey, signedInServers } from "@/lib/server";
 import { pushPlace } from "@/lib/server-choice";
 import { readValueSync, STORED, writeValue } from "@/lib/storage";
-import { router } from "@/ui/navigation";
+import { closeToHome, router } from "@/ui/navigation";
 import { useOrgMaybe } from "./org";
 
 interface PushApi {
@@ -67,6 +68,8 @@ export function PushProvider({ children }: { children: ReactNode }) {
   const setOrgId = org?.setOrgId;
   const setOrgRef = useRef(setOrgId);
   setOrgRef.current = setOrgId;
+  const orgIdRef = useRef(org?.orgId);
+  orgIdRef.current = org?.orgId;
   const locale = i18n.language;
   const localeRef = useRef(locale);
   localeRef.current = locale;
@@ -99,6 +102,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
     let alive = true;
     let was: PushPermission | null = null;
     void ensureAndroidChannel(t("mobile.push.channel"), t("mobile.push.channelDescription"));
+    void ensureCallsChannel(t("mobile.phoneCall.channel"), t("mobile.phoneCall.channelDescription"));
     const check = async () => {
       const now = await pushPermission();
       const off = await pushTurnedOff();
@@ -161,7 +165,8 @@ export function PushProvider({ children }: { children: ReactNode }) {
       }
       const orgId = data.orgId;
       if (orgId && !pushOpens(qc.getQueryData<Me | null>(keys.me)?.organizations ?? [], orgId)) return;
-      if (orgId) setOrgRef.current?.(orgId);
+      // Another workspace of this server: it comes on screen with the notification's screen, in one change (below).
+      const switching = Boolean(orgId && orgId !== orgIdRef.current);
       // A button pressed on the notification (Stop, Let it join…): done first, then its screen opens as a tap would.
       if (orgId && response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER)
         runDeviceAction(api, orgId, data, response.actionIdentifier);
@@ -185,7 +190,15 @@ export function PushProvider({ children }: { children: ReactNode }) {
         // isn't up yet with the pushed screen alone: no screen under it, no back button. With its anchor the screen
         // comes with the tabs under it, as from a tap inside the app. A tab's root is its stack's bottom already.
         const anchor = landsOnRoot(to) ? undefined : { withAnchor: true };
-        setTimeout(() => (web ? openWebPath(web) : router.push(to, anchor)), 0);
+        setTimeout(() => {
+          // The workspace on screen leaves with its screens, as choosing another one in the workspaces list does
+          // (`closeToHome`): left under the notification's screen, Back landed on them read in the new workspace, a
+          // conversation with no name and no messages. The switch, the close and the push go in one change.
+          if (orgId) setOrgRef.current?.(orgId);
+          if (switching) closeToHome();
+          if (web) openWebPath(web);
+          else router.push(to, anchor);
+        }, 0);
       });
     };
     if (afterSwitch) {

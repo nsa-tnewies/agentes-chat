@@ -100,9 +100,9 @@ const STATES: {
     jev: { ...ON, state: "invalid", month: { decisions: 0, costUsd: 0 } },
     chip: ["Chave recusada", "Key not accepted"],
     facts: ["Termina em 9f2c", "Ends in 9f2c"],
-    note: ["A TypeSafe não aceitou esta chave. Crie uma nova.", "TypeSafe didn't accept this key. Create a new one."],
-    buttons: [REPLACE],
-    links: [KEYS_PAGE],
+    note: null,
+    buttons: [REPLACE, ["Apagar", "Delete"]],
+    links: [],
   },
   {
     state: "out of credit",
@@ -149,6 +149,17 @@ describe("Jev's key in Configurações › IA e uso", () => {
     );
     expect(screen().queryByRole("region", { name: "Jev" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/jev|typesafe/i);
+  });
+
+  test("memory that can't reflect asks for a provider key only off agentes.chat Cloud", async () => {
+    const note = "A memória ainda não aprende com as conversas encerradas";
+    const section = () => screen().getByRole("region", { name: "Quem escolhe os agentes" });
+    // The Cloud asks a workspace for no key: the note would ask for something there is no need to give.
+    await open({ aiStatus: { ...routed("plans"), reflection: false } });
+    expect(section().textContent).not.toContain(note);
+    cleanup();
+    await open({ aiStatus: { ...routed("plans"), reflection: false }, instance: { cloud: false } });
+    expect(section().textContent).toContain(note);
   });
 
   test("its state sits on its name's first line, however many lines its name and line take", async () => {
@@ -270,7 +281,7 @@ describe("Jev's key in Configurações › IA e uso", () => {
     await click(within(card()).getByRole("button", { name: "Trocar a chave" }));
     await type(field(), "ts_half_typed");
     await click(within(card()).getByRole("button", { name: "Apagar" }));
-    const ask = screen().getByRole("dialog", { name: "Remover a chave do Jev?" });
+    const ask = screen().getByRole("dialog", { name: "Apagar a chave do Jev?" });
     expect(ask.textContent).toContain("Os agentes continuam trabalhando sem ele.");
     expect(calls(state, "system.removeJev")).toEqual([]);
     await click(within(ask).getByRole("button", { name: "Apagar" }), 6);
@@ -299,14 +310,16 @@ describe("Jev's key in Configurações › IA e uso", () => {
     const { state } = await open({ jev: { ...ON, state: "invalid", month: { decisions: 0, costUsd: 0 } } });
     expect(card().querySelector(".ac-chip")?.textContent).toBe("Chave recusada");
     expect(card().querySelector(".ac-chip")?.className).toContain("ac-chip--waiting");
-    expect(card().textContent).toContain("A TypeSafe não aceitou esta chave. Crie uma nova.");
+    // The chip says it once: no line repeating it, a working key's actions, and Replace's steps open the keys page.
+    expect(card().querySelector(".jev__key .ac-setnote")).toBeNull();
     // No month line with nothing this month.
     expect(card().textContent).not.toContain("este mês");
+    expect(within(card()).queryByRole("link", { name: "Abrir as chaves de API" })).toBeNull();
+    expect(within(card()).getByRole("button", { name: "Apagar" })).toBeTruthy();
+    await click(within(card()).getByRole("button", { name: "Trocar a chave" }));
     expect(within(card()).getByRole("link", { name: "Abrir as chaves de API" }).getAttribute("href")).toBe(
       "https://console.typesafe.ai/keys",
     );
-    expect(within(card()).getByRole("button", { name: "Trocar a chave" })).toBeTruthy();
-    expect(within(card()).queryByRole("button", { name: "Apagar" })).toBeNull();
     cleanup();
 
     state.jev = { ...ON, state: "no_credit" };
@@ -495,13 +508,14 @@ describe("Jev through OpenRouter (ADR 0073 §9)", () => {
     );
     cleanup();
     await open({ jev: { ...ON, via: "openrouter", state: "invalid" } });
-    expect(card().textContent).toContain("O OpenRouter não aceitou esta chave. Crie uma nova.");
+    expect(card().querySelector(".ac-chip")?.textContent).toBe("Chave recusada");
+    // Replacing keeps where it is paid, its steps on OpenRouter's keys page; moving to TypeSafe keeps its account step,
+    // there may be no account yet.
+    await click(within(card()).getByRole("button", { name: "Trocar a chave" }));
+    expect(radio("OpenRouter").getAttribute("aria-checked")).toBe("true");
     expect(within(card()).getByRole("link", { name: "Abrir o OpenRouter" }).getAttribute("href")).toBe(
       "https://openrouter.ai/keys",
     );
-    // Replacing keeps where it is paid; moving to TypeSafe keeps its account step, there may be no account yet.
-    await click(within(card()).getByRole("button", { name: "Trocar a chave" }));
-    expect(radio("OpenRouter").getAttribute("aria-checked")).toBe("true");
     await click(radio("TypeSafe"));
     expect(within(card()).getByRole("link", { name: "Abrir a TypeSafe" })).toBeTruthy();
   });

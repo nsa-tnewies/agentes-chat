@@ -126,20 +126,13 @@ describe("one dialog frame", () => {
     expect(body().getByRole("button", { name: "Fechar dois" }).className).toContain("ac-close");
   });
 
-  test("a size names its width; the old number still works until every caller moves", () => {
+  test("a size names its width", () => {
     render(
       <Dialog open onOpenChange={() => {}} title="Confirmar" size="sm">
         <p>a</p>
       </Dialog>,
     );
     expect(body().getByRole("dialog", { name: "Confirmar" }).classList.contains("ac-dialog--sm")).toBe(true);
-    cleanup();
-    render(
-      <Dialog open onOpenChange={() => {}} title="Antigo" width={480}>
-        <p>b</p>
-      </Dialog>,
-    );
-    expect(body().getByRole("dialog", { name: "Antigo" }).getAttribute("style")).toContain("--ac-dialog-width: 480px");
   });
 
   test("a list keeps its floor only under a search: a short list with none ends at its last row", () => {
@@ -333,15 +326,11 @@ describe("BulkBar and useSelection", () => {
 });
 
 describe("the one automatic line, and the approval's one row", () => {
-  test("a talk line says who asked whom, with a state word only while it isn't done", () => {
-    render(
-      <EventPill variant="talk" mark={<span>faces</span>} state={{ label: "esperando você", tone: "waiting" }}>
-        Lodi perguntou à Nina
-      </EventPill>,
-    );
+  test("a line with no mark is its sentence alone (a talk line's faces stand by their names)", () => {
+    render(<EventPill>Lodi ⇄ Nina</EventPill>);
     const pill = document.querySelector(".ac-eventpill") as HTMLElement;
-    expect(pill.classList.contains("ac-eventpill--talk")).toBe(true);
-    expect(pill.querySelector(".ac-eventpill__state--waiting")?.textContent).toBe("esperando você");
+    expect(pill.querySelector(".ac-eventpill__mark")).toBeNull();
+    expect(pill.querySelector(".ac-eventpill__text")?.textContent).toBe("Lodi ⇄ Nina");
   });
 
   test("an approval's ⋯ sits in its one row of actions", () => {
@@ -446,13 +435,7 @@ describe("worst cases", () => {
   test("a bulk bar with a long count and long actions, and a talk line with long names", () => {
     render(
       <>
-        <EventPill
-          variant="talk"
-          mark={<span style={{ display: "inline-block", width: 18, height: 18 }} />}
-          state={{ label: "wartet auf dich", tone: "waiting" }}
-        >
-          Maximilian-Alexander fragte Wolfeschlegelsteinhausen-Bergmann
-        </EventPill>
+        <EventPill>Maximilian-Alexander ⇄ Wolfeschlegelsteinhausen-Bergmann</EventPill>
         <BulkBar
           label="Ausgewählte Unterhaltungen"
           count="12.480 ausgewählt"

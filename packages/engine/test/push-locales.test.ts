@@ -9,6 +9,8 @@ const KINDS = [
   "agent_question",
   "mention",
   "dm",
+  "call_incoming",
+  "call_missed",
   "agent_reply",
   "mission_stopped",
   "routine_failed",

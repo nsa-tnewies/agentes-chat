@@ -1,7 +1,7 @@
 import type { Approval } from "@agenteschat/client";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, HoldButton, IconButton } from "@/ui";
+import { Button, HoldButton, IconButton, TOUCH } from "@/ui";
 import type { ButtonSize } from "@/ui/Button";
 import { showActionSheet } from "../shared/PickerSheet";
 import { approveAlwaysHint, approveAlwaysLabel, approveAlwaysOffered } from "./logic";
@@ -44,10 +44,13 @@ export function useApprovalEntries(
 }
 
 /**
- * A request's decision, the same on every surface of the phone: Recusar, then Aprovar (held for a second when the risk
+ * A request's decision, the same on every surface of the phone: Refuse, then Approve (held for a second when the risk
  * is high), then the ⋯ with the rest when there is any (`useApprovalEntries`). Side by side each is as wide as its words
- * and they share what is left; when they don't fit (a narrow phone, a long translation, a larger text) Aprovar and its
- * ⋯ go under Recusar, each line full width, so no label is ever cut.
+ * and they share what is left; when they don't fit (a narrow phone, a long translation, a larger text) Approve and its
+ * ⋯ go under Refuse, each line full width, so no label is ever cut.
+ *
+ * On a request card in the conversation (`tint`, its agent's color) it is the request cards' decision
+ * (`RequestDecision`).
  */
 export function ApprovalDecision({
   high,
@@ -60,9 +63,10 @@ export function ApprovalDecision({
   size = "card",
   more = [],
   moreTitle = "",
+  tint,
 }: {
   high: boolean;
-  /** Aprovar's words ("Segure para aprovar" when held). */
+  /** Approve's words ("Hold to approve" when held). */
   label: string;
   refuseLabel: string;
   onApprove: () => void;
@@ -73,8 +77,29 @@ export function ApprovalDecision({
   more?: DecisionEntry[];
   /** The ⋯ sheet's title: what the request does. */
   moreTitle?: string;
+  /**
+   * On a request card in the conversation, or its sheet: Approve's fill, its agent's color (`useAskTint`), in the cards'
+   * order; at the cards' size unless `size` says otherwise (the sheet's: `md`).
+   */
+  tint?: string | undefined;
 }) {
   const { t } = useTranslation();
+  if (tint)
+    return (
+      <RequestDecision
+        tint={tint}
+        size={size === "card" ? "ask" : size}
+        high={high}
+        label={label}
+        refuseLabel={refuseLabel}
+        onApprove={onApprove}
+        onRefuse={onRefuse}
+        disabled={disabled}
+        loading={loading}
+        more={more}
+        moreTitle={moreTitle}
+      />
+    );
   return (
     <View style={styles.row}>
       <View style={styles.cell}>
@@ -111,10 +136,82 @@ export function ApprovalDecision({
   );
 }
 
+/**
+ * The decision on a request card in the conversation (`ApprovalDecision`'s `tint`), as `AskButtons`' `request` lays
+ * one out: Approve first, a capsule in its agent's color (held when the risk is high), then Refuse as its words alone,
+ * then the ⋯. Refuse and ⋯ move to the next line together at large text sizes. Each row centres the
+ * shorter buttons against the menu's full touch target, including on Android.
+ */
+function RequestDecision({
+  tint,
+  size,
+  high,
+  label,
+  refuseLabel,
+  onApprove,
+  onRefuse,
+  disabled,
+  loading,
+  more,
+  moreTitle,
+}: {
+  tint: string;
+  size: ButtonSize;
+  high: boolean;
+  label: string;
+  refuseLabel: string;
+  onApprove: () => void;
+  onRefuse: () => void;
+  disabled: boolean;
+  loading: boolean;
+  more: DecisionEntry[];
+  moreTitle: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.request}>
+      <View style={styles.target}>
+        {high ? (
+          <HoldButton size={size} tint={tint} label={label} disabled={disabled} onConfirm={onApprove} />
+        ) : (
+          <Button
+            variant="primary"
+            size={size}
+            tint={tint}
+            label={label}
+            // Working on it: the spinner says so, without the dimmed look.
+            disabled={disabled && !loading}
+            loading={loading}
+            onPress={onApprove}
+          />
+        )}
+      </View>
+      <View style={styles.request}>
+        <View style={styles.target}>
+          <Button variant="ghost" size={size} muted label={refuseLabel} disabled={disabled} onPress={onRefuse} />
+        </View>
+        {more.length > 0 ? (
+          <IconButton
+            icon="more"
+            small
+            label={t("common.more")}
+            disabled={disabled}
+            onPress={() => showActionSheet(moreTitle, more)}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   // Each cell starts at its words' width (flex-basis auto) and grows into what is left; past the row, the second wraps.
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, alignSelf: "stretch" },
   cell: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   approve: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // A request card's: each at the width of its words, from the card's edge.
+  request: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  // A button's extra tap area cannot extend past its parent.
+  target: { minHeight: TOUCH, justifyContent: "center", maxWidth: "100%" },
   grow: { flexGrow: 1, flexShrink: 1 },
 });

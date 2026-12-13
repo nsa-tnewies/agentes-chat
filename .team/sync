@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Adopt an upstream agentes.chat release into team/main through a pull request (TEAM.md, "Adopting a release").
-#   .team/sync v0.1.22
+#   .team/sync desktop-v0.9.13      # upstream's releases since 2026-12-08 (they carry the server too)
+#   .team/sync v0.1.22              # the older server tags, up to v0.1.29
 # Merges the tag into a sync/<tag> branch off team/main (a merge, not a rebase, so team/main is never
 # force-pushed), pushes it and opens the pull request. Then disables any upstream workflow that came with it.
 # Needs: git remotes origin (this fork) and upstream (agentes-chat/agentes-chat), and gh signed in.
 set -euo pipefail
-tag=${1:?usage: .team/sync vX.Y.Z}
-[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "sync: expected a release tag like v0.1.22" >&2; exit 2; }
+tag=${1:?usage: .team/sync desktop-vX.Y.Z | vX.Y.Z}
+[[ $tag =~ ^(desktop-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "sync: expected a release tag like desktop-v0.9.13 or v0.1.22" >&2; exit 2; }
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 branch="sync/$tag"
 

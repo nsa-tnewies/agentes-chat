@@ -322,8 +322,9 @@ describe("the iPhone's bar: the system's bottom toolbar at each tab root's foot"
     // Under the system's large title, it folds away for the search's content.
     expect(shell).toContain("const collapsed = folded || searching;");
     expect(shell.match(/\{searching \? null : foot\?\.node\}/g)).toHaveLength(2);
-    // The Drive's own field gives way to the toolbar's at its root; in a sheet (no toolbar) it keeps its own.
-    expect(read("src/features/drive/DriveScreen.tsx")).toContain("{toolbarSearch ? null : (");
+    // The Drive's own field gives way to the toolbar's at its root; in a sheet (no toolbar) it keeps its own, but over
+    // nothing at all (`bare`).
+    expect(read("src/features/drive/DriveScreen.tsx")).toContain("{toolbarSearch || bare ? null : (");
     // Every search on the phone shares one copy of the recent searches.
     expect(read("src/features/search/hooks.ts")).toContain("const recentStores = new Map<");
     // What the search rewrites (a chip taken out of the words, a recent search) goes back into the system's field.
@@ -496,7 +497,6 @@ describe("the iPhone's bar: the system's bottom toolbar at each tab root's foot"
     expect(line).toContain("export function AlongOverToolbar() {");
     expect(line).toContain("style={[styles.over, { bottom: TOOLBAR_RISE }]}");
     expect(line).toContain('over: { position: "absolute", left: TOOLBAR_MARGIN, right: TOOLBAR_MARGIN },');
-    expect(line).not.toContain("safe.bottom + TOOLBAR_RISE");
     // The system's glass is not drawn under a view that starts at no opacity: the capsule has no fade.
     expect(line.slice(line.indexOf("export function AlongOverToolbar"))).not.toMatch(/^.*entering=/m);
   });
@@ -505,7 +505,6 @@ describe("the iPhone's bar: the system's bottom toolbar at each tab root's foot"
 describe("the app's screens twice: under the sheets, and inside a section sheet", () => {
   test("one folder, two groups (expo-router's array group), each with its first screen", () => {
     expect(existsSync(join(APP, SHARED))).toBe(true);
-    expect(existsSync(join(APP, "app/(app)/(main)"))).toBe(false);
     const layout = read(`${SHARED}/_layout.tsx`);
     // The tabs anchor the screens under the sheets; a section's first screen anchors the sheet's copy.
     expect(layout).toContain(
@@ -527,13 +526,11 @@ describe("the app's screens twice: under the sheets, and inside a section sheet"
     );
   });
 
-  test("the app's sheets present the sheet's copy full height; Connectors' own sheet is gone", () => {
+  test("the app's sheets present the sheet's copy full height", () => {
     const sheets = read("app/(app)/_layout.tsx");
     expect(sheets).toContain('export const unstable_settings = { anchor: "(main)" };');
     expect(sheets).toContain('<Sheet.Screen name="(main)" />');
     expect(sheets).toContain('<Sheet.Screen name="(sheet)" options={full} />');
-    expect(sheets).not.toContain("connectors-sheet");
-    expect(existsSync(join(APP, "app/(app)/connectors-sheet"))).toBe(false);
   });
 
   test("a section's first screen: its tab root's screen, its bar, the sheet's close; an unknown one lands on Chats", () => {
@@ -599,9 +596,10 @@ describe("the app's screens twice: under the sheets, and inside a section sheet"
     expect(actions).toContain("const close = IOS ? sheetClose : null;");
     expect(actions).toContain("const leading = close ? [close, ...(leftActions ?? [])] : leftActions;");
     expect(actions).toContain("const hasLeft = left != null && !close;");
-    // Native left items (`unstable_headerLeftItems`): an SF Symbol bar button, said by its label.
+    // Native left items (`unstable_headerLeftItems`): an SF Symbol bar button, said by its label (its words alone for a
+    // text action: the first run's "Sign out").
     expect(actions).toContain("options.unstable_headerLeftItems = lefts.length");
-    expect(actions).toContain("icon: barIcon(a),");
+    expect(actions).toContain("...(a.text ? {} : { icon: barIcon(a) }),");
     // A pushed large title (Connectors) sets its bar's items when only the close is there.
     expect(read("src/features/shared/parts.tsx")).toContain(
       "const hasActions = (actions?.length ?? 0) > 0 || lead != null || closes;",
@@ -609,12 +607,8 @@ describe("the app's screens twice: under the sheets, and inside a section sheet"
     // The tab roots' workspace mark stays under the sheet: in one, a section's leading side is its close, or the
     // system's back where it is pushed inside the sheet (a leading item of its own would stand in its place).
     expect(read("src/features/shared/tabHeader.tsx")).toContain(
-      "if (inSheet) return { left: undefined, trail: undefined, actions };",
+      "return { left: inSheet ? undefined : button, actions };",
     );
-    // Connectors no longer puts a close of its own on the right.
-    const gallery = read("src/features/connectors/ConnectorsScreen.tsx");
-    expect(gallery).not.toContain("xmark");
-    expect(gallery).not.toContain("usePathname");
   });
 
   test("the sheet's copy: Android lands under the sheets, the router knows it is up, its color follows the screen", () => {

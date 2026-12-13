@@ -86,12 +86,15 @@ describe("buttons in the rows show what they do", () => {
     expect(line).toContain('blocked: { fontWeight: "600" },');
   });
 
-  test("a hand-off under the reply is its talk line, opening the two agents' talk", () => {
+  test("a hand-off under the reply is its talk card, opening the two agents' talk", () => {
     const line = src("features/chat/WorkLine.tsx");
     const handed = between(line, "export function HandedWorkLines(", "export function IssueWorkLine(");
-    expect(handed).toContain("<AgentTalkLine");
-    expect(handed).toContain("state={talkStateOfWork(w, meId)}");
-    expect(handed).toContain("talk ? () => router.push(consultationHref(talk, message.channelId)) : undefined");
+    expect(handed).toContain("<AgentTalkCard");
+    expect(handed).toContain("const state = talkStateOfWork(w, meId);");
+    expect(handed).toContain("foot={talkCardWorkFoot(t, state)}");
+    // Its screen offers each exchange the card stands for, the ones right above included (`ConsultPlaces.earlier`).
+    expect(handed).toContain("onOpen={talk ? () => openConsultLine(talk, message.channelId, group) : undefined}");
+    expect(handed).toContain("one(row.work, row.earlier, i === 0 ? before : [])");
     // Two or more that failed for one reason are one line (`handedRows`), its tap lists them.
     expect(handed).toContain("handedRows(t, works)");
   });

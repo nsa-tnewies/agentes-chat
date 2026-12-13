@@ -22,6 +22,10 @@ export const BILLING_FROM = [
   "invite_full",
   "upload_full",
   "storage",
+  /** A plan view opened from the outside chat (ADR 0187 §12): the person comes back to that page, `/v`. */
+  "surface",
+  /** Agents waited for room on the workspace's computer: the billing service offers the plan with a bigger one. */
+  "computer_full",
 ] as const;
 export type BillingFrom = (typeof BILLING_FROM)[number];
 
@@ -419,7 +423,7 @@ export async function mintBillingLink(
     locale: appLocale([user.locale], true) ?? "en",
     from,
     ...(input.plan && PLAN_CLAIM.test(input.plan) ? { plan: input.plan } : {}),
-    return: placeIn(orgId, input.returnTo) ?? `/org/${orgId}${RETURN_TO[from] ?? ""}`,
+    return: from === "surface" ? "/v" : (placeIn(orgId, input.returnTo) ?? `/org/${orgId}${RETURN_TO[from] ?? ""}`),
     usage: {
       members: org.counts.members,
       agents: org.counts.agents,

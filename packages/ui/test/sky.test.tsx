@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { setupDom } from "../testing/dom";
 import { canvasPage } from "../testing/frames";
 
@@ -8,6 +8,7 @@ import { cleanup, render } from "@testing-library/react";
 import {
   agentGradient,
   agentTones,
+  bootSky,
   EmptyState,
   EYE,
   glowTones,
@@ -26,7 +27,8 @@ import {
   startSky,
   watchSight,
 } from "../src";
-import { CLEAR_PX } from "../src/sky/engine";
+import * as sky from "../src/sky/engine";
+import { CLEAR_PX, SKY_FILL_MS } from "../src/sky/engine";
 import { type CalmZone, lightToward, opaque, placeSprite, riseColumn, spriteNear } from "../src/sky/math";
 
 afterEach(() => cleanup());
@@ -96,6 +98,29 @@ test("the pointer light follows at the same pace at any frame rate: 5% of the wa
 });
 
 describe("PixelSky", () => {
+  test("the loading sky samples time per frame, including after the options change", () => {
+    const engine = spyOn(sky, "startSky").mockImplementation(() => () => {});
+    try {
+      let elapsed = 0;
+      const view = render(<PixelSky options={() => bootSky(elapsed)} />);
+      const get = engine.mock.calls[0]?.[1] as () => SkyOptions;
+      const first = get();
+      const level = (options: SkyOptions) => options.base(0.5, 0.5, 1);
+      const atStart = level(first);
+      elapsed = SKY_FILL_MS;
+      expect(level(first)).toBe(atStart);
+      const full = level(get());
+      expect(full).toBeGreaterThan(atStart);
+      elapsed *= 2;
+      expect(level(get())).toBe(full);
+      view.rerender(<PixelSky options={() => bootSky(elapsed, true)} />);
+      expect(level(get())).toBeLessThan(full);
+      expect(engine).toHaveBeenCalledTimes(1);
+    } finally {
+      engine.mockRestore();
+    }
+  });
+
   test("a decorative canvas with nothing to read", () => {
     const { container } = render(
       <div>
@@ -202,6 +227,24 @@ describe("the sky's loop", () => {
     }
   });
 
+  test("what it draws over hears whether it holds still, to draw its own clock's things at one fixed moment", async () => {
+    for (const reduced of [true, false]) {
+      await new Promise((r) => setTimeout(r, 100));
+      const page = canvasPage({ width: 40, height: 40, reduced });
+      const seen: boolean[] = [];
+      const stop = startSky(page.canvas, () => ({ ...opts, after: (f) => void seen.push(f.still) }));
+      try {
+        page.frames(200);
+        expect(seen.length).toBeGreaterThan(0);
+        expect(new Set(seen)).toEqual(new Set([reduced]));
+      } finally {
+        stop();
+        page.frames(100);
+        page.close();
+      }
+    }
+  });
+
   test("moving: about 30 frames a second while on screen, none and no loop off screen", async () => {
     const page = await skyPage(false);
     try {
@@ -239,6 +282,20 @@ describe("the sky's loop", () => {
     }
   });
 
+  test("a new size draws at once, still or moving: the canvas it cleared is never painted blank until a next frame", async () => {
+    for (const reduced of [true, false]) {
+      const page = await skyPage(reduced);
+      try {
+        expect(page.image()?.w).toBe(10);
+        page.resize(80, 40);
+        expect(page.image()?.w).toBe(20);
+        expect(page.draws()).toBe(2);
+      } finally {
+        page.close();
+      }
+    }
+  });
+
   test("hidden and shown again before the observer called (a phone's width and back): on screen, so new options still draw", async () => {
     const page = await skyPage(true);
     try {
@@ -257,6 +314,25 @@ describe("the sky's loop", () => {
       page.frames(1000);
       expect(page.draws()).toBe(3);
     } finally {
+      page.close();
+    }
+  });
+
+  test("behind a full-screen menu: no motion, but asked again (a theme, redrawSkies), it draws that once", async () => {
+    const page = await skyPage(false);
+    const root = document.documentElement;
+    try {
+      page.frames(100);
+      root.dataset.menuOverlay = "";
+      page.frames(100);
+      const held = page.draws();
+      page.frames(1000);
+      expect(page.draws()).toBe(held);
+      redrawSkies();
+      page.frames(1000);
+      expect(page.draws()).toBe(held + 1);
+    } finally {
+      delete root.dataset.menuOverlay;
       page.close();
     }
   });
@@ -438,6 +514,57 @@ describe("pixel agents and what stands on the sky", () => {
         page.frames(100);
         page.close();
       }
+    }
+  });
+
+  /** A field that drifts with time: a sky's time shows in its pixels. */
+  const drift = { base: (u: number, _v: number, t: number) => (Math.sin(u * 9 + t) + 1) / 2, near: 0.5 };
+
+  test("with reduced motion a sky is the same picture on every load and at a new size, whatever else drew random numbers", async () => {
+    const load = async (others: number) => {
+      for (let i = 0; i < others; i++) Math.random();
+      const page = await faceSky(true, drift);
+      try {
+        const first = page.image()?.pixels;
+        for (let i = 0; i < others; i++) Math.random();
+        // Taller: room for more, placed from the sky's own numbers too.
+        page.resize(400, 320);
+        page.frames(200);
+        return [first, page.image()?.pixels];
+      } finally {
+        page.done();
+      }
+    };
+    const one = await load(3);
+    expect(one[0]?.length).toBe(100 * 60);
+    expect(one[1]?.length).toBe(100 * 80);
+    expect(await load(11)).toEqual(one);
+  });
+
+  test("still, a sky takes no number from Math.random; moving, it takes them as before and its field drifts", async () => {
+    const random = spyOn(Math, "random");
+    try {
+      const still = await faceSky(true, drift);
+      random.mockClear();
+      still.resize(400, 320);
+      redrawSkies();
+      still.frames(200);
+      expect(random).not.toHaveBeenCalled();
+      still.done();
+      random.mockClear();
+      random.mockImplementation(seeded(7));
+      const moving = await faceSky(false, drift);
+      try {
+        // Moving, every number comes from Math.random: a change in this count is a change in what a moving sky shows.
+        expect(random).toHaveBeenCalledTimes(904);
+        const before = moving.image()?.pixels;
+        moving.frames(500);
+        expect(moving.image()?.pixels).not.toEqual(before);
+      } finally {
+        moving.done();
+      }
+    } finally {
+      random.mockRestore();
     }
   });
 

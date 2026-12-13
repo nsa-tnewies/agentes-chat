@@ -5,7 +5,7 @@ setupDom();
 
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, ORG_ID, seedDm, seedState } from "./fake-api";
-import { moreItems, pickMore, renderApp, screen, settle } from "./render";
+import { moreItems, openChannelSettings, pickMore, renderApp, screen, settle } from "./render";
 
 afterEach(() => cleanup());
 
@@ -481,8 +481,8 @@ describe("Canal", () => {
     expect(done.classList.contains("rq--folded")).toBe(true);
     expect(done.querySelector(".rq__heading b")?.textContent).toBe("Fazer um merge");
     const answer = done.querySelector(".rq__result[data-tone='ok']") as HTMLElement;
-    expect(answer.querySelector(".rq__result-line")?.textContent).toMatch(/^Aprovado por você · \d{2}:\d{2}$/);
-    expect(answer.querySelector(".rq-done__mark[data-done]")).not.toBeNull();
+    expect(answer.querySelector(".rq__result-line")?.textContent).toMatch(/^Aprovado por você · (\d{2}:\d{2}|agora)$/);
+    expect(answer.querySelector(".rq__result-mark[data-done]")).not.toBeNull();
     // Nothing left to decide: only "Ver detalhes" stays, so what was approved can still be read, and the bar never
     // brings it back.
     const buttons = within(done).queryAllByRole("button");
@@ -572,7 +572,7 @@ describe("Canal", () => {
     expect(document.querySelector('[data-ask-id="ap-merge"]')).toBeNull();
     const expired = screen().getByRole("group", { name: "Pedido expirado" });
     expect(expired.textContent).toContain("Expirou");
-    expect(expired.querySelector(".rq-done__mark[data-done]")).toBeNull();
+    expect(expired.querySelector(".rq__result-mark[data-done]")).toBeNull();
   }, 15_000);
 
   test("a refused request keeps its title, who refused it in red, and the reason under it", async () => {
@@ -590,8 +590,8 @@ describe("Canal", () => {
     const line = screen().getByRole("group", { name: "Pedido recusado" });
     expect(line.querySelector(".rq__heading b")?.textContent).toBe("Fazer um merge");
     const result = line.querySelector(".rq__result[data-tone='danger']") as HTMLElement;
-    expect(result.querySelector(".rq__result-line")?.textContent).toMatch(/^Recusado por você · \d{2}:\d{2}$/);
-    expect(result.querySelector(".rq-done__mark[data-done]")).toBeNull();
+    expect(result.querySelector(".rq__result-line")?.textContent).toMatch(/^Recusado por você · (\d{2}:\d{2}|agora)$/);
+    expect(result.querySelector(".rq__result-mark[data-done]")).toBeNull();
     expect(result.querySelector(".rq__result-note")?.textContent).toBe("Motivo: Falta a revisão.");
     // Nothing to decide; what was refused still opens. Compared by their words: a failing match prints the elements,
     // which in this DOM runs the test out of memory.
@@ -609,8 +609,8 @@ describe("Canal", () => {
     expect(line.querySelector(".rq__heading b")?.textContent).toBe("Fazer um merge");
     // Quiet: no color of its own.
     const result = line.querySelector(".rq__result:not([data-tone])") as HTMLElement;
-    expect(result.querySelector(".rq__result-line")?.textContent).toMatch(/^Cancelado · \d{2}:\d{2}$/);
-    expect(result.querySelector(".rq-done__mark[data-done]")).toBeNull();
+    expect(result.querySelector(".rq__result-line")?.textContent).toMatch(/^Cancelado · (\d{2}:\d{2}|agora)$/);
+    expect(result.querySelector(".rq__result-mark[data-done]")).toBeNull();
   });
 
   test("not a member of a public channel: join instead of the composer", async () => {
@@ -627,13 +627,11 @@ describe("Canal", () => {
 
   test("channel details: agents and people in groups, no search on a short list", async () => {
     await open();
-    await act(async () =>
-      fireEvent.click(within(screen().getByRole("main")).getByRole("button", { name: "Configurações do canal" })),
-    );
+    await openChannelSettings();
     await settle(3);
     const dialog = screen().getByRole("dialog", { name: "#eng" });
-    // Who manages it lands on Visão geral (ADR 0134): its people and agents are under Membros.
-    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Membros" })));
+    // Who manages it lands on the channel's fields (ADR 0134): its people and agents are under the Membros row.
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: /^Membros/ })));
     await settle(2);
     expect(dialog.textContent).toContain("Agentes");
     expect(dialog.textContent).toContain("Pessoas");
@@ -715,9 +713,7 @@ describe("Canal", () => {
 
   test("admins edit the channel topic from the details", async () => {
     const { state } = await open();
-    await act(async () =>
-      fireEvent.click(within(screen().getByRole("main")).getByRole("button", { name: "Configurações do canal" })),
-    );
+    await openChannelSettings();
     await settle(3);
     const dialog = screen().getByRole("dialog", { name: "#eng" });
     await act(async () =>

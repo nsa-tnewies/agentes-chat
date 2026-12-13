@@ -10,6 +10,7 @@ import type {
   MachineTask,
   MemoryUpdate,
   Message,
+  RelayEvent,
   SecretRequest,
   ThreadInfo,
   VoiceDroppedEvent,
@@ -17,6 +18,7 @@ import type {
 import {
   ApiError,
   applyBrowserHandoff,
+  applyCallEvent,
   applyChannelEvent,
   applyCodeSessionEvent,
   applyComputerEvent,
@@ -56,6 +58,7 @@ import {
   cacheResolved,
   cacheTask,
   cacheTeamCard,
+  callRecapUpdateOf,
   catchUpChannel,
   consultSeeds,
   createBrowserLiveConnection,
@@ -108,6 +111,7 @@ import { formatPercent } from "@agenteschat/client/lib/format";
 import { type CopySlot, nextCopy } from "@agenteschat/client/lib/next-copy";
 import { isReturnLine } from "@agenteschat/client/lib/notices";
 import { nextMonthIso, usageWhen } from "@agenteschat/client/lib/plan-usage";
+import { hearRelay } from "@agenteschat/client/lib/relay";
 import { useSeat } from "@agenteschat/client/lib/seat-context";
 import { playSound, soundForEvent } from "@agenteschat/client/lib/sounds";
 import { playAgentReaction } from "@agenteschat/ui";
@@ -117,7 +121,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { checkAppVersion } from "@/lib/app-version";
-import { desktopNotice, inDesktopApp, thisMac } from "@/lib/desktop";
+import { desktopNotice, desktopRelays, inDesktopApp, thisMac } from "@/lib/desktop";
 import { feedIsland, island } from "@/lib/island";
 import { notificationAudience } from "@/lib/sounds";
 import { useToast } from "@/lib/toast";
@@ -421,7 +425,8 @@ interface RealtimeValue {
 
 const RealtimeContext = createContext<RealtimeValue | null>(null);
 
-const browserSocket: SocketFactory = (url) => new WebSocket(url) as unknown as ReturnType<SocketFactory>;
+const browserSocket: SocketFactory = (url, protocols) =>
+  new WebSocket(url, protocols) as unknown as ReturnType<SocketFactory>;
 
 /** Which WebSocket to open (tests provide a fake; the app uses the browser's). */
 export const SocketFactoryContext = createContext<SocketFactory>(browserSocket);
@@ -500,6 +505,28 @@ export function RealtimeProvider({
     });
     // Approvals I can decide arrive here even when I'm not in that channel (sidebar badge, Aprovações).
     const offUser = conn.onUserEvent((event) => {
+      // Who answered a sign-in through the computer, for the dialog that waits on it (ADR 0299).
+      hearRelay(event);
+      // In the desktop app: a sign-in through the computer I started anywhere (ADR 0299). The app listens for its
+      // return and says so, with this computer's name, to the screen that waits; "Open on" opens its page here.
+      if (desktopRelays() && event.type.startsWith("connector.relay.")) {
+        const relay = event as RelayEvent;
+        if (relay.type === "connector.relay.arm") {
+          void thisMac
+            .relayArm(relay.stateHash)
+            .then((here) => api.connectors.relayReady({ pendingId: relay.pendingId, ...here }))
+            .catch(() => {});
+        }
+        if (relay.type === "connector.relay.open") {
+          // Only the app it names answers (others get nothing back): opened, or its port taken (nothing opened).
+          void thisMac
+            .relayOpen(relay.stateHash, relay.authorizeUrl, relay.deviceId)
+            .then((here) =>
+              here?.deviceId ? api.connectors.relayReady({ pendingId: relay.pendingId, ...here }) : undefined,
+            )
+            .catch(() => {});
+        }
+      }
       if ((event.type === "approval.created" || event.type === "approval.decided") && "approval" in event) {
         cacheApproval(qc, orgId, event.approval);
         void qc.invalidateQueries({ queryKey: keys.approvals(orgId) });
@@ -566,6 +593,8 @@ export function RealtimeProvider({
       }
       // The Vault changed (ADR 0144, org broadcast): what this person may see of it refetches. Never a value.
       if (event.type === "vault.changed") void qc.invalidateQueries({ queryKey: keys.vault(orgId) });
+      // Plugins changed (ADR 0280): the list refetches; an open install polls on its own.
+      if (event.type === "plugins.changed") void qc.invalidateQueries({ queryKey: keys.pluginList(orgId) });
       // The board's columns changed (org broadcast): set them; a deleted column moved its tasks.
       if (event.type === "issue.columns" && "columns" in event && Array.isArray(event.columns)) {
         qc.setQueryData(keys.issueColumns(orgId), event.columns as IssueColumn[]);
@@ -751,6 +780,15 @@ export function applyThreadEvent(
   if (["created", "context", "moved", "returned", "deleted"].includes(event.change)) {
     void qc.invalidateQueries({ queryKey: ["org", orgId, "channel", event.channelId] });
   }
+  // A code session's conversations are its channel's threads (ADR 0215 §16): a new name (the thread's assessment
+  // wrote one), closing or opening one again changes its tabs. Only that session is read again.
+  if (["title", "closed", "reopened"].includes(event.change)) {
+    void qc.invalidateQueries({
+      queryKey: ["org", orgId, "code", "one"],
+      predicate: (q) =>
+        q.queryKey.length === 5 && (q.state.data as { channelId?: string } | undefined)?.channelId === event.channelId,
+    });
+  }
 }
 
 /**
@@ -861,6 +899,10 @@ export function useChannelRealtime(orgId: string, channelId: string, enabled: bo
       applyConversationEvent(qc, orgId, event, api);
       // Who is in one of the conversation's live files changed (ADR 0196 §5): its cards ask again.
       applyLiveEvent(qc, orgId, event);
+      // The conversation's call started, changed or ended (ADR 0297): the call lists ask again.
+      applyCallEvent(qc, orgId, event);
+      const recap = callRecapUpdateOf(event);
+      if (recap) cacheMessageMeta(qc, orgId, recap.channelId, recap.messageId, () => ({ callRecap: recap.recap }));
       if (event.type === "poll.updated") qc.setQueryData(keys.poll(orgId, event.poll.id), event.poll);
       if (event.type === "block.state") {
         const { block } = event;
@@ -1112,9 +1154,9 @@ const EMPTY_LIVE: BrowserLiveState = {
  * frames, who is in control, and why it can't be shown. Watches again when
  * the socket reconnects, and on `retry`. `sendInput` is for the person in control.
  * `maxFps`: the frames a second this view needs (`BROWSER_FPS.preview` for a small picture; none for the stream's
- * own rate), changed in place, never with a new watch (ADR 0040 §7.1).
+ * own rate), changed in place, never with a new watch (ADR 0040 §7.1). `open`: a closed browser opens for this view.
  */
-export function useBrowserLive(agentId: string, enabled = true, maxFps?: number) {
+export function useBrowserLive(agentId: string, enabled = true, maxFps?: number, open = false) {
   const { connection } = useRealtime();
   const [state, setState] = useState<BrowserLiveState>(EMPTY_LIVE);
   const liveRef = useRef<ReturnType<typeof createBrowserLiveConnection> | null>(null);
@@ -1123,6 +1165,8 @@ export function useBrowserLive(agentId: string, enabled = true, maxFps?: number)
   // The rate when the watch starts; a change later goes through `setMaxFps`.
   const fps = useRef(maxFps);
   fps.current = maxFps;
+  const opens = useRef(open);
+  opens.current = open;
   useEffect(() => {
     if (!connection || !enabled) return;
     setState(EMPTY_LIVE);
@@ -1132,6 +1176,7 @@ export function useBrowserLive(agentId: string, enabled = true, maxFps?: number)
       watcher: connection.browserWatcher,
       agentId,
       maxFps: fps.current,
+      open: opens.current,
       // An answer means the watch went through: an earlier refusal (too many browsers) no longer holds.
       onFrame: (frame) =>
         setState((s) => ({ ...s, frame, unavailable: null, ended: false, endedBy: null, error: null })),
@@ -1171,6 +1216,9 @@ export function useBrowserLive(agentId: string, enabled = true, maxFps?: number)
   useEffect(() => {
     liveRef.current?.setMaxFps(maxFps);
   }, [maxFps]);
+  useEffect(() => {
+    liveRef.current?.setOpen(open);
+  }, [open]);
   const sendInput = useCallback((events: BrowserInputEvent[]) => liveRef.current?.sendInput(events) ?? false, []);
   const retry = useCallback(() => liveRef.current?.retry(), []);
   /** The page's selection the next copy or cut keys sent bring back. */

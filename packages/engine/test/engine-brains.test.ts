@@ -475,15 +475,18 @@ test("a computer turn keeps where its time went: its checkouts' update, the CLI'
 test("a call of ours through the bridge counts once in a computer turn's tools, though the brain tells it too", async () => {
   f = await setup({ react: true });
   await computerAgent(f);
+  let gatewayMs = 0;
   const brain: Brain = {
     kind: "claude_code",
     async *run(turn, io) {
       const name = turn.tools.find((t) => t.name === "react")?.name ?? "";
       // The brain tells our call as it starts and ends, and the gateway writes its two steps around the same time.
       yield { type: "tool_started", id: "ours-1", name };
+      const from = Date.now();
       await addRunStep(f.db, { id: turn.runId, orgId: turn.orgId }, "tool_call", { toolUseId: "ours-1", name });
       await Bun.sleep(80);
       await addRunStep(f.db, { id: turn.runId, orgId: turn.orgId }, "tool_result", { toolUseId: "ours-1", name });
+      gatewayMs = Date.now() - from;
       yield { type: "tool_call", id: "ours-1", name, input: {}, executed: { content: "ok" } };
       io.phase?.(null);
       await Bun.sleep(200);
@@ -503,7 +506,9 @@ test("a call of ours through the bridge counts once in a computer turn's tools, 
   const model = claim?.stages.find((s) => s.stage === "model#1");
   const tools = model?.parts?.find((p) => p.stage === "tools")?.ms ?? 0;
   expect(tools).toBeGreaterThanOrEqual(75);
-  expect(tools).toBeLessThan(150);
+  // Once: within the gateway's own steps, however slow the machine ran them. Twice would add the brain's span, which
+  // holds the gateway's.
+  expect(tools).toBeLessThanOrEqual(gatewayMs + 1);
 });
 
 test("a computer brain that keeps doing real work between promises gets both continues, never the ask nudge", async () => {
@@ -1508,6 +1513,28 @@ test("Fast: the turn of a conversation asks for it; refused, the reply says it c
   await drainOutbox(f.db, handlers);
   expect(seen[1]?.speed).toBeUndefined();
   expect((await timeline(f)).at(-1)?.meta.speedFallback).toBeUndefined();
+});
+
+test("a runner that started a new session though resume was asked: the run records it as a context step", async () => {
+  f = await setup({});
+  await computerAgent(f, { brain: "codex" });
+  const { brain } = scriptedComputerBrain(() => [{ type: "session_fresh" }, { type: "done", text: "Respondi." }]);
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { codex: () => ({ ...brain, kind: "codex" }) },
+    machines: {
+      status: async (id) =>
+        statusOf(id, {
+          protocol: MACHINE_PROTOCOL_VERSION,
+          executors: { codex: { version: "codex-cli 0.166.0" }, detectedAt: new Date().toISOString() },
+        }),
+    },
+  });
+  await post(f, "@dev oi");
+  await drainOutbox(f.db, handlers);
+  expect((await timeline(f)).at(-1)?.body).toBe("Respondi.");
+  const steps = await f.db.select().from(schema.agentRunSteps);
+  expect(steps.some((s) => (s.data as { sessionFresh?: boolean }).sessionFresh === true)).toBe(true);
 });
 
 test("a file a computer brain's own tool made goes to the Drive and is a card on the reply", async () => {

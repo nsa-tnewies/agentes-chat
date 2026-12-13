@@ -742,7 +742,7 @@ describe("Rotinas: the form's two plain questions", () => {
 });
 
 describe("Approval cards: why, and asked while nobody watched", () => {
-  test("the request: the action, then the agent's why in its words, then the routine that asked", async () => {
+  test("the request: the agent's why in its words, then the action, then the routine that asked", async () => {
     const state = seedState();
     const first = state.approvals[0];
     if (first) {
@@ -755,13 +755,14 @@ describe("Approval cards: why, and asked while nobody watched", () => {
     // Where it came from is with the rest of the action, behind "Ver detalhes".
     await act(async () => fireEvent.click(within(group).getByRole("button", { name: "Ver detalhes" })));
     const text = group.textContent ?? "";
-    // The action first, as the card's head, then the agent's why, then the routine that asked (ADR 0273).
-    const action = text.indexOf("Fazer um merge");
+    // The agent's why first, as its message, then the action it asks for, then the routine that asked (ADR 0273;
+    // ADR 0277: the words before what they ask for).
     const why = text.indexOf("O PR #42 corrige o login");
+    const action = text.indexOf("Fazer um merge");
     const origin = text.indexOf("rotina «Revisar PRs»");
-    expect(action).toBeGreaterThan(-1);
-    expect(why).toBeGreaterThan(action);
-    expect(origin).toBeGreaterThan(why);
+    expect(why).toBeGreaterThan(-1);
+    expect(action).toBeGreaterThan(why);
+    expect(origin).toBeGreaterThan(action);
   });
 });
 
@@ -863,5 +864,39 @@ describe("Chat: what a routine found", () => {
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(router.state.location.search).toEqual({ m: "m-told" });
     expect(screen().queryByRole("dialog", { name: "Resumo da manhã" })).toBeNull();
+  });
+});
+
+describe("an agent's routines on its page", () => {
+  test("one on and waiting for its event says what starts it, never Pausada; a paused one says Pausada", async () => {
+    const r = withRoutines([
+      routine({
+        id: "rt-pr",
+        name: "Revisar PR aberto",
+        agentId: ADA_ID,
+        trigger: { type: "event", event: "github.pr_opened" },
+        nextRunAt: null,
+      }),
+      routine({
+        id: "rt-month",
+        name: "Relatório do mês",
+        agentId: ADA_ID,
+        active: false,
+        nextRunAt: null,
+        state: "paused",
+      }),
+    ]);
+    await renderApp(`/org/${ORG_ID}/agents/${ADA_ID}`, { api: r.api });
+    await settle(8);
+    const row = screen().getByRole("button", { name: "Rotinas" });
+    // One of them is on: the row says no "paused" for them all.
+    expect(row.textContent).not.toContain("pausada");
+    await act(async () => fireEvent.click(row));
+    await settle(2);
+    const dialog = screen().getByRole("dialog", { name: "Rotinas" });
+    const line = (name: string) => within(dialog).getByRole("link", { name }).closest("li") as HTMLElement;
+    expect(line("Revisar PR aberto").textContent).toContain("PR aberto no GitHub");
+    expect(line("Revisar PR aberto").textContent).not.toContain("pausada");
+    expect(line("Relatório do mês").textContent).toContain("pausada");
   });
 });

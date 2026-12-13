@@ -123,6 +123,7 @@ const KEPT = [
   "load_skill",
   "read_agent",
   "read_artifact",
+  "read_call_transcript",
   "read_conversation",
   "read_file",
   "read_skill_file",

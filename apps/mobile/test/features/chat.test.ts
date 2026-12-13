@@ -22,6 +22,7 @@ import {
   aboutFits,
   artifactsOf,
   awayRun,
+  blocksOf,
   buildRows,
   consultationsOf,
   eventLineOf,
@@ -49,6 +50,7 @@ import {
   reactionName,
   reactionPills,
   readMark,
+  readMessageAsOne,
   standsAlone,
   stoppableInLine,
   TABLE_COL_MAX,
@@ -169,6 +171,15 @@ describe("timeline", () => {
       hangsUnder(plain, false, [{ reaction: "+1", count: 1, userIds: ["joao"] }] as Message["reactions"], "me"),
     ]).toEqual([false, true, true, true]);
     expect(runAround("mid", true, true)).toBe("solo");
+  });
+
+  test("VoiceOver groups plain words and leaves a row's actions individually reachable", () => {
+    const plain = message({ id: "m", meta: {} });
+    expect(readMessageAsOne(plain, false, false)).toBe(true);
+    expect(readMessageAsOne(plain, true, false)).toBe(false);
+    expect(readMessageAsOne(plain, false, true)).toBe(false);
+    expect(readMessageAsOne({ ...plain, meta: { approvalId: "a" } }, false, false)).toBe(false);
+    expect(readMessageAsOne({ ...plain, body: "See https://example.com" }, false, false)).toBe(false);
   });
 
   test("my row takes its place in the run: one bubble shape, the time under the run's last", async () => {
@@ -607,8 +618,9 @@ describe("working line", () => {
     // small faces are the others.
     const lines = await source("features/chat/LiveRows.tsx");
     const line = lines.slice(lines.indexOf("export function WorkingLine("), lines.indexOf("type LinePiece"));
-    expect(line).toContain("const faces = barFaces(entries).filter((e) => e !== lead);");
-    expect(line).toContain("auraSize={LEAD_FACE}");
+    expect(line).toContain("const faces = talk ? [] : barFaces(entries).filter((e) => e !== lead);");
+    expect(line).toContain("const leadFace = talk ? TALK_FACE : LEAD_FACE;");
+    expect(line).toContain("auraSize={leadFace}");
     expect(line).not.toContain("PixelOrbit");
   });
 
@@ -637,7 +649,9 @@ describe("working line", () => {
     const line = lines.slice(lines.indexOf("export function WorkingLine("), lines.indexOf("type LinePiece"));
     expect(line).not.toContain("seeable");
     expect(line).toContain("const stopHere = stop?.runs ?? [];");
-    expect(line).toContain('<LineStop runs={stopHere} onStop={stop.onStop} place="word" />');
+    expect(line).toContain(
+      '<LineStop runs={stopHere} onStop={stop.onStop} place="word" variant={talk ? "small" : LINE_VARIANT} />',
+    );
     const screen = chatScreenSource();
     expect(screen).toContain("const busy = busyRuns.length > 0;");
     expect(screen).toContain("const working = useMemo<ComposerWorking | null>(() => (busy ? {} : null), [busy]);");
@@ -837,6 +851,10 @@ describe("markdown", () => {
     expect(blocks[3]).toMatchObject({ kind: "bullet", ordinal: "2" });
     expect(blocks[5]).toEqual({ kind: "code", lang: "ts", text: "const a = 1;" });
   });
+  test("blocks: consecutive quote lines are one quote, a bare > a paragraph break inside it", () => {
+    expect(blocksOf("> a\n>\n> b")).toEqual([{ kind: "quote", inline: [{ kind: "text", text: "a\n\nb" }] }]);
+    expect(blocksOf(">\n> só\n>\nDepois.").map((b) => b.kind)).toEqual(["quote", "paragraph"]);
+  });
   test("blocks: <details> is one collapsed block whose body stays Markdown; a fenced one is code (ADR 0147)", () => {
     const blocks = parseBlocks(
       "Falta dar acesso.\n<details>\n<summary>Detalhes</summary>\n\nO app recebeu `403`.\n```\n</details>\n```\n</details>\nPronto.",
@@ -978,6 +996,37 @@ describe("an agent's question (ask_user)", () => {
     expect(hidesBody(message({ id: "a2", author: { type: "agent", id: "dev" }, meta: { actionCard: connect } }))).toBe(
       false,
     );
+    // Why an agent gave no answer (`tellNoReply`): the message's words lead the Open card, never said twice.
+    const noReply = { kind: "open_page", forUserId: null, params: { page: "agent", agentId: "ada", why: "" } };
+    expect(
+      hidesBody(
+        message({
+          id: "a4",
+          author: { type: "agent", id: "lodi" },
+          body: "Your messages got no answer today.",
+          meta: { actionCard: noReply, bodyCode: "no_reply_mention_only" },
+        }),
+      ),
+    ).toBe(true);
+    // An Open card with its own line says it all: its fallback ("Open a screen") isn't printed above it.
+    const opens = { ...noReply, params: { page: "roles", why: "Os cargos." } };
+    expect(hidesBody(message({ id: "a5", author: { type: "agent", id: "lodi" }, meta: { actionCard: opens } }))).toBe(
+      true,
+    );
+    // A rule card asks its question whole, for one rule as for instructions that disagree.
+    const rule = (key: string) => ({
+      kind: "rule_choice",
+      forUserId: null,
+      proposalIds: ["p1"],
+      choices: [
+        { key, accept: ["p1"], agentIds: [] },
+        { key: key === "line" ? "line" : "just", accept: [], agentIds: ["ada"] },
+      ],
+    });
+    const ruleRow = (key: string) =>
+      message({ id: "a6", author: { type: "agent", id: "lodi" }, meta: { actionCard: rule(key) } });
+    expect(hidesBody(ruleRow("all"))).toBe(true);
+    expect(hidesBody(ruleRow("line"))).toBe(true);
     // A stretch's pause card says who stopped and why itself (ADR 0089).
     const paused = { kind: "stretch_paused", state: "paused", reason: "runs", limit: 50, agentIds: ["ada"] };
     expect(hidesBody(message({ id: "a3", author: { type: "agent", id: "dev" }, meta: { actionCard: paused } }))).toBe(

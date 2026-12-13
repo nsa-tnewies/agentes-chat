@@ -15,6 +15,7 @@ import type {
 import { createsRoutinesFor } from "@agenteschat/client/lib/audience";
 import { githubFilterOf, isGitHubPrEvent, sameGitHubFilter } from "@agenteschat/client/lib/routine-github";
 import { pausedFix, type RoutineFix, type RunStatus, runPixels } from "@agenteschat/client/lib/routine-view";
+import { zoneOf } from "@agenteschat/client/lib/routines";
 import type { IconName } from "@/ui";
 import { defaultRule, fromApiRule, onceAt, onceRule, type RecurrenceRule, toApiRule } from "./rule";
 
@@ -240,6 +241,7 @@ export type NextLine =
 export function nextLine(
   r: Pick<Routine, "state" | "trigger" | "active" | "lastRun" | "recentRuns" | "nextRunAt">,
   now: Date,
+  listed?: readonly string[],
 ): NextLine {
   if (isRunning(r)) return { kind: "running" };
   if (hasFired(r)) return r.lastRun ? { kind: "fired", at: r.lastRun.at } : { kind: "canceled" };
@@ -250,11 +252,14 @@ export function nextLine(
     return { kind: kind === "email" || kind === "webhook" ? kind : "event", week };
   }
   if (!r.nextRunAt) return { kind: "none" };
-  const ms = new Date(r.nextRunAt).getTime() - now.getTime();
+  const next = Date.parse(r.nextRunAt);
+  const ms = next - now.getTime();
   if (ms <= 60_000) return { kind: "soon" };
   if (ms < 3_600_000) return { kind: "minutes", minutes: Math.floor(ms / 60_000) };
   if (ms < 20 * 3_600_000)
     return { kind: "hours", h: Math.floor(ms / 3_600_000), m: Math.floor((ms % 3_600_000) / 60_000) };
+  // The detail screen already lists its dated runs. Relative countdowns and live statuses still add information.
+  if (listed?.some((iso) => Date.parse(iso) === next)) return { kind: "none" };
   return { kind: "at", iso: r.nextRunAt };
 }
 
@@ -314,19 +319,43 @@ export function futureRuns(
 export const horizonPos = (d: Date | string, from: Date, to: Date) =>
   (new Date(d).getTime() - from.getTime()) / (to.getTime() - from.getTime());
 
-/** The scale's ticks every three hours on this phone's clock (a midnight says the day), off the edges and "now". */
-export function horizonTicks(from: Date, to: Date, now: Date): { at: Date; day: boolean; pos: number }[] {
+/**
+ * The scale's ticks every `every` hours (three by default) on this phone's clock (a midnight says the day), off the
+ * edges and "now".
+ */
+export function horizonTicks(
+  from: Date,
+  to: Date,
+  now: Date,
+  every = 3,
+  labelShare = 0,
+): { at: Date; day: boolean; pos: number }[] {
   const out: { at: Date; day: boolean; pos: number }[] = [];
   const first = new Date(from);
   first.setMinutes(0, 0, 0);
-  first.setHours(Math.ceil(first.getHours() / 3) * 3);
-  for (let d = new Date(first); d <= to; d = new Date(d.getTime() + 3 * 3_600_000)) {
+  first.setHours(Math.ceil(first.getHours() / every) * every);
+  for (let d = new Date(first); d <= to; d = new Date(d.getTime() + every * 3_600_000)) {
     const pos = horizonPos(d, from, to);
     if (pos < 0.03 || pos > 0.97 || Math.abs(d.getTime() - now.getTime()) < 1.2 * 3_600_000) continue;
-    out.push({ at: d, day: d.getHours() === 0, pos });
+    // Keep complete labels inside the scale. When two won't fit, prefer the change of day.
+    if (pos < labelShare / 2 || pos > 1 - labelShare / 2) continue;
+    const day = d.getHours() === 0;
+    const last = out.at(-1);
+    if (last && pos - last.pos < labelShare) {
+      if (!day) continue;
+      out.pop();
+    }
+    out.push({ at: d, day, pos });
   }
   return out;
 }
+
+/**
+ * The scale's step in hours for a track `track` points wide: the fewest of 3, 6 or 12 that keep each tick's label
+ * (`room` points) clear of the next ("12:00 PM" ran into "3:00 PM" on a phone).
+ */
+export const tickHours = (track: number, from: Date, to: Date, room: number): number =>
+  [3, 6, 12].find((h) => (track * h * 3_600_000) / (to.getTime() - from.getTime()) >= room) ?? 24;
 
 /** How many agents the horizon shows before "Mostrar todos" (the web's five, one fewer on a phone's height). */
 export const HORIZON_AGENTS = 4;
@@ -480,9 +509,7 @@ const connectorTrigger = (c: ConnectorDraft) => ({
 /** The phrase the routine was written with, as the person wrote it (made with the web's picker, or new: none). */
 export const phraseOf = (r: Routine | undefined) => (r?.trigger.type === "schedule" ? (r.trigger.phrase ?? "") : "");
 
-/** The zone a routine runs in ("" for one started by an event, an email or a webhook call). */
-export const zoneOf = (r: Routine | undefined) =>
-  r && (r.trigger.type === "schedule" || r.trigger.type === "once") ? r.trigger.timezone || "UTC" : "";
+export { zoneOf };
 
 export const isUtc = (z: string) => z === "UTC" || z === "Etc/UTC";
 

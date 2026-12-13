@@ -24,6 +24,8 @@ import { monthStartUtc } from "./usage";
  * - `platformUsdPerMonth`: what the platform's own AI (Jev) may cost for the workspace in a UTC calendar month.
  * - `connectorUsdPerMonth`: what vendors that bill this server per call (X) may charge for the workspace in a UTC
  *   calendar month, as estimated from their price lists (`connectorSpendThisMonth`).
+ * - `biggerComputer`: not a limit, the computer another plan gives, offered while agents wait for room on this one;
+ *   null: none to offer.
  */
 export interface OrgLimits {
   members: number | null;
@@ -33,6 +35,12 @@ export interface OrgLimits {
   uploadBytesPerDay: number | null;
   platformUsdPerMonth: number | null;
   connectorUsdPerMonth: number | null;
+  biggerComputer: BiggerComputer | null;
+}
+
+export interface BiggerComputer {
+  cpus: number;
+  memoryGb: number;
 }
 
 const {
@@ -56,6 +64,7 @@ const LIMIT_COLUMNS = {
   uploadBytesPerDay: organizations.limitUploadBytesPerDay,
   platformNanoUsd: organizations.limitPlatformNanoUsd,
   connectorNanoUsd: organizations.limitConnectorNanoUsd,
+  biggerComputer: organizations.limitBiggerComputer,
   updatedAt: organizations.limitsUpdatedAt,
 };
 
@@ -67,6 +76,7 @@ const limitsOf = (row: {
   uploadBytesPerDay: number | null;
   platformNanoUsd: number | null;
   connectorNanoUsd: number | null;
+  biggerComputer: BiggerComputer | null;
   updatedAt: Date | null;
 }) => ({
   members: row.members,
@@ -76,6 +86,7 @@ const limitsOf = (row: {
   uploadBytesPerDay: row.uploadBytesPerDay,
   platformUsdPerMonth: row.platformNanoUsd === null ? null : row.platformNanoUsd / NANO_PER_USD,
   connectorUsdPerMonth: row.connectorNanoUsd === null ? null : row.connectorNanoUsd / NANO_PER_USD,
+  biggerComputer: row.biggerComputer,
   updatedAt: row.updatedAt,
 });
 
@@ -92,6 +103,7 @@ export async function getOrgLimits(db: Executor, orgId: string): Promise<OrgLimi
         uploadBytesPerDay: null,
         platformUsdPerMonth: null,
         connectorUsdPerMonth: null,
+        biggerComputer: null,
         updatedAt: null,
       };
 }
@@ -104,11 +116,15 @@ export async function getOrgLimits(db: Executor, orgId: string): Promise<OrgLimi
 export async function setOrgLimits(
   db: Database,
   orgId: string,
-  limits: Omit<OrgLimits, "connectorUsdPerMonth"> & { connectorUsdPerMonth?: number | null },
+  limits: Omit<OrgLimits, "connectorUsdPerMonth" | "biggerComputer"> & {
+    connectorUsdPerMonth?: number | null;
+    biggerComputer?: BiggerComputer | null;
+  },
 ): Promise<(OrgLimits & { updatedAt: Date | null }) | null> {
   const nanoOf = (usd: number | null | undefined) => (usd == null ? null : Math.round(usd * NANO_PER_USD));
   const nanoUsd = nanoOf(limits.platformUsdPerMonth);
   const connectorNano = nanoOf(limits.connectorUsdPerMonth);
+  const bigger = limits.biggerComputer ?? null;
   const row = await db.transaction(async (tx) => {
     // The lock a join takes: a member joining meanwhile is either among those synced here or reads the new payer.
     await lockOrgMembers(tx, orgId);
@@ -127,13 +143,15 @@ export async function setOrgLimits(
         limitUploadBytesPerDay: limits.uploadBytesPerDay,
         limitPlatformNanoUsd: nanoUsd,
         limitConnectorNanoUsd: connectorNano,
+        limitBiggerComputer: bigger,
         // The right side of SET reads the row as it was.
         limitsUpdatedAt: sql`case when (${organizations.limitMembers}, ${organizations.limitMembersMax},
         ${organizations.payerUserId}, ${organizations.limitStorageBytes}, ${organizations.limitUploadBytesPerDay},
-        ${organizations.limitPlatformNanoUsd}, ${organizations.limitConnectorNanoUsd})
+        ${organizations.limitPlatformNanoUsd}, ${organizations.limitConnectorNanoUsd},
+        ${organizations.limitBiggerComputer})
         is not distinct from (${limits.members}::integer, ${limits.membersMax}::integer, ${limits.payerUserId}::text,
         ${limits.storageBytes}::bigint, ${limits.uploadBytesPerDay}::bigint, ${nanoUsd}::bigint,
-        ${connectorNano}::bigint)
+        ${connectorNano}::bigint, ${bigger === null ? null : JSON.stringify(bigger)}::jsonb)
         then ${organizations.limitsUpdatedAt} else now() end`,
       })
       .where(eq(organizations.id, orgId))
@@ -446,5 +464,6 @@ export async function orgLimitsView(db: Database, actorId: string, orgId: string
     storage: { usedBytes: usage.usedBytes, limitBytes: limits.storageBytes, ownStorage },
     uploads: { usedBytes24h: usage.uploadBytes24h, limitBytesPerDay: limits.uploadBytesPerDay },
     connectors: { usedUsd: connectorUsd, limitUsd: limits.connectorUsdPerMonth },
+    biggerComputer: limits.biggerComputer,
   };
 }

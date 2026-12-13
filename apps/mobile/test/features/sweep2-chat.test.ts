@@ -25,7 +25,7 @@ describe("no screen or sheet of the conversation opens with the keyboard up", ()
     const search = src("features/search/ConversationSearch.tsx");
     expect(search).not.toContain("autoFocus");
     // Picking an operator still puts the caret back in the field: that is an answer to a tap in the sheet.
-    expect(search).toContain("field.current?.focus();");
+    expect(search).toContain("focusSearchField(field.current);");
   });
 });
 
@@ -126,8 +126,6 @@ describe("the kit's presses and rulers", () => {
 describe("a field's return key goes on", () => {
   test("a secret request's field, its only one, sends on the return key", () => {
     const card = src("features/chat/SecretCard.tsx");
-    // No username field on the card any more (ADR 0273): the secret's own field is the last one.
-    expect(card).not.toContain("value={username}");
     expect(card).toMatch(/returnKeyType="send"/);
   });
 });

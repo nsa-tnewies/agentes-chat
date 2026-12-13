@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { TeamScene } from "@/components/arrival/TeamScene";
+import { FootNote } from "@/components/FootNote";
 import { useOrg } from "@/components/org-context";
 import { BrainLine } from "@/pages/agent/brain/pieces";
 import { AiChoiceFields, rowOfChoice } from "./AiChoice";
@@ -148,7 +149,11 @@ function Body({
                 : {})}
               onManage={() => {
                 onClose();
-                void navigate({ to: "/org/$orgId/settings/$section", params: { orgId: org.id, section: "usage" } });
+                void navigate({
+                  to: "/org/$orgId/settings/$section",
+                  params: { orgId: org.id, section: "usage" },
+                  search: { tab: "accounts" },
+                });
               }}
             />
             {links.length > 0 && (
@@ -166,15 +171,7 @@ function Body({
             )}
           </DialogBody>
         </div>
-        <DialogFooter
-          className="bd-foot"
-          note={
-            <span className="ac-iconline">
-              <Icon name="info" />
-              <span>{note}</span>
-            </span>
-          }
-        >
+        <DialogFooter className="bd-foot" note={<FootNote>{note}</FootNote>}>
           <Button variant="primary" onClick={onClose}>
             {t("agentPage.work.brain.v2.finish")}
           </Button>
