@@ -14,7 +14,8 @@ migrations, env vars, i18n, ADRs). This file covers only how our team works in t
 | Branch | What it is | Who writes |
 | --- | --- | --- |
 | `team/main` | The upstream release we run, plus our commits. The default branch | Pull requests only |
-| `feat/<topic>` | One change, from `team/main` | People and agents |
+| `feat/<topic>` | One change, from `team/main` | People |
+| `agentes/<agent>/<topic>` | One change by an agent, from `team/main` (the server lets an agent push only under its own name) | Agents |
 | `sync/<tag>` | Adopting an upstream release (`.team/sync`) | Whoever adopts it |
 | `upstream/<topic>` | A change offered upstream, from upstream's `main` | A person (see below) |
 
@@ -51,7 +52,7 @@ or key.
 ## Agents
 
 Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
-push `feat/*` branches and open pull requests; the rules keep them off `team/main`, and a person approves every
+push `agentes/<agent>/*` branches and open pull requests; the rules keep them off `team/main`, and a person approves every
 merge. They don't release or deploy: neither is done in this repository (below), and deploys stay with the server's
 operator. They never edit `team/main`. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
 anyone's own Mac.
