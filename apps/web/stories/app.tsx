@@ -1,4 +1,4 @@
-import type { ApiClient } from "@agenteschat/client";
+import type { ApiClient, SocketFactory } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { shownWhole } from "@agenteschat/client/lib/message-length";
 import { isAppLocale } from "@agenteschat/i18n/locale";
@@ -14,6 +14,8 @@ import { routeTree } from "@/routeTree.gen";
 import { createFakeApi, type FakeState, fakeLiveOf, NOW, seedState } from "../test/fake-api";
 import { createFakeAuth } from "../test/fake-auth";
 import { FakeSocket, fakeSockets } from "../test/fake-socket";
+import { fakeCallMedia } from "../test/fakes/calls";
+import { withAgentScreen } from "./agent-screen";
 import { type DesktopApp, openInDesktopApp } from "./desktop";
 import { englishAnswers, inEnglish } from "./english";
 import { forgetStorage } from "./fresh";
@@ -34,6 +36,8 @@ type ScreenOptions = {
   play?: StoryObj["play"];
   /** The story pictures the root's crash or not-found screen: any other story that lands on one fails. */
   notice?: boolean;
+  /** Agents' desktops show a still picture (`agent-screen.ts`); without it their sockets never answer. */
+  agentScreen?: boolean;
   /** The page inside the desktop app's main window (`desktop.ts`), on a Mac with `{}`. */
   desktop?: DesktopApp;
 };
@@ -109,27 +113,41 @@ async function startApp(path: string, options: ScreenOptions, globals: StoryCont
   queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
   // The fake server is always reachable: every socket opens at once (a live file's goes to the fake live server).
   const sockets = fakeSockets({ live: fakeLiveOf.get(api)?.server });
+  const opened: SocketFactory = (url) => {
+    const socket = sockets.factory(url);
+    if (socket instanceof FakeSocket) queueMicrotask(() => socket.open());
+    return socket;
+  };
   const services: AppServices = {
     api,
     auth: createFakeAuth().auth,
     queryClient,
     i18n,
     toasts,
-    createSocket: (url) => {
-      const socket = sockets.factory(url);
-      if (socket instanceof FakeSocket) queueMicrotask(() => socket.open());
-      return socket;
-    },
+    createSocket: options.agentScreen ? withAgentScreen(opened) : opened,
+    connectCall: fakeCallMedia(api),
   };
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { queryClient, api },
   });
-  return { services, router };
+  return { services, router, sockets };
 }
 
 type App = Awaited<ReturnType<typeof startApp>>;
+
+/** The server sends this tab an event for me or the workspace (a call ringing me), as its socket would. */
+export function serverSays(context: { loaded: Record<string, unknown> }, scope: "user" | "org", event: unknown) {
+  const { sockets } = context.loaded.app as App;
+  for (const socket of sockets.sockets)
+    if (socket.url.includes("/api/ws")) socket.push({ type: "event", scope, event });
+}
+
+/** Goes to another page of the app, as the sidebar would where it is open (a phone's is closed). */
+export async function goTo(context: { loaded: Record<string, unknown> }, path: string) {
+  await (context.loaded.app as App).router.navigate({ to: path });
+}
 
 const frame = () => new Promise((ok) => requestAnimationFrame(ok));
 // Taken before any story runs: a story may stop `performance.now` to hold its skies still.

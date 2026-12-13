@@ -34,7 +34,7 @@ import { newerBlockState, stateChanges, stateForPage } from "../lib/blocks";
 import type { ChatPrefs } from "../lib/chat-look";
 import type { ChoiceAnswer } from "../lib/choices";
 import { newerSetup } from "../lib/computer";
-import { CONSULT_CONVERSATION_POLL_MS, CONSULT_GROUP_POLL_MS, exchangeIds } from "../lib/consult-group";
+import { CONSULT_CONVERSATION_POLL_MS, CONSULT_GROUP_POLL_MS } from "../lib/consult-group";
 import { forPeople } from "../lib/consultations";
 import {
   PHONE_LOOK_MS,
@@ -74,7 +74,9 @@ import { recentConversations } from "../lib/recent";
 import { replyOf } from "../lib/reply";
 import { firstVisitOf, teamAnswered } from "../lib/right-hand";
 import { type LodiPrefs, type LodiPrefsPatch, legacyPatch } from "../lib/right-hand-prefs";
+import type { RoutineRunRef } from "../lib/routine-run-line";
 import { usagePauseRefetchMs } from "../lib/routine-view";
+import { zoneOf } from "../lib/routines";
 import { withRead } from "../lib/seen";
 import {
   knownToolOrder,
@@ -215,7 +217,6 @@ import type {
   NotificationCount,
   NotificationEvent,
   NotificationFilter,
-  Organization,
   OrgRoles,
   OrgSettings,
   OrgSummary,
@@ -240,7 +241,6 @@ import type {
   RoutinePatch,
   RowHolders,
   S3Input,
-  SandboxSettingsInput,
   SearchFilterInput,
   SearchKind,
   SeriesScope,
@@ -267,13 +267,13 @@ import type {
   Team,
   TeamProposalCard,
   ThreadAction,
-  ThreadCreateInput,
   ThreadFilters,
   ThreadInfo,
   ThreadPage,
   ThreadPatch,
   ToolDecision,
   UnreadEvent,
+  UsageOverviewPeriod,
   WebhookProvider,
   WebhookSetup,
   WifiPairing,
@@ -593,6 +593,16 @@ function onQueryEvent(cache: QueryCache, hash: string, types: readonly QueryEven
 }
 export const useAuthConfig = () => useQuery(authConfigQuery(useApi()));
 
+/** Who I am to the support chat (`AuthConfig.supportChat`), read once per session: it only changes with who I am. */
+export function useSupportChatIdentity() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.supportChatIdentity,
+    queryFn: () => api.account.supportChatIdentity(),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
 /** When this app started: a `me` from before it is the device's snapshot (`snapshot.ts`), not the server's answer. */
 const STARTED_AT = Date.now();
 
@@ -668,10 +678,12 @@ function useSurfaceLinkMutation<T, R>(run: (input: T) => Promise<R>) {
   });
 }
 
-/** "This is me": the pending link becomes active. */
+/** "This is me": the pending link becomes active. `digits`: the two the surface's chat shows, for a link asked for there. */
 export function useConfirmSurfaceLink() {
   const api = useApi();
-  return useSurfaceLinkMutation((linkId: string) => api.surfaces.confirm(linkId));
+  return useSurfaceLinkMutation((input: { linkId: string; digits?: string }) =>
+    api.surfaces.confirm(input.linkId, input.digits),
+  );
 }
 
 /** Cancels a pending link or unlinks an active one. */
@@ -680,64 +692,20 @@ export function useRemoveSurfaceLink() {
   return useSurfaceLinkMutation((linkId: string) => api.surfaces.remove(linkId));
 }
 
+/** Chooses the workspace my link on the surface answers in; the links are read again after. */
+export function useSetSurfaceWorkspace() {
+  const api = useApi();
+  return useSurfaceLinkMutation((input: { linkId: string; orgId: string }) =>
+    api.surfaces.setWorkspace(input.linkId, input.orgId),
+  );
+}
+
 /** Changes my unread nudge on the surface (ADR 0234); the links are read again after. */
 export function useSetSurfaceNudge() {
   const api = useApi();
   return useSurfaceLinkMutation((input: { linkId: string } & Partial<SurfaceNudge>) => {
     const { linkId, ...nudge } = input;
     return api.surfaces.setNudge(linkId, nudge);
-  });
-}
-
-/** Chooses my PIN in the app (ADR 0226), the signed-in session being what lets it. */
-export function useSetSurfacePin() {
-  const api = useApi();
-  return useSurfaceLinkMutation((input: { linkId: string; pin: string }) =>
-    api.surfaces.setPin(input.linkId, input.pin),
-  );
-}
-
-/**
- * A page the surface linked to (ADR 0226), opened once by its token. Read again only when the person comes back to it
- * while it waits on a PIN chosen elsewhere (the app, or the emailed link).
- */
-export function useSurfacePage(token: string | undefined) {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["surface-page", token ?? ""],
-    queryFn: () => api.surfaces.openPage(token ?? ""),
-    enabled: Boolean(token),
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: (q) => (q.state.data && !q.state.data.pin.set ? "always" : false),
-    meta: { quiet: true },
-  });
-}
-
-/** Approve with the PIN, or refuse, on that page: the answer is the page as it is now. */
-export function useDecideSurfacePage(token: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { decision: "approve" | "refuse"; pin?: string }) =>
-      api.surfaces.decidePage(token, input.decision, input.pin),
-    meta: { silent: true },
-    onSuccess: (page) => qc.setQueryData(["surface-page", token], page),
-  });
-}
-
-/** "Email me a link" (no PIN yet) or "Forgot your PIN?": a link to choose it, to the account's verified address. */
-export function useEmailSurfacePin(token: string) {
-  const api = useApi();
-  return useMutation({ mutationFn: () => api.surfaces.emailPin(token), meta: { silent: true } });
-}
-
-/** The PIN email's link chooses the PIN; works signed out. */
-export function usePinFromEmail() {
-  const api = useApi();
-  return useMutation({
-    mutationFn: (input: { token: string; pin: string }) => api.surfaces.pinFromEmail(input.token, input.pin),
-    meta: { silent: true },
   });
 }
 
@@ -916,15 +884,6 @@ export const useWebPushKey = (enabled = true) => {
   return useQuery({ queryKey: keys.webPushKey, queryFn: () => api.push.webKey(), enabled, staleTime: 60 * 60_000 });
 };
 
-export function useCreateOrganization() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { name: string; context?: string }) => api.orgs.create(input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
-  });
-}
-
 /** How often `useClosingMe` asks `GET /me` again: no event says that a deletion was undone. */
 export const CLOSING_POLL_MS = 30_000;
 
@@ -1026,33 +985,6 @@ export function usePlanMove(orgId: string) {
 }
 export type PlanMove = ReturnType<typeof usePlanMove>;
 
-export function useUpdateOrganization(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { name?: string; context?: string }) => api.orgs.update(orgId, input),
-    // The name and context show at once; the reads below bring back what the server kept.
-    ...optimistic(qc, ({ name, context }: { name?: string; context?: string }) => [
-      edit<Organization>([...keys.org(orgId), "detail"], (org) => ({
-        ...org,
-        ...(name !== undefined ? { name } : {}),
-        ...(context !== undefined ? { context } : {}),
-      })),
-      ...(name !== undefined
-        ? [
-            edit<Me | null>(keys.me, (me) =>
-              me ? { ...me, organizations: me.organizations.map((o) => (o.id === orgId ? { ...o, name } : o)) } : me,
-            ),
-          ]
-        : []),
-    ]),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.org(orgId) });
-      void qc.invalidateQueries({ queryKey: keys.me });
-    },
-  });
-}
-
 // ── Organization ────────────────────────────────────────────────────────────
 
 /** The workspace's accent color (admins, ADR 0193): `GET /me` carries it to every app, this one at once. */
@@ -1069,11 +1001,6 @@ export function useSetOrgAccent(orgId: string) {
     },
   });
 }
-
-export const useOrganization = (orgId: string) => {
-  const api = useApi();
-  return useQuery({ queryKey: [...keys.org(orgId), "detail"], queryFn: () => api.orgs.get(orgId) });
-};
 
 export const membersQuery = (api: ApiClient, orgId: string) =>
   queryOptions({
@@ -1284,15 +1211,6 @@ export const useInvitations = (orgId: string, enabled = true) => {
   const api = useApi();
   return useQuery({ queryKey: keys.invitations(orgId), queryFn: () => api.orgs.invitations(orgId), enabled });
 };
-
-export function useInvite(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { email: string; role?: Role; roleIds?: string[] }) => api.orgs.invite(orgId, input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.invitations(orgId) }),
-  });
-}
 
 export function useRevokeInvitation(orgId: string) {
   const api = useApi();
@@ -1648,16 +1566,6 @@ export function useFirstDeliveryRow(orgId: string, enabled = true) {
   });
 }
 
-/** Arms my first delivery as I leave the agent's step, for that agent (or one brought from another app). */
-export function useKeepFirstDelivery(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (agentId: string) => api.firstAgents.keepDelivery(orgId, agentId),
-    onSuccess: (delivery) => qc.setQueryData(keys.firstDelivery(orgId), delivery),
-  });
-}
-
 /** The routine a proposal came with, once its agent is where it reports (the card's "Criar a rotina"). */
 export function useCreateProposedRoutine(orgId: string) {
   const api = useApi();
@@ -1722,6 +1630,8 @@ function agentPatchOf(input: Partial<AgentInput>, agent: Agent): Partial<Agent> 
   if (input.editors !== undefined) patch.editors = input.editors;
   if (input.appearance !== undefined) patch.appearance = { ...agent.appearance, ...input.appearance };
   if (input.mediaReplies !== undefined) patch.mediaReplies = input.mediaReplies;
+  if (input.voiceId !== undefined) patch.voiceId = input.voiceId;
+  if (input.callLook !== undefined) patch.callLook = input.callLook;
   if (input.brakes !== undefined) patch.brakes = { ...BRAKES_DEFAULTS, ...agent.brakes, ...input.brakes };
   // Null follows the workspace's level again: which one that is, the answer says.
   if (input.approvalsLevel) {
@@ -1809,15 +1719,11 @@ export function useWidenAudience(orgId: string, agentId: string) {
       ask: (m: ForeignMailbox[]) => Promise<boolean>;
     }) => {
       for (let tries = 1; ; tries++) {
-        const mailboxes = await api.agents.mailLoss(orgId, agentId, audience).catch((e: unknown) => {
-          // An older server without the check: nothing to ask, as before it.
-          if (e instanceof ApiError && e.status === 404) return null;
-          throw e;
-        });
-        if (!(await ask(mailboxes ?? []))) return null;
-        const mailLossSeen = mailboxes?.map((m) => m.accountId);
+        const mailboxes = await api.agents.mailLoss(orgId, agentId, audience);
+        if (!(await ask(mailboxes))) return null;
+        const mailLossSeen = mailboxes.map((m) => m.accountId);
         try {
-          return await api.agents.update(orgId, agentId, { audience, ...(mailLossSeen ? { mailLossSeen } : {}) });
+          return await api.agents.update(orgId, agentId, { audience, mailLossSeen });
         } catch (e) {
           if (!(e instanceof ApiError && e.code === "agent.mail_loss_changed") || tries >= 3) throw e;
         }
@@ -1839,12 +1745,18 @@ export function useWidenAudience(orgId: string, agentId: string) {
 }
 
 /** `silent`: the caller shows a failure itself (a refused key, in its dialog with the way to fix it). */
-export function useAddCredential(orgId: string, silent = false) {
+export function useAddCredential(
+  orgId: string,
+  silent = false,
+  /** Where the key is saved instead of the app's own routes (a page opened from the outside chat). */
+  agents?: Pick<ApiClient["agents"], "addCredential">,
+) {
   const api = useApi();
   const qc = useQueryClient();
+  const calls = agents ?? api.agents;
   return useMutation({
     meta: { silent },
-    mutationFn: (input: Parameters<ApiClient["agents"]["addCredential"]>[1]) => api.agents.addCredential(orgId, input),
+    mutationFn: (input: Parameters<ApiClient["agents"]["addCredential"]>[1]) => calls.addCredential(orgId, input),
     onSuccess: () => {
       // An OpenRouter key brings its models into the pickers.
       void qc.invalidateQueries({ queryKey: keys.models });
@@ -1854,11 +1766,15 @@ export function useAddCredential(orgId: string, silent = false) {
 }
 
 /** What an endpoint lists before it is saved (ADR 0146). */
-export function useEndpointModels(orgId: string) {
+export function useEndpointModels(
+  orgId: string,
+  /** Where the endpoint is read instead of the app's own routes (a page opened from the outside chat). */
+  agents?: Pick<ApiClient["agents"], "endpointModels">,
+) {
   const api = useApi();
+  const calls = agents ?? api.agents;
   return useMutation({
-    mutationFn: (input: Parameters<ApiClient["agents"]["endpointModels"]>[1]) =>
-      api.agents.endpointModels(orgId, input),
+    mutationFn: (input: Parameters<ApiClient["agents"]["endpointModels"]>[1]) => calls.endpointModels(orgId, input),
   });
 }
 
@@ -3758,8 +3674,41 @@ export function useConnectWithKey(orgId: string) {
 export function useStartOAuth(orgId: string) {
   const api = useApi();
   return useMutation({
-    mutationFn: ({ connector, returnTo, personal }: { connector: string; returnTo: string; personal?: boolean }) =>
-      api.connectors.startOAuth(orgId, connector, { returnTo, ...(personal ? { personal } : {}) }),
+    mutationFn: ({
+      connector,
+      returnTo,
+      personal,
+      viaComputer,
+    }: {
+      connector: string;
+      returnTo: string;
+      personal?: boolean;
+      viaComputer?: boolean;
+    }) =>
+      api.connectors.startOAuth(orgId, connector, {
+        returnTo,
+        ...(personal ? { personal } : {}),
+        ...(viaComputer ? { viaComputer } : {}),
+      }),
+  });
+}
+
+/** A sign-in through the computer told to the person's desktop apps again (one opened since it started, ADR 0299). */
+export function useRelayArm(orgId: string) {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (pendingId: string) => api.connectors.relayArm(orgId, pendingId),
+    meta: { silent: true },
+  });
+}
+
+/** "Open on {{device}}": a sign-in through the computer opens on the desktop app that answered (ADR 0299). */
+export function useRelayOpen(orgId: string) {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (input: { pendingId: string; authorizeUrl: string; deviceId: string }) =>
+      api.connectors.relayOpen(orgId, input),
+    meta: { silent: true },
   });
 }
 
@@ -3830,7 +3779,7 @@ export function useCompleteOAuth(orgId: string) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { state: string; code: string }) => api.connectors.completeOAuth(orgId, input),
+    mutationFn: (input: { state: string; code: string; iss?: string }) => api.connectors.completeOAuth(orgId, input),
     // Its callers say why it failed in words of their own (oauthReturnText on the web), once.
     meta: { silent: true },
     // It may finish a catalog connection or a server connected by address (their own list), every agent's.
@@ -4654,16 +4603,6 @@ export function useUpdateInvitation(orgId: string) {
   });
 }
 
-/** 30 more days for the same link (ADR 0090). */
-export function useRenewInviteLink(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (linkId: string) => api.invites.renewLink(orgId, linkId),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.inviteLinks(orgId) }),
-  });
-}
-
 /** A member's suggestions that still wait (ADR 0090). */
 export const useMySuggestions = (orgId: string, enabled = true) => {
   const api = useApi();
@@ -4847,6 +4786,17 @@ export function useAuditRow(orgId: string, id: string): AuditRow | null {
 export const usePlanUsage = (orgId: string) => {
   const api = useApi();
   return useQuery({ queryKey: keys.planUsage(orgId), queryFn: () => api.orgs.planUsage(orgId) });
+};
+
+/** Configurações › IA e uso › Uso (ADR 0296): will the AI last until it renews, and a period's use. */
+export const useUsageOverview = (orgId: string, period: UsageOverviewPeriod = "month") => {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.usageOverview(orgId, period),
+    queryFn: () => api.orgs.usageOverview(orgId, period),
+    // Another period keeps the last one's numbers on screen until its own come.
+    placeholderData: (previous) => previous,
+  });
 };
 
 /** Uso › Pessoas (ADR 0141): each person's use; "Agora" stays live while the page is open. */
@@ -5124,11 +5074,12 @@ const consultationQuery = (
   orgId: string,
   channelId: string,
   consultationId: string | null,
+  whole = false,
 ) => ({
-  queryKey: keys.consultation(orgId, channelId, consultationId ?? ""),
+  queryKey: [...keys.consultation(orgId, channelId, consultationId ?? ""), ...(whole ? ["whole"] : [])],
   // The relay line the server opens a mention to an agent outside the conversation with is the agent's, not people's.
   queryFn: async () => {
-    const talk = await api.agents.consultation(orgId, channelId, consultationId ?? "");
+    const talk = await api.agents.consultation(orgId, channelId, consultationId ?? "", whole);
     return talk && { ...talk, ...forPeople(talk) };
   },
   enabled: consultationId !== null,
@@ -5141,36 +5092,25 @@ export const useConsultationConversation = (orgId: string, channelId: string, co
   return useQuery(consultationQuery(api, orgId, channelId, consultationId));
 };
 
-/** Stable, so `useQueries` keeps the same list while no conversation changed. */
-const messagesOfTalks = (results: { data?: { messages: Message[] } | null }[]) =>
-  results.flatMap((r) => r.data?.messages ?? []);
-
 /**
- * What a pair row opens: the question's own conversation (`useConsultationConversation`) with the rest of its
- * exchange (`exchangeIds`: the other questions and hand-offs between the same two agents its row stands for), one
- * conversation, oldest first.
+ * What a talk row opens: its own exchange (`useConsultationConversation`), and, once asked for (`whole`), the two
+ * agents' other questions from this conversation around it. `own`: the ids of the exchange's messages among them.
  */
-export const useExchangeConversation = (orgId: string, channelId: string, consultationId: string | null) => {
+export const useExchangeConversation = (
+  orgId: string,
+  channelId: string,
+  consultationId: string | null,
+  whole = false,
+) => {
   const api = useApi();
-  const own = useConsultationConversation(orgId, channelId, consultationId);
-  const list = useConsultations(orgId, channelId, consultationId !== null);
-  const others = useMemo(
-    () => (consultationId ? exchangeIds(list.data ?? [], consultationId).filter((id) => id !== consultationId) : []),
-    [list.data, consultationId],
-  );
-  const rest = useQueries({
-    queries: others.map((id) => consultationQuery(api, orgId, channelId, id)),
-    combine: messagesOfTalks,
+  const exchange = useConsultationConversation(orgId, channelId, consultationId);
+  const all = useQuery({
+    ...consultationQuery(api, orgId, channelId, consultationId, true),
+    enabled: whole && consultationId !== null,
   });
-  const data = useMemo(() => {
-    if (!own.data || rest.length === 0) return own.data;
-    const byId = new Map([...own.data.messages, ...rest].map((m) => [m.id, m]));
-    return {
-      ...own.data,
-      messages: [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
-    };
-  }, [own.data, rest]);
-  return { ...own, data };
+  const own = useMemo(() => new Set(exchange.data?.messages.map((m) => m.id)), [exchange.data]);
+  const messages = (whole && all.data?.messages) || exchange.data?.messages;
+  return { ...exchange, messages, own, all };
 };
 
 export const useRoster = (orgId: string, channelId: string, enabled = true) => {
@@ -5456,7 +5396,6 @@ export function useToggleReaction(orgId: string, messageId: string) {
   const api = useApi();
   const onAgentReaction = useAgentReaction();
   const qc = useQueryClient();
-  const meId = useMe().data?.user.id;
   const mutationKey = ["reaction", orgId, messageId];
   const queryKey = keys.reactions(orgId, messageId);
   return useMutation({
@@ -5465,6 +5404,8 @@ export function useToggleReaction(orgId: string, messageId: string) {
       on ? api.chat.react(orgId, messageId, reaction) : api.chat.unreact(orgId, messageId, reaction),
     // The pill shows at once; a refused reaction goes back to what was there.
     onMutate: ({ reaction, on }) => {
+      // Only a tap needs the current user. Avoid a subscription to the session for every message.
+      const meId = meUser(qc)?.id;
       if (!meId) return undefined;
       void qc.cancelQueries({ queryKey });
       const before = knownReactions(qc, orgId, messageId);
@@ -5673,6 +5614,7 @@ export function useCustomServerAction(orgId: string) {
         returnTo: string;
         connectionId?: string;
         headers?: RequestHeader[];
+        viaComputer?: boolean;
       }) => api.customConnectors.connect(orgId, input),
       // A new server is every agent's: their access trees change too.
       onSuccess: () => Promise.all([done(), qc.invalidateQueries({ queryKey: keys.access(orgId) })]),
@@ -5878,6 +5820,7 @@ export function useCardProposals(orgId: string, ids: string[]) {
   const query = useQuery({
     queryKey: keys.cardProposals(orgId, ids),
     queryFn: () => api.proposals.list(orgId, { ids }),
+    enabled: ids.length > 0,
   });
   return (query.data ?? []).filter((p) => ids.includes(p.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
@@ -5930,7 +5873,7 @@ export function useUndoProposal(orgId: string) {
   });
 }
 
-/** "Apply anyway" on a change the agent's review left out: applied as the viewer, the row then reads applied by them. */
+/** "Make the change" on one not made yet: applied as the viewer, the row then reads applied by them. */
 export function useApplyProposal(orgId: string) {
   const api = useApi();
   const qc = useQueryClient();
@@ -6824,6 +6767,16 @@ export const useRoutines = (orgId: string) => {
   return useQuery({ ...routinesQuery(api, orgId), refetchInterval: (q) => usagePauseRefetchMs(q.state.data) });
 };
 
+/**
+ * The zone the routine `id` runs in, so a time of one of its runs shown elsewhere (an action approved ahead) reads as
+ * on its page. "" (the device's clock) with no id, or when this person's list of routines doesn't have it.
+ */
+export const useRoutineZone = (orgId: string, id: string | null | undefined) => {
+  const api = useApi();
+  const { data } = useQuery({ ...routinesQuery(api, orgId), enabled: Boolean(id) });
+  return id ? zoneOf(data?.find((r) => r.id === id)) : "";
+};
+
 export const useRoutineRuns = (orgId: string, id: string | null) => {
   const api = useApi();
   return useQuery({
@@ -6831,6 +6784,21 @@ export const useRoutineRuns = (orgId: string, id: string | null) => {
     queryFn: () => api.routines.runs(orgId, id ?? ""),
     enabled: Boolean(id),
   });
+};
+
+/**
+ * A run an agent started from a conversation (`meta.routineRuns`), for its card under that reply, with its routine (its
+ * name, whether I may stop it). Live as the routines' list is (`routine.runs` reloads it): that list carries each
+ * routine's last runs, and only an older run reads the routine's whole history. Null while either is out of this
+ * person's reach (a routine they don't see).
+ */
+export const useRoutineRun = (orgId: string, ref: RoutineRunRef) => {
+  const routines = useRoutines(orgId);
+  const routine = routines.data?.find((r) => r.id === ref.routineId) ?? null;
+  const recent = routine?.recentRuns.find((r) => r.id === ref.runId) ?? null;
+  const history = useRoutineRuns(orgId, routine && !recent ? ref.routineId : null);
+  const run = recent ?? history.data?.find((r) => r.id === ref.runId) ?? null;
+  return { routine, run };
 };
 
 /** The calls one webhook routine run carried, as kept: read when its line on the Runs tab is opened. */
@@ -6924,17 +6892,6 @@ export function useWebhookSetupAction(orgId: string, provider: WebhookProvider) 
     },
   });
 }
-
-export const useScheduleParse = (orgId: string, phrase: string, enabled: boolean, timezone?: string) => {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["org", orgId, "routines", "parse", phrase, timezone ?? ""] as const,
-    queryFn: () => api.routines.parseSchedule(orgId, phrase, timezone),
-    enabled,
-    placeholderData: (prev) => prev,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-};
 
 /** `POST …/routines/parse-rule`: a phrase → rule (fills the picker). */
 export const useRuleParse = (orgId: string, phrase: string, enabled: boolean, timezone?: string) => {
@@ -7432,28 +7389,6 @@ export function useSkillAction(orgId: string, { silent = false } = {}) {
   });
 }
 
-// ── Agent computer and Run code settings ─────────────────────────────────────
-
-/** The organization's Run code settings (`retry: false`). */
-export const useSandboxSettings = (orgId: string, enabled = true) => {
-  const api = useApi();
-  return useQuery({
-    queryKey: keys.sandboxSettings(orgId),
-    queryFn: () => api.sandbox.settings(orgId),
-    enabled,
-    retry: false,
-  });
-};
-
-export function useSaveSandboxSettings(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: SandboxSettingsInput) => api.sandbox.saveSettings(orgId, input),
-    onSuccess: (saved) => qc.setQueryData(keys.sandboxSettings(orgId), saved),
-  });
-}
-
 /**
  * "Quem pensa" (its owner or an admin; members don't load it). `pollMs`: asked again this often where no event
  * keeps it current (the onboarding opens no socket).
@@ -7564,13 +7499,20 @@ export function useMoveAccountInOrder(orgId: string) {
  * ADR 0041 §2: a sign-in on the computer, asked every 2 s until it ends (done, failed or expired), through failed
  * reads too (`loginRead` says how long they may last).
  */
-export const useAccountLogin = (orgId: string, machineId: string, loginId: string | null) => {
+export const useAccountLogin = (
+  orgId: string,
+  machineId: string,
+  loginId: string | null,
+  /** Where the sign-in is read instead of the app's own routes (a page opened from the outside chat). */
+  machines?: Pick<ApiClient["machines"], "accountLogin">,
+) => {
   const api = useApi();
+  const calls = machines ?? api.machines;
   return useQuery({
     queryKey: keys.accountLogin(orgId, machineId, loginId ?? ""),
     queryFn: async ({ client, queryKey }) => {
       try {
-        return await api.machines.accountLogin(orgId, machineId, loginId ?? "");
+        return await calls.accountLogin(orgId, machineId, loginId ?? "");
       } catch (error) {
         if (!loginReadPasses(error)) throw error;
         // The read before this one failed too: the run goes on from its first.
@@ -8431,16 +8373,6 @@ function refreshThread(qc: ReturnType<typeof useQueryClient>, orgId: string, thr
   }
 }
 
-export function useCreateThread(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    meta: { silent: true },
-    mutationFn: (input: ThreadCreateInput) => api.threads.create(orgId, input),
-    onSuccess: (thread) => refreshThread(qc, orgId, thread),
-  });
-}
-
 type ThreadMutation =
   | { type: "update"; thread: ThreadInfo; patch: ThreadPatch }
   | { type: "action"; thread: ThreadInfo; action: ThreadAction }
@@ -9167,6 +9099,30 @@ export function useMarkChannelRead(orgId: string) {
 }
 
 /**
+ * "Marcar como não lida": the row looks unread at once (at least its newest message counts), then the lists read again
+ * for the server's own count. A failure says why (the app's error toast).
+ */
+export function useMarkChannelUnread(orgId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (channelId: string) => part(api, "reads").markUnread?.(orgId, channelId),
+    onMutate: (channelId) => {
+      patchList<Channel[]>(qc, keys.channels(orgId), (list) =>
+        list?.map((c) => (c.id === channelId ? { ...c, unreadCount: Math.max(1, c.unreadCount ?? 0) } : c)),
+      );
+      patchList<DirectMessage[]>(qc, keys.dms(orgId), (list) =>
+        list?.map((d) => (d.channelId === channelId ? { ...d, unread: Math.max(1, d.unread) } : d)),
+      );
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.channels(orgId) });
+      void qc.invalidateQueries({ queryKey: keys.dms(orgId) });
+    },
+  });
+}
+
+/**
  * The right hand waves under its greeting on the person's first visit to its DM (ADR 0137 §6): decided once, as the
  * DM opens, and kept for the visit. That visit marks the DM read, even with nothing in it yet, so the next one, on
  * any device, has no wave.
@@ -9212,23 +9168,32 @@ export function addDm(qc: QueryClient, orgId: string, dm: DirectMessage) {
 /**
  * A conversation shows nothing unread in the cached lists (read here or on another device), read up to `lastReadAt`
  * when the server said (`channel.read`). True when its last line came after that read: something there may be unread
- * still, and the list reads again.
+ * still (a read moved back, "Marcar como não lida"), so its row keeps its count until the list reads again.
  */
 function clearUnread(qc: QueryClient, orgId: string, channelId: string, lastReadAt?: string): boolean {
   let after = false;
   const read = lastReadAt ? { lastReadAt } : {};
+  const past = (line: { id: string; createdAt: string } | null | undefined) =>
+    Boolean(lastReadAt && line && landedAfter(line, Date.parse(lastReadAt)));
   patchList<Channel[]>(qc, keys.channels(orgId), (list) =>
     list?.map((c) => {
       if (c.id !== channelId) return c;
-      if (lastReadAt && c.lastMessage && landedAfter(c.lastMessage, Date.parse(lastReadAt))) after = true;
+      if (past(c.lastMessage)) {
+        after = true;
+        return { ...c, ...read };
+      }
       return { ...c, unreadCount: 0, mentionCount: 0, ...read };
     }),
   );
   patchList<DirectMessage[]>(qc, keys.dms(orgId), (list) =>
     list?.map((d) => {
       if (d.channelId !== channelId) return d;
-      if (lastReadAt && d.lastMessage && landedAfter(d.lastMessage, Date.parse(lastReadAt))) after = true;
-      return { ...d, unread: 0, ...(lastReadAt ? { lastReadAt, everRead: true } : {}) };
+      const marked = lastReadAt ? { lastReadAt, everRead: true } : {};
+      if (past(d.lastMessage)) {
+        after = true;
+        return { ...d, ...marked };
+      }
+      return { ...d, unread: 0, ...marked };
     }),
   );
   return after;
@@ -9869,30 +9834,6 @@ export function useContinueTasks(orgId: string) {
       readList(qc, `${orgId}:task-manager`, { queryKey: keys.taskManager(orgId) });
       void qc.invalidateQueries({ queryKey: keys.working(orgId) });
     },
-  });
-}
-
-/** "Dizer por quê" after stopping a task: the agent reads it (only who stopped it, once). */
-export function useStopReason(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { runId: string; reason: string }) => {
-      if (!api.agents.stopReason) throw new Error("This server can't take a reason yet");
-      return api.agents.stopReason(orgId, input.runId, input.reason);
-    },
-    onSettled: () => readList(qc, `${orgId}:task-manager`, { queryKey: keys.taskManager(orgId) }),
-  });
-}
-
-/** Your pending reminders, soonest first. */
-export function useReminders(orgId: string, enabled = true) {
-  const api = useApi();
-  return useQuery({
-    queryKey: keys.reminders(orgId),
-    queryFn: () => part(api, "reminders").list(orgId),
-    enabled: enabled && Boolean(api.reminders),
-    staleTime: 30_000,
   });
 }
 

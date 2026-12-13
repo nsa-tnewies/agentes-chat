@@ -34,13 +34,17 @@ export function ProposalsScreen() {
   );
   const look = useEmptyLook();
   return (
+    // The grouped gray under its white cards: on the white page a card was white on white.
     <PushedLargeTitle
       title={t("mobile.proposals.title")}
+      grouped
       refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
     >
       {/* The list's own shape while it loads, never a blank page. */}
       {proposals.isPending ? <SkeletonList rows={3} /> : null}
-      {proposals.isError && !proposals.data ? <LoadFailed onRetry={() => void proposals.refetch()} /> : null}
+      {proposals.isError && !proposals.data ? (
+        <LoadFailed onRetry={() => void proposals.refetch()} size="page" />
+      ) : null}
       {proposals.isSuccess && history.length === 0 ? (
         // Nothing yet, the whole screen's: the agent at ease over the words, centered (as the audit's "Nothing to
         // review"). The compact form is a filtered list's, and left two lines stuck under the title on an empty page.

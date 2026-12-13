@@ -66,6 +66,17 @@ export const Limits = z
       description:
         "What vendors that bill this server per call (X) may charge for it in a UTC calendar month, in US$, as estimated from their price lists. A call that could take it past is refused (`connector.capped`), with nothing done. Null (or left out): no limit.",
     }),
+    biggerComputer: z
+      .object({
+        cpus: z.number().int().min(1).max(1024),
+        memoryGb: z.number().int().min(1).max(65_536),
+      })
+      .nullable()
+      .default(null)
+      .openapi({
+        description:
+          "Not a limit: the computer another plan gives. While agents wait for room on its computer, the web app offers it to whoever pays (`payerUserId`) and tells other owners and admins to ask them; never on the phone. Null (or left out): nothing offered.",
+      }),
   })
   .openapi("OperatorLimits", { description: "Null: no limit. A self-hosted server never sets any." });
 

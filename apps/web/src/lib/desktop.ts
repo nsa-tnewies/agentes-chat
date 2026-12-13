@@ -4,6 +4,7 @@ import { firstName } from "@agenteschat/client/lib/format";
 import { noticeLine } from "@agenteschat/client/lib/island";
 import { mediaWord } from "@agenteschat/client/lib/media";
 import { openTarget, targetPath } from "@agenteschat/client/lib/notifications";
+import { setWindowSeen } from "@agenteschat/ui";
 import type { i18n as I18n, TFunction } from "i18next";
 import { useEffect } from "react";
 import type { DesktopServerWorkspaces } from "./workspaces";
@@ -36,6 +37,18 @@ export function desktopRenderer(): "gpu" | "cpu" | null {
   const renderer = (window as { __agentesDesktop?: { renderer?: unknown } }).__agentesDesktop?.renderer;
   if (renderer === "gpu" || renderer === "cpu") return renderer;
   return platform === "linux" ? "cpu" : "gpu";
+}
+
+/**
+ * Whether the app's window can be seen, where its page isn't told (Windows' WebView2 stays visible minimized, covered
+ * or in the tray, ADR 0228): the app says it through `window.__agentesSeen` (`seen` in `window.__agentesDesktop`,
+ * seen.rs). Windows apps from before don't: there a window without the focus counts as out of sight.
+ */
+export function followWindowSeen() {
+  if (desktopPlatform() !== "windows") return;
+  const app = window as { __agentesDesktop?: { seen?: unknown }; __agentesSeen?: (seen: boolean) => void };
+  if (app.__agentesDesktop?.seen === true) app.__agentesSeen = setWindowSeen;
+  else setWindowSeen(false);
 }
 
 /** The desktop app's own version ("1.4.0"), or null outside it. */
@@ -434,7 +447,30 @@ export const thisMac = {
    * there). An app without it refuses: the caller falls back to the app's servers window.
    */
   openServer: (server: string) => invoke<unknown>({ kind: "openServer", server }),
+  /**
+   * A sign-in through the computer (ADR 0299): the app listens on this computer's address for the return whose state
+   * hashes to `stateHash`, and hands it to this window's server.
+   */
+  relayArm: (stateHash: string) => invoke<RelayAnswer>({ kind: "relayArm", stateHash }),
+  /**
+   * "Open on {{device}}" from another screen: the app whose id is `deviceId` listens as above and opens the sign-in's
+   * page in this computer's browser; any other app does nothing.
+   */
+  relayOpen: (stateHash: string, url: string, deviceId: string) =>
+    invoke<RelayAnswer>({ kind: "relayOpen", stateHash, url, deviceId }),
 };
+
+/** This computer's name, the app's id for this run, and `busy` when another program holds the relay's port. */
+export interface RelayAnswer {
+  device: string;
+  deviceId: string;
+  busy?: true;
+}
+
+/** The app catches sign-ins through the computer (`connectorRelay` in `window.__agentesDesktop`, ADR 0299). */
+export const desktopRelays = () =>
+  inDesktopApp() &&
+  (window as { __agentesDesktop?: { connectorRelay?: unknown } }).__agentesDesktop?.connectorRelay === true;
 
 /**
  * This {{device}}'s settings on `section`: the app's layer where it has one (ADR 0265), else the old Preferences on the

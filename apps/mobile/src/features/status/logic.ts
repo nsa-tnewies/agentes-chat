@@ -53,7 +53,7 @@ export const isSuggestion = (draft: StatusDraft, text: string, emoji: string) =>
   draft.text.trim() === text && draft.emoji === emoji;
 
 /** The emojis offered for a line (the field's key): the suggestions' first, then common ones. */
-export const STATUS_EMOJIS: readonly string[] = "💬 📅 🎧 🍽️ 🤒 🏖️ ☕ 🚗 ✈️ 🏠 💻 🛠️ 📚 🧘 🏃 🎉 👶 💤".split(" ");
+export const STATUS_EMOJIS: readonly string[] = "💬 📅 🎧 🥪 🤒 🏖️ ☕ 🚗 ✈️ 🏠 💻 🛠️ 📚 🧘 🏃 🎉 👶 💤".split(" ");
 
 /** A person's line in one string: "📅 Em reunião" (the emoji first, when there is one). */
 export const lineText = (s: { emoji: string | null; text: string }) => (s.emoji ? `${s.emoji} ${s.text}` : s.text);

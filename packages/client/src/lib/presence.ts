@@ -7,7 +7,6 @@ import type {
   AiStatus,
   Availability,
   MemberPresence,
-  MemberStatus,
 } from "../api/types";
 import { clockHour } from "./format";
 import { workStatusText } from "./long-work";
@@ -41,7 +40,8 @@ export const UNTIL_CHOICES: readonly UntilChoice[] = ["never", "m30", "h1", "h2"
 /** The suggestions under the field: a line, its emoji, when it clears and how you appear. */
 export const STATUS_SUGGESTIONS = [
   { key: "meeting", emoji: "📅", until: "h1", availability: "busy" },
-  { key: "lunch", emoji: "🍽️", until: "m30", availability: "away" },
+  // A sandwich, not the plate: a white plate disappears on a light chip.
+  { key: "lunch", emoji: "🥪", until: "m30", availability: "away" },
   { key: "focus", emoji: "🎧", until: "h2", availability: "busy" },
   { key: "sick", emoji: "🤒", until: "today", availability: "away" },
   { key: "vacation", emoji: "🏖️", until: "week", availability: "out" },
@@ -100,9 +100,6 @@ export function statusEndNote(t: TFunction, language: string, until: string | nu
   if (until) return clearsText(t, language, until);
   return own ? t("presence.untilChanged") : null;
 }
-
-/** A person's line as one string: "📅 Em reunião". */
-export const memberStatusText = (s: MemberStatus) => (s.emoji ? `${s.emoji} ${s.text}` : s.text);
 
 /** The emoji of a line the server picked; a limit (the plan or the budget) draws `LIMIT_ICON` instead. */
 export const AGENT_KIND_EMOJI: Record<Exclude<AgentStatusKind, LimitKind>, string> = {

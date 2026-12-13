@@ -152,7 +152,6 @@ function Form({
           key: "place",
           icon: aud.kind === "dm" ? "chat" : "hash",
           label: where,
-          hint: t("share.placeText"),
           level: draft.place,
           levels: walk(draft.place, ["view", "edit"]),
           onChange: (v) => setDraft((d) => ({ ...d, place: v === "view" ? "view" : "edit" })),
@@ -164,7 +163,6 @@ function Form({
             key: "workspace",
             icon: "globe" as const,
             label: t(modeKey(org, "share.everyone")),
-            hint: t(modeKey(org, "share.everyoneText")),
             level: draft.workspace,
             levels: walk(draft.workspace, ["none", "view", "edit"]),
             onChange: (workspace: AccessLevel) => setDraft((d) => ({ ...d, workspace })),
@@ -174,7 +172,6 @@ function Form({
       key: "agents",
       icon: "person",
       label: drive ? t("share.agentsAll") : t("share.agentsHere"),
-      hint: drive ? t("share.agentsAllText") : t("share.agentsHereText"),
       level: draft.agents,
       levels: walk(draft.agents, ["none", "view", "edit"]),
       onChange: (agents) => setDraft((d) => ({ ...d, agents })),
@@ -219,6 +216,9 @@ function Form({
       onChange: set,
     };
   };
+  // Who may only look sees who was given the file: a row with nothing of its own said "No access" of everyone, the
+  // person looking too (who sees it where it lives).
+  const shownRows = (rows: AccessListRow<AccessLevel>[]) => (readOnly ? rows.filter((r) => r.level !== "none") : rows);
   const roleList = sortRoles((roles.data?.roles ?? []).filter((r) => !isEveryone(r)));
   const people = [...dir.memberById.values()].filter(
     (m) => !(drive && maker.type === "person" && m.userId === maker.id),
@@ -265,26 +265,32 @@ function Form({
           <AccessList
             title={t("share.groupRoles")}
             levelName={levelName}
-            rows={roleList.map((r) => ({
-              ...row("roles", r.id, r.name, t("share.role")),
-              leading: <RoleMark color={r.color} icon={r.icon} size={24} />,
-            }))}
+            rows={shownRows(
+              roleList.map((r) => ({
+                ...row("roles", r.id, r.name),
+                leading: <RoleMark color={r.color} icon={r.icon} size={24} />,
+              })),
+            )}
           />
           <AccessList
             title={t("share.groupPeople")}
             levelName={levelName}
-            rows={people.map((m) => ({
-              ...row("users", m.userId, m.userId === meId ? t("share.you", { name: m.name }) : m.name, m.email),
-              leading: <Face who={{ type: "person", id: m.userId }} size={26} live={false} />,
-            }))}
+            rows={shownRows(
+              people.map((m) => ({
+                ...row("users", m.userId, m.userId === meId ? t("share.you", { name: m.name }) : m.name, m.email),
+                leading: <Face who={{ type: "person", id: m.userId }} size={26} live={false} />,
+              })),
+            )}
           />
           <AccessList
             title={t("share.groupAgents")}
             levelName={levelName}
-            rows={dir.agents.map((ag) => ({
-              ...row("agentRows", ag.id, ag.name),
-              leading: <Face who={{ type: "agent", id: ag.id }} size={26} live={false} />,
-            }))}
+            rows={shownRows(
+              dir.agents.map((ag) => ({
+                ...row("agentRows", ag.id, ag.name),
+                leading: <Face who={{ type: "agent", id: ag.id }} size={26} live={false} />,
+              })),
+            )}
           />
         </View>
         <GroupedFooter>{t(modeKey(org, "share.admins"))}</GroupedFooter>

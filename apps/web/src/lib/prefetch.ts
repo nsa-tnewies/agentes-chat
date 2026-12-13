@@ -86,15 +86,6 @@ export function prefetchDm(qc: QueryClient, api: ApiClient, orgId: string, kind:
   prefetchConversation(qc, api, orgId, known.channelId);
 }
 
-/** A thread's header and state (`useThreadInfo`), read on the link's hover. */
-export function prefetchThread(qc: QueryClient, api: ApiClient, orgId: string, threadId: string) {
-  void qc.prefetchQuery({
-    queryKey: keys.threadInfo(orgId, threadId),
-    queryFn: () => api.threads.get(orgId, threadId),
-    staleTime: 15_000,
-  });
-}
-
 /**
  * The thread a link names, when it opens in its conversation (`opensInConversation`) and that conversation is in my
  * lists (an archived channel's isn't: its page would say it isn't there): read once unless held already (awaited:

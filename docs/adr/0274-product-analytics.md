@@ -68,7 +68,9 @@ to be known there by their e-mail too.
    under it), the browser's own storage, for this site alone.
 5. **Off unless the operator names a collector.** `ANALYTICS_API_URL` unset: every call is dropped (`204`), nothing is
    queued, `auth-config`'s `analytics` is null, and the apps neither track nor show the switch. The key is the
-   server's alone; the apps learn only the cookies' names. Independent of `TELEMETRY`.
+   server's alone; the apps learn only the cookies' names. Independent of `TELEMETRY`. Optional, so no `ANALYTICS_*`
+   value ever stops the server: one that isn't valid, or set without `ANALYTICS_API_URL`, is left unused and named in
+   a warning at start (`unusedAnalyticsSettings`).
 6. **On by default for each person, said once, turned off in two places.** `users.product_analytics` is the person's
    choice, null until they make one. The onboarding's first step (the workspace's and the member's on the web, the first run's on the phone)
    says it in one line, with Turn off; Settings › Your account (the phone's Account) keeps the switch. Nowhere else: not on the
@@ -114,6 +116,11 @@ to be known there by their e-mail too.
      "sentAt": "<ISO 8601>"
    }
    ```
+
+11. **An extra script, only for people who allow it.** `ANALYTICS_WEB_SCRIPT_URL` (with `ANALYTICS_API_URL`) names a
+    script the web app adds to its page (`apps/web/src/lib/analytics/page-script.ts`), for a signed-in person with
+    analytics on, once they open a workspace's page. When that changes, the page fires `productanalytics` on `window`
+    (`detail.on`). Unset, or not an https address: nothing.
 
 ## Consequences
 
