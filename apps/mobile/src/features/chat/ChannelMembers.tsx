@@ -380,8 +380,10 @@ const RosterRow = memo(function RosterRow({
       // An agent's face opens its profile, as on every surface about it; the row its options.
       leading={kind === "agent" ? <OpensAgent agentId={id}>{face}</OpensAgent> : face}
       label={label}
+      // A long name wraps once, an address keeps its line whole: who it is never ends in "…" early.
+      labelLines={2}
       sub={sub}
-      subLines={kind === "agent" ? 2 : 1}
+      subLines={2}
       faint={faint}
       {...tap}
     />
@@ -683,27 +685,37 @@ export function AddChannelMembersScreen({ channelId }: { channelId: string }) {
     });
   };
 
+  // Everyone is in already: nothing to search or add, only the ways to bring someone new.
+  const nobody = !roster.isPending && !dir.loading && !roster.isError && candidates.length === 0;
   return (
     <SettingsPage
       title={t("channelMembers.addTitle", { channel: channelName })}
-      action={{
-        label:
-          selected.size > 0 ? t("channelMembers.addConfirm", { count: selected.size }) : t("mobile.chat.membersAdd"),
-        disabled: selected.size === 0,
-        onPress: () => add.mutate(),
-      }}
+      {...(nobody
+        ? {}
+        : {
+            action: {
+              label:
+                selected.size > 0
+                  ? t("channelMembers.addConfirm", { count: selected.size })
+                  : t("mobile.chat.membersAdd"),
+              disabled: selected.size === 0,
+              onPress: () => add.mutate(),
+            },
+          })}
       busy={add.isPending}
     >
-      <View style={styles.search}>
-        <SearchField
-          value={q}
-          onChangeText={setQ}
-          placeholder={t("channelMembers.addSearch")}
-          accessibilityLabel={t("channelMembers.addSearch")}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-      </View>
+      {nobody ? null : (
+        <View style={styles.search}>
+          <SearchField
+            value={q}
+            onChangeText={setQ}
+            placeholder={t("channelMembers.addSearch")}
+            accessibilityLabel={t("channelMembers.addSearch")}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        </View>
+      )}
       {roster.isPending || dir.loading ? (
         <SkeletonList rows={4} />
       ) : roster.isError ? (
@@ -712,6 +724,8 @@ export function AddChannelMembersScreen({ channelId }: { channelId: string }) {
       ) : rows.length === 0 ? (
         <EmptyState
           size="inline"
+          // On the lists' edge, as their headers: a centered line among them read as out of line.
+          align="start"
           title={
             needle
               ? t("channelMembers.addEmpty", { q: q.trim() })
@@ -736,6 +750,7 @@ export function AddChannelMembersScreen({ channelId }: { channelId: string }) {
                 label={w.name}
                 {...(w.line ? { sub: w.line } : {})}
                 checked={selected.has(key)}
+                many
                 onPress={() => toggle(key)}
               />
             );

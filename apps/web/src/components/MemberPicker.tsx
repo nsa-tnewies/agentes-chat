@@ -72,7 +72,6 @@ export function MemberPickerRows({
   selected: Set<PickKey>;
   onToggle: (key: PickKey, on: boolean) => void;
 }) {
-  const { t } = useTranslation();
   return (
     <>
       {rows.map((r) => {
@@ -81,11 +80,10 @@ export function MemberPickerRows({
           <label key={r.key} htmlFor={id} className="scope-row">
             <Checkbox id={id} checked={selected.has(r.key)} onCheckedChange={(on) => onToggle(r.key, on)} />
             <ActorAvatar actor={{ type: r.kind, id: r.id }} size="sm" name={r.name} />
+            {/* An agent's face already says it is one: its line is its handle, a person's their email. */}
             <span className="scope-row__text">
               <span>{r.name}</span>
-              <span className="small muted">
-                {r.kind === "agent" ? `${t("channelMembers.agents")} · ${r.sub}` : r.sub}
-              </span>
+              <span className="small muted">{r.sub}</span>
             </span>
           </label>
         );

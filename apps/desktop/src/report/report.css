@@ -50,7 +50,7 @@
   border: 1px solid rgba(23, 23, 22, 0.12);
   border-radius: 10px;
   background: #fff;
-  resize: vertical;
+  resize: none;
 }
 .dk-report__all summary {
   margin-top: 8px;
@@ -113,11 +113,12 @@
   .dk-report__help,
   .dk-report__notes,
   .dk-report__all summary {
-    color: #a6a6a0;
+    color: #aaaaa5;
   }
   .dk-report__notes,
   .dk-report__text {
     background: #0a0a09;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   }
   .dk-report__input,
   .dk-report__acts button {
@@ -125,14 +126,23 @@
     color: inherit;
     border-color: rgba(255, 255, 255, 0.14);
   }
+  /* The kit's dark field: its edge 3:1 on the card, its placeholder the faint gray (`--field-line`, `--faint`). */
+  .dk-report__input {
+    border-color: rgba(255, 255, 255, 0.38);
+  }
+  .dk-report__input::placeholder {
+    color: #999993;
+  }
 }
-/* Preferences: the panel over the window, on a scrim. */
+/* This Mac's settings: the panel over the whole dialog, on a scrim in its corners (Activity.tsx puts it in the dialog
+   itself, whose transform makes it the scrim's box: inside the page, the page's scroll fade would clip both). */
 .dk-report-scrim {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: grid;
   place-items: center;
+  border-radius: inherit;
   background: rgba(10, 10, 10, 0.32);
 }
 .dk-report-scrim:empty {

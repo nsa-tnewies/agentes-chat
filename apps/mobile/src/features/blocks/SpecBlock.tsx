@@ -22,6 +22,7 @@ import {
   haptics,
   motion,
   PressScale,
+  SCREEN_X,
   Segmented,
   Text,
   TOUCH,
@@ -37,7 +38,7 @@ import { useRowDirectory, useRowMeId } from "../chat/row-data";
 import { useColors, useOrgId, useWhen } from "../shared/hooks";
 import { agentLook } from "../shared/logic";
 import { TextArea } from "../shared/TextArea";
-import { INLINE_HEIGHT } from "./logic";
+import { INLINE_HEIGHT, sendLine } from "./logic";
 
 type Sent = { text: string; at: string };
 /** What this person sent from a block and whether they opened it whole, kept while the app runs. */
@@ -152,7 +153,7 @@ export function SpecBlock({
     <View>
       <View style={capped ? (tall ? styles.cut : styles.unmeasured) : undefined}>
         <View
-          style={styles.body}
+          style={[styles.body, screen ? styles.screenSides : null]}
           onLayout={(e: LayoutChangeEvent) => {
             // Under the cut a clamped text fills its room, so a reading below the cut is the parts' whole height.
             const next = keptHeightAfter(height, Math.ceil(e.nativeEvent.layout.height), capped, INLINE_HEIGHT);
@@ -174,7 +175,7 @@ export function SpecBlock({
       ) : null}
       {view.send ? (
         same ? (
-          <View style={[styles.foot, { borderTopColor: c.line2 }]}>
+          <View style={[styles.foot, screen ? styles.screenSides : null, { borderTopColor: c.line2 }]}>
             <View style={styles.sent}>
               <View style={[styles.mark, { backgroundColor: c.ok }]} />
               <Text variant="footnote" tone="muted">
@@ -183,10 +184,10 @@ export function SpecBlock({
             </View>
           </View>
         ) : (
-          <View style={[styles.foot, { borderTopColor: c.line2 }]}>
+          <View style={[styles.foot, screen ? styles.screenSides : null, { borderTopColor: c.line2 }]}>
             <Text variant="footnote" tone="muted">
               {view.send.ready
-                ? `${t("mobile.blocks.goesTo", { name: agent?.name ?? "" })} ${view.send.text}`
+                ? sendLine(view.send.text, agent?.name, (name) => t("mobile.blocks.goesTo", { name }))
                 : view.send.hint}
             </Text>
             <Button
@@ -296,7 +297,8 @@ function Part({ part: p, values, accent }: { part: BlockViewPart; values: Values
       return (
         <View style={styles.stats}>
           {p.items.map((s) => (
-            <View key={s.key} style={[styles.stat, { backgroundColor: c.sunken, borderColor: c.line }]}>
+            // The plate, a step off the card or the page in both themes (the sunken fill read as a hole in dark).
+            <View key={s.key} style={[styles.stat, { backgroundColor: c.plate, borderColor: c.line }]}>
               <Text variant="footnote" tone="muted">
                 {s.label}
               </Text>
@@ -689,6 +691,8 @@ const styles = StyleSheet.create({
   // "Ver mais" centred under the cut (a button keeps to its own width at the row's start).
   more: { flexDirection: "row", justifyContent: "center", paddingBottom: 8 },
   foot: { gap: 8, padding: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  // On its own screen: the screen's margin, as the "Keep in Drive" bar under it.
+  screenSides: { paddingHorizontal: SCREEN_X },
   sent: { flexDirection: "row", alignItems: "center", gap: 8 },
   mark: { width: 5, height: 5 },
   broken: { gap: 2, padding: 14 },

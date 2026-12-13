@@ -80,7 +80,7 @@ html:not([data-pointer]) .home-sec__more:focus-visible {
   transition: background 0.12s;
 }
 :is(a, button).home-row:hover {
-  background: color-mix(in srgb, var(--sunken) 45%, transparent);
+  background: color-mix(in srgb, var(--tray, var(--sunken)) 45%, transparent);
 }
 html:not([data-pointer]) :is(a, button).home-row:focus-visible {
   outline: none;

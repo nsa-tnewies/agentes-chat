@@ -594,36 +594,6 @@ function LineChart({
   );
 }
 
-/**
- * A line with no axes, points or tips, in an agent's tones, edge to edge (the task manager's cards: an agent's last
- * half hour). Drawn at once, no grow-in: it is redrawn as the numbers come.
- */
-export function Sparkline({
-  values,
-  color,
-  height = 36,
-  label,
-}: {
-  values: number[];
-  color: AgentColor;
-  height?: number;
-  label: string;
-}) {
-  const spec = useMemo<ChartSpec>(
-    () => ({ type: "line", title: label, labels: values.map(() => ""), series: [{ name: label, values }] }),
-    [values, label],
-  );
-  return (
-    <div className="chart-spark" role="img" aria-label={label}>
-      <ChartAccent.Provider value={color}>
-        <ChartStill.Provider value={true}>
-          <LineChart spec={spec} big={false} spark bleed height={height} />
-        </ChartStill.Provider>
-      </ChartAccent.Provider>
-    </div>
-  );
-}
-
 /* ---------- pie ---------- */
 
 function PieChart({ spec, big }: { spec: ChartSpec; big: boolean }) {

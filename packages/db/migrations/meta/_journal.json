@@ -2815,6 +2815,195 @@
       "when": 1796684027863,
       "tag": "0406_product_analytics_choice",
       "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1796697460353,
+      "tag": "0407_site_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1796707460353,
+      "tag": "0408_code_session_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1796707461353,
+      "tag": "0409_surface_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1796715897198,
+      "tag": "0410_surface_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 411,
+      "version": "7",
+      "when": 1796717460353,
+      "tag": "0411_agent_plugins",
+      "breakpoints": true
+    },
+    {
+      "idx": 412,
+      "version": "7",
+      "when": 1796775366121,
+      "tag": "0412_approval_decided_via_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1796785366121,
+      "tag": "0413_video_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1796833998299,
+      "tag": "0414_codex_credits_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 415,
+      "version": "7",
+      "when": 1796843998299,
+      "tag": "0415_custom_tools_level_on_arrival",
+      "breakpoints": true
+    },
+    {
+      "idx": 416,
+      "version": "7",
+      "when": 1796853998299,
+      "tag": "0416_secret_request_vault",
+      "breakpoints": true
+    },
+    {
+      "idx": 417,
+      "version": "7",
+      "when": 1796863998299,
+      "tag": "0417_agent_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 418,
+      "version": "7",
+      "when": 1796873998299,
+      "tag": "0418_widget_grid_sizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 419,
+      "version": "7",
+      "when": 1796905002114,
+      "tag": "0419_trusted_webhook_routines",
+      "breakpoints": true
+    },
+    {
+      "idx": 420,
+      "version": "7",
+      "when": 1796914405746,
+      "tag": "0420_egress_stalled_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 421,
+      "version": "7",
+      "when": 1796921927797,
+      "tag": "0421_search_fold",
+      "breakpoints": true
+    },
+    {
+      "idx": 422,
+      "version": "7",
+      "when": 1796945656966,
+      "tag": "0422_secret_request_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 423,
+      "version": "7",
+      "when": 1797029769525,
+      "tag": "0423_widget_alerts_not_waiting",
+      "breakpoints": true
+    },
+    {
+      "idx": 424,
+      "version": "7",
+      "when": 1797058199431,
+      "tag": "0424_usage_cost_estimated",
+      "breakpoints": true
+    },
+    {
+      "idx": 425,
+      "version": "7",
+      "when": 1797061779459,
+      "tag": "0425_handed_thread_works",
+      "breakpoints": true
+    },
+    {
+      "idx": 426,
+      "version": "7",
+      "when": 1797061879459,
+      "tag": "0426_read_seen_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 427,
+      "version": "7",
+      "when": 1797079526174,
+      "tag": "0427_oauth_state_issuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 428,
+      "version": "7",
+      "when": 1797080539316,
+      "tag": "0428_oauth_state_issuer_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 429,
+      "version": "7",
+      "when": 1797092336073,
+      "tag": "0429_calls",
+      "breakpoints": true
+    },
+    {
+      "idx": 430,
+      "version": "7",
+      "when": 1797092340399,
+      "tag": "0430_usage_kind_voice",
+      "breakpoints": true
+    },
+    {
+      "idx": 431,
+      "version": "7",
+      "when": 1797114826771,
+      "tag": "0431_leftovers_out_of_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1797120190500,
+      "tag": "0432_push_devices_app_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 433,
+      "version": "7",
+      "when": 1797128260531,
+      "tag": "0433_bigger_computer",
+      "breakpoints": true
     }
   ]
 }

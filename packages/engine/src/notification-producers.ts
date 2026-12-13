@@ -152,6 +152,13 @@ export const quietForPeople = (meta: Record<string, unknown>) =>
   isQuietNotice(meta) || Boolean(meta.workUpdate) || Boolean(meta.sayNow);
 
 /**
+ * A card of one of the agent's own flows that waits on a person (a question, an approval, a secret request): told by
+ * that flow, never as a message.
+ */
+export const waitsOnPerson = (meta: Record<string, unknown>) =>
+  Boolean(meta.questionId || meta.approvalId || meta.secretRequestId);
+
+/**
  * Job `notifications.message` (enqueued in the message's own statement):
  * people mentioned (`mention`), the other person of a DM (`dm`), the person
  * an agent answers (`agent_reply`, merged per conversation, ADR 0071), and
@@ -167,7 +174,7 @@ export async function notifyMessage(deps: NotificationDeps, orgId: string, messa
     .where(and(eq(messages.orgId, orgId), eq(messages.id, messageId)));
   if (!message || message.deletedAt) return;
   const meta = message.meta;
-  if (meta.questionId || meta.approvalId || meta.secretRequestId) return;
+  if (waitsOnPerson(meta)) return;
   // An agent's sticker or GIF after its own reply (ADR 0091) is silent: the reply already told whoever it was for.
   if (isMediaAfterReply(meta)) return;
   if (quietForPeople(meta)) return;
@@ -270,6 +277,12 @@ export async function notifyMessage(deps: NotificationDeps, orgId: string, messa
       .from(channelMembers)
       .where(and(eq(channelMembers.channelId, message.channelId), isNotNull(channelMembers.userId)));
     const to = others.flatMap((o) => (o.userId && o.userId !== authorUser ? [o.userId] : []));
+    // Sent for someone else: the inbox and the push name them, as the chat does, so it never reads as the agent's own.
+    const byUserId = (meta.agentDm as { byUserId?: unknown } | undefined)?.byUserId;
+    const [by] =
+      message.authorType === "agent" && typeof byUserId === "string" && byUserId
+        ? await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, byUserId))
+        : [];
     await notify(deps, {
       orgId,
       userIds: to,
@@ -277,7 +290,7 @@ export async function notifyMessage(deps: NotificationDeps, orgId: string, messa
       groupKey: unasked ? `${unaskedGroup(message.channelId)}${message.id}` : `dm:${message.id}`,
       actor,
       source: where,
-      latest,
+      latest: by?.name ? { ...latest, onBehalfOf: by.name } : latest,
     });
     return;
   }
@@ -1299,7 +1312,8 @@ export const dashboardProposalGroup = (dashboardId: string, at?: string) =>
 
 /**
  * A widget's alert condition was met (ADR 0135 §6): `userIds` (whoever set the alert, while they see the board) hear
- * the agent's words in "Waiting on you", one row per widget merging while open. Never in the chat.
+ * the agent's words as an unread notice (pushed with routines), one row per widget merging while unread. Nothing is
+ * asked of them, so never in "Waiting on you", and never in the chat.
  */
 export async function notifyWidgetAlert(
   deps: NotificationDeps,
@@ -1318,7 +1332,6 @@ export async function notifyWidgetAlert(
     userIds: input.userIds,
     kind: "widget_alert",
     groupKey: widgetAlertGroup(input.widgetId),
-    waiting: true,
     actor: agent(input.agentId),
     source: { dashboardId: input.dashboardId, widgetId: input.widgetId, agentId: input.agentId, label: input.title },
     latest: { title: input.title, text: notificationSnippet(input.text) },
@@ -1560,30 +1573,6 @@ export async function notifyDesktopTaken(
 
 /** The inbox note of one plan lent to one agent (`plan_lent`), done when it is taken back; no agent: all of them. */
 export const planLentGroup = (accountId: string, agentId = "") => `plan_lent:${accountId}:${agentId}`;
-
-/** Someone gave an agent this person's plan (`plan_lent`): the plan's owner, in the inbox, with "Tirar de volta". */
-export async function notifyPlanLent(
-  deps: NotificationDeps,
-  input: {
-    orgId: string;
-    agentId: string;
-    agentName: string;
-    accountId: string;
-    ownerUserId: string;
-    actorId: string;
-    plan: string;
-  },
-) {
-  await notify(deps, {
-    orgId: input.orgId,
-    userIds: [input.ownerUserId],
-    kind: "plan_lent",
-    groupKey: planLentGroup(input.accountId, input.agentId),
-    actor: { type: "user", id: input.actorId },
-    source: { agentId: input.agentId, accountId: input.accountId, label: input.agentName },
-    latest: { plan: input.plan },
-  });
-}
 
 /**
  * The workspace's own computer is ready (ADR 0056 §10): its owners hear it, since preparing it may take

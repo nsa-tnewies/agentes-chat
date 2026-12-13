@@ -1,3 +1,4 @@
+import { sizeToLayout } from "@agenteschat/ui/widgets/spec";
 import { type Query, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useApi } from "../api/context";
@@ -21,8 +22,6 @@ import type {
   UpdateWidgetInput,
   Widget,
   WidgetDetail,
-  WidgetSchedule,
-  WidgetSize,
 } from "./types";
 
 /**
@@ -101,13 +100,6 @@ function boardEdits(
     })),
   ];
 }
-
-/** S, M or L as a board's width and height (as the widget spec's `sizeToLayout`). */
-const SIZE_LAYOUT: Record<WidgetSize, { w: 1 | 2; h: 1 | 2 }> = {
-  s: { w: 1, h: 1 },
-  m: { w: 2, h: 1 },
-  l: { w: 2, h: 2 },
-};
 
 /**
  * One change to a widget made before the server answers, on every cached board that holds it (and only those: a read
@@ -195,22 +187,6 @@ export function useWidgetDraft(orgId: string, widgetId: string | null) {
     staleTime: 0,
     retry: false,
     refetchInterval: (q) => (q.state.data && busyWidgets([q.state.data]).length > 0 ? WIDGET_DRAFT_POLL_MS : false),
-  });
-}
-
-/** The cost line of "New widget" for an agent and a schedule. */
-export function useWidgetCost(
-  orgId: string,
-  agentId: string | null | undefined,
-  schedule: WidgetSchedule,
-  enabled = true,
-) {
-  const api = useApi();
-  return useQuery({
-    queryKey: keys.widgetCost(orgId, agentId ?? "", schedule),
-    queryFn: () => api.dashboards.widgetCost(orgId, agentId ?? "", schedule),
-    enabled: Boolean(agentId) && enabled && schedule !== "manual",
-    staleTime: 5 * 60_000,
   });
 }
 
@@ -402,19 +378,6 @@ export function useDecideDashboardProposal(orgId: string) {
   });
 }
 
-// ── Widgets ──────────────────────────────────────────────────────────────────
-
-export function useCreateWidget(orgId: string) {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    meta: { silent: true },
-    mutationFn: ({ dashboardId, ...input }: CreateWidgetInput & { dashboardId: string }) =>
-      api.dashboards.createWidget(orgId, dashboardId, input),
-    onSuccess: (widget) => cacheWidget(qc, orgId, widget),
-  });
-}
-
 /**
  * "Test" in New widget: a draft built at once with real data (`{ dashboardId, ...CreateWidgetInput }`). It lands on
  * no board, so only its own query is seeded; drop it with `useRemoveWidget` when the dialog closes or tests again.
@@ -474,7 +437,7 @@ export function useUpdateWidget(orgId: string) {
         ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
         ...(patch.schedule !== undefined ? { schedule: patch.schedule } : {}),
         ...(patch.alert !== undefined ? { alert: patch.alert } : {}),
-        ...(patch.size !== undefined ? { layout: { ...w.layout, ...SIZE_LAYOUT[patch.size] } } : {}),
+        ...(patch.size !== undefined ? { layout: { ...w.layout, ...sizeToLayout(patch.size) } } : {}),
         ...(patch.dashboardId !== undefined ? { dashboardId: patch.dashboardId } : {}),
       });
       return [

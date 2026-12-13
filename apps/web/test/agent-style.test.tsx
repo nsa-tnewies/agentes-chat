@@ -36,12 +36,6 @@ describe("Sua conta", () => {
     expect(state.calls).toContainEqual({ method: "orgs.setAgentStyle", args: [ORG_ID, "technical"] });
     expect(org?.agentStyle).toBe("technical");
   });
-
-  test("a server from before the choice shows no row", async () => {
-    await renderApp(`/org/${ORG_ID}/settings/account`, { api: createFakeApi(seedState()) });
-    await settle(8);
-    expect(screen().queryByRole("radiogroup", { name: "Como os agentes falam com você" })).toBeNull();
-  });
 });
 
 describe("the right hand asks once", () => {
@@ -62,7 +56,7 @@ describe("the right hand asks once", () => {
     expect(within(card).queryByRole("button")).toBeNull();
   });
 
-  test("picked already (or an older server): never asked", async () => {
+  test("picked already: never asked", async () => {
     const state = withRightHand(seedState());
     const org = state.me?.organizations[0];
     if (org) org.agentStyle = "technical";

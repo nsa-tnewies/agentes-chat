@@ -39,12 +39,16 @@ export interface PushTextInput {
   suggestedBy?: string | null;
   /** Snippet of what was said. */
   text?: string | null;
+  /** `dm`: the person an agent's message was sent for (`latest.onBehalfOf`), leading its body. */
+  onBehalfOf?: string | null;
   /** No words of its own (`pushStandIn`): a reply cut before it wrote any (`cut`), work moved on its own (`moved`). */
   standIn?: "cut" | "moved" | null;
   /** A body the server wrote, in English: the snippet on an English device, where `text` is null. */
   serverText?: string | null;
   /** A GIF or a sticker with no words (ADR 0091), or a voice message (ADR 0100): the push says so in place of the snippet. */
   media?: "gif" | "sticker" | "voice" | null;
+  /** An approval's title in a device's language, as the apps' cards word it (`approvalTitleIn`). */
+  titleIn?: ((locale: PushLocale) => string) | null;
   /** An approval of a production, irreversible or external action. */
   highRisk?: boolean;
   /** The routine that asked for an approval while nobody watched (ADR 0053 §8): the push says so. */
@@ -96,8 +100,8 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
       // Asked by a routine while nobody watched: its name leads, so the person knows where it comes from.
       const routine = input.routine?.trim();
       const from = (body: string) => (routine ? `${s.approvalFromRoutine(routine)}: ${body}` : body);
-      // Its title is the tool's, in English: the apps word it (`approvalTitle`), a push in another language can't.
-      const asked = locale === "en" ? what : "";
+      // Its stored title is the tool's, in English: without the apps' words for it, only an English device reads it.
+      const asked = input.titleIn?.(locale).trim() || (locale === "en" ? what : "");
       // High risk and no title to show: the warning alone.
       if (input.highRisk)
         return out(s.approvalTitle(actor), from(asked ? s.approvalHighRisk(clip(asked, 120)) : s.approvalHighRiskBody));
@@ -107,8 +111,15 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
       return out(s.questionTitle(actor), text || s.questionBody);
     case "mention":
       return out(s.mentionTitle(actor), text || s.openBody);
-    case "dm":
-      return out(actor, text || s.openBody);
+    case "dm": {
+      const body = text || s.openBody;
+      const by = input.onBehalfOf?.trim();
+      return out(actor, by ? `${s.onBehalfOf(by)}: ${body}` : body);
+    }
+    case "call_incoming":
+      return out(s.callIncomingTitle(actor), s.callIncomingBody);
+    case "call_missed":
+      return out(s.callMissedTitle(actor), s.callMissedBody);
     case "agent_reply":
       // What it answered, from its first words: the person asked and closed the tab.
       return out(s.replyTitle(actor), text || s.openBody);
@@ -150,6 +161,17 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
       );
     case "computer_ready":
       return out(input.personal ? s.computerReadyTitlePersonal : s.computerReadyTitle, s.computerReadyBody);
+    case "agents_no_internet": {
+      // `title`: the computer cut off; `reason`: why (`agentsReach`'s cause).
+      const c = what || s.someone;
+      const body =
+        input.reason === "lent_offline"
+          ? s.noInternetLentOffline(c)
+          : input.reason === "lent_stalled"
+            ? s.noInternetLentStalled(c)
+            : s.noInternetOwn(c);
+      return out(s.noInternetTitle, body);
+    }
     case "browser_handoff":
       // What the agent asked for, in its words ("Entrar no Stripe com a conta de teste"). A desktop doesn't
       // open on the phone: its body says where it does.

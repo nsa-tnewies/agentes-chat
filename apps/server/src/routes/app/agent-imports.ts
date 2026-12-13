@@ -264,7 +264,7 @@ export function agentImportRoutes(deps: AppDeps) {
   const github = {
     connectors: {
       db: deps.db,
-      keyWrappers: [deps.adapters.keyWrapper, ...deps.adapters.legacyKeyWrappers],
+      keyWrappers: [deps.adapters.keyWrapper],
       oauthApps: connectorOAuthApps(deps.config),
       publicUrl: deps.config.PUBLIC_URL,
       http: deps.extras?.http,

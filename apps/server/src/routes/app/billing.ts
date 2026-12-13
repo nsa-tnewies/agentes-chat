@@ -172,6 +172,10 @@ export function billingRoutes(deps: AppDeps) {
               }),
               limitUsd: z.number().nullable(),
             }),
+            biggerComputer: z.object({ cpus: z.number().int(), memoryGb: z.number().int() }).nullable().openapi({
+              description:
+                "The computer another plan gives, which the web app offers while agents wait for room on this one; null: none.",
+            }),
           }),
         ),
         ...errors,

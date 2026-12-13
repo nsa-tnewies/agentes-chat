@@ -25,6 +25,7 @@ import type {
 import { ApiError } from "@agenteschat/client";
 import {
   chartBlockToWidgetSpec,
+  defaultSize,
   type ExampleWords,
   exampleWidgetSpec,
   sizeToLayout,
@@ -78,8 +79,6 @@ const titleOf = (prompt: string) => {
   const words = prompt.replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
-
-const RUNS: Record<string, number> = { half: 48, hour: 24, day: 1, week: 1 / 7, manual: 0 };
 
 export function createFakeDashboards(
   log: (method: string, ...args: unknown[]) => void,
@@ -184,7 +183,7 @@ export function createFakeDashboards(
     kind: null,
     spec: null,
     sources: [],
-    layout: { position: d.widgets.length, w: 2, h: 1 },
+    layout: { position: d.widgets.length, w: 4, h: 2 },
     schedule: "manual",
     alert: { enabled: false, condition: "" },
     status: "building",
@@ -207,8 +206,8 @@ export function createFakeDashboards(
       d = newBoard({
         kind: "home",
         tiles: [
-          { key: "waiting", position: 0, w: 2, h: 1 },
-          { key: "working", position: 3, w: 2, h: 1 },
+          { key: "waiting", position: 0, w: 4, h: 3 },
+          { key: "working", position: 3, w: 4, h: 3 },
         ],
       });
       fake.boards.push(d);
@@ -323,23 +322,6 @@ export function createFakeDashboards(
         d.proposal = null;
         return touch(d);
       },
-      createWidget: async (orgId, dashboardId, input) => {
-        log("dashboards.createWidget", orgId, dashboardId, input);
-        const d = board(dashboardId);
-        const w = newWidget(d, {
-          agentId: input.agentId,
-          title: input.title ?? "",
-          prompt: input.prompt,
-          format: input.format,
-          kind: input.format === "auto" ? null : input.format,
-          schedule: input.schedule,
-          alert: input.alert ?? { enabled: false, condition: "" },
-          layout: { position: d.widgets.length, ...sizeToLayout(input.size ?? "m") },
-        });
-        d.widgets.push(w);
-        touch(d);
-        return clone(w);
-      },
       testWidget: async (orgId, dashboardId, input) => {
         log("dashboards.testWidget", orgId, dashboardId, input);
         const d = board(dashboardId);
@@ -349,7 +331,10 @@ export function createFakeDashboards(
           prompt: input.prompt,
           format: input.format,
           kind: input.format === "auto" ? null : input.format,
-          layout: { position: 0, ...sizeToLayout(input.size ?? "m") },
+          layout: {
+            position: 0,
+            ...sizeToLayout(input.size ?? defaultSize(input.format === "auto" ? null : input.format)),
+          },
           draft: true,
         });
         fake.drafts.push(w);
@@ -404,7 +389,7 @@ export function createFakeDashboards(
           refreshedAt: at(),
           schedule: input.schedule,
           sourceMessageId: input.messageId,
-          layout: { position: d.widgets.length, ...sizeToLayout(input.size ?? "m") },
+          layout: { position: d.widgets.length, ...sizeToLayout(input.size ?? defaultSize(read.spec.kind)) },
         });
         d.widgets.push(w);
         touch(d);
@@ -478,20 +463,6 @@ export function createFakeDashboards(
         const { w } = find(widgetId);
         w.status = w.spec ? "updating" : "building";
         return clone(w);
-      },
-      widgetCost: async (_orgId, agentId, schedule) => {
-        const runsPerDay = RUNS[schedule] ?? 0;
-        const perDayUsd = runsPerDay ? fake.perRunUsd * runsPerDay : null;
-        return {
-          agentId,
-          schedule,
-          runsPerDay,
-          perRunUsd: fake.perRunUsd,
-          perDayUsd,
-          perWeekUsd: perDayUsd === null ? null : perDayUsd * 7,
-          basis: "history",
-          billedTo: "api",
-        };
       },
       widgetSuggestions: async (_orgId, agentId) =>
         clone(fake.suggestions.get(agentId) ?? { agentId, sources: [], suggestions: [] }),

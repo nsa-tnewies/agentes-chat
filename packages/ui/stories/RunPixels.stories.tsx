@@ -6,7 +6,6 @@ import {
   BrowserStrip,
   CriteriaPixels,
   MonthRuns,
-  PageSilhouette,
   PlanStrip,
   type PlanStripCell,
   RunKey,
@@ -48,7 +47,6 @@ const meta = {
     CriteriaPixels,
     PlanStrip,
     SkyStrip,
-    PageSilhouette,
   },
   parameters: { layout: "centered" },
   args: { runs: MIXED },
@@ -213,19 +211,6 @@ export const SkyStrips: Story = {
       <SkyStrip moving={false} />
       <SkyStrip color="violet" moving={false} />
       <SkyStrip color="violet" muted moving={false} />
-    </div>
-  ),
-};
-export const PageSilhouettes: Story = {
-  name: "Page silhouette",
-  render: () => (
-    <div style={row}>
-      <div style={{ width: 264, height: 136 }}>
-        <PageSilhouette />
-      </div>
-      <div style={{ width: 264, height: 136 }}>
-        <PageSilhouette color="violet" />
-      </div>
     </div>
   ),
 };

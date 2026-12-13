@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentAccess, AppNotification, WorkingRun } from "@agenteschat/client";
+import type { AgentAccess, AppNotification, Member, WorkingRun } from "@agenteschat/client";
 import { resources } from "@agenteschat/i18n";
 import i18next from "i18next";
 import {
@@ -25,7 +25,16 @@ import {
 import { featureKeysEn } from "../../src/features/i18n/keys.en";
 import { featureKeysPtBR } from "../../src/features/i18n/keys.pt-BR";
 import { notificationHref } from "../../src/features/links/logic";
-import { filterResults, fold, isEmpty, matches, searchCounts, searchResults } from "../../src/features/search/logic";
+import {
+  filterResults,
+  fold,
+  isEmpty,
+  localResults,
+  localSearchIndex,
+  matches,
+  searchCounts,
+  searchResults,
+} from "../../src/features/search/logic";
 import { withMobileKeys } from "../../src/i18n/merge";
 import { agent, mission, notification, translator } from "./fixtures";
 
@@ -443,8 +452,71 @@ describe("who is working", () => {
 describe("Busca", () => {
   test("accents and case don't matter", () => {
     expect(fold("Ação")).toBe("acao");
+    expect(fold("  ACAO  ")).toBe("acao");
+    expect(fold(" Ac\u0327a\u0303o ")).toBe("acao");
+    expect(fold("東京")).toBe("東京");
     expect(matches("acao", "Nova Ação")).toBe(true);
     expect(matches("", "x")).toBe(true);
+  });
+
+  test("the same directory answers each keystroke, with the first eight names and only distinct conversations", () => {
+    const people = ["Aa", "Z", "Y", "X", "W", "V", "U", "T", "S", "R", "B", "B"].map<Member>((name, i) => ({
+      name: `${name} Íris`,
+      handle: `m${i}`,
+      userId: String(i),
+      email: `m${i}@example.com`,
+      image: null,
+      role: "member",
+      joinedAt: "",
+      timezone: "UTC",
+    }));
+    const index = localSearchIndex({
+      actionLabels: { newConversation: "Conversa", newTask: "Tarefa", newAgent: "Agente" },
+      people: people.values(),
+      meId: "0",
+      agents: Array.from({ length: 10 }, (_, i) => agent({ id: String(i), name: `Íris ${i}` })),
+      opensDm: (a) => a.id !== "1",
+      channels: [],
+      dms: (["person", "agent"] as const).flatMap((type) =>
+        ["1", "2", "10"].map((id) => ({
+          channelId: `${type}-${id}`,
+          with: { type, id, name: "Íris", handle: null },
+          lastMessage: null,
+          unread: 0,
+        })),
+      ),
+    });
+    const rows = localResults(" IRIS ", index);
+    expect(rows.people.map((p) => p.userId)).toEqual(["10", "11", "9", "8", "7", "6", "5", "4"]);
+    expect(rows.agents.map((a) => a.id)).toEqual(["0", "1", "2", "3", "4", "5", "6", "7"]);
+    expect(rows.dms.map((d) => d.channelId)).toEqual(["person-1", "person-2", "agent-1", "agent-10"]);
+    expect(localResults("M11", index).people).toEqual([people[11]]);
+    expect(localResults("m0", index).people).toEqual([]);
+    expect(localResults("íris", index)).toEqual(rows);
+  });
+
+  test("a miss scans past the first page, and changing the words searches every field again", () => {
+    const tail = agent({ id: "last", name: "Aurora", handle: "revisao", role: "Operações" });
+    const channel = {
+      id: "c",
+      name: "team",
+      topic: "Ações",
+      visibility: "public" as const,
+      isMember: true,
+      createdAt: "",
+    };
+    const directory = localSearchIndex({
+      actionLabels: { newConversation: "Conversa", newTask: "Tarefa", newAgent: "Agente" },
+      agents: [...Array.from({ length: 12 }, (_, i) => agent({ id: String(i), name: "Other" })), tail],
+      channels: [channel],
+      dms: [],
+    });
+    expect(localResults("other", directory).agents).toHaveLength(8);
+    expect(localResults("xyzq", directory).channels).toEqual([]);
+    expect(localResults("OPERACOES", directory).agents).toEqual([tail]);
+    expect(localResults("revisão", directory).agents).toEqual([tail]);
+    expect(localResults("acoes", directory).channels).toEqual([channel]);
+    expect(localResults("aurora revisao", directory).agents).toEqual([]);
   });
 
   test("actions, agents, conversations and only message hits", () => {

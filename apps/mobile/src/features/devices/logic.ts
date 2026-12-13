@@ -7,12 +7,7 @@ import type {
   MachineTool,
   PhoneDevice,
 } from "@agenteschat/client";
-import {
-  LEGACY_MOVE,
-  maintenanceLine,
-  maintenanceOf,
-  maintenanceShort,
-} from "@agenteschat/client/lib/computer-maintenance";
+import { maintenanceLine, maintenanceShort } from "@agenteschat/client/lib/computer-maintenance";
 import { offlineCauseText } from "@agenteschat/client/lib/devices";
 import { clockAt, firstName, namesText } from "@agenteschat/client/lib/format";
 import { computerKind, toolWords } from "@agenteschat/client/lib/machines";
@@ -90,8 +85,7 @@ export function statusView(
         s.until ? t("mobile.devices.status.until", { time: when.time(s.until) }) : null,
       );
     case "moving": {
-      const m = maintenanceOf(s) ?? LEGACY_MOVE;
-      return view(maintenanceShort(t, m), "spin", maintenanceLine(t, m));
+      return view(maintenanceShort(t, s.maintenance), "spin", maintenanceLine(t, s.maintenance));
     }
     case "offline":
       return view(
@@ -137,17 +131,6 @@ export function phonePortrait(p: Pick<PhoneDevice, "platform" | "status">): {
 export function phoneFacts(t: TFunction, p: Pick<PhoneDevice, "platform" | "osVersion">, hostName: string | null) {
   const os = t(p.platform === "ios" ? "mobile.devices.os.ios" : "mobile.devices.os.android", { version: p.osVersion });
   return [os, hostName ? t("mobile.devices.onHost", { host: hostName }) : null].filter(Boolean).join(" · ");
-}
-
-/** "macOS · 10 CPUs · 32 GB". */
-export function computerFacts(t: TFunction, d: Pick<ComputerDevice, "os" | "cpus" | "memoryGb">) {
-  return [
-    t(`machines.os.${osOf(d.os)}`),
-    d.cpus ? t("mobile.devices.cpus", { count: d.cpus }) : null,
-    d.memoryGb ? t("mobile.devices.memory", { gb: Math.round(d.memoryGb) }) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 /** A join request's facts: "Linux · 203.0.113.7 · Lisbon". */

@@ -3,11 +3,11 @@
 - Status: Proposed
 - Date: 2026-10-21
 - Extends: `fitContextWindow` (`packages/engine/src/context-budget.ts`), thread summaries (`context/summaries.ts`, ADR 0017)
-- Related: ADR 0050 (anchor and epoch), ADR 0045 (background work up to 100 steps)
+- Related: ADR 0050 (anchor and epoch)
 
 ## Context
 
-- Inside a run, when a request would not fit the window, `fitContextWindow` replaces old tool results (≥ 1,000 chars) with "[Result removed… call again]", Jev picking which. Nothing is summarized: the model loses what it learned from those results and may call the same tools again. With background work up to 100 steps (ADR 0045), this happens more often.
+- Inside a run, when a request would not fit the window, `fitContextWindow` replaces old tool results (≥ 1,000 chars) with "[Result removed… call again]", Jev picking which. Nothing is summarized: the model loses what it learned from those results and may call the same tools again. With background work up to 100 steps, this happens more often.
 - Across runs, history is cut at 30 messages. The thread summary (`ensureThreadSummary`) is generated on the reply path, only when the thread is already truncated (`force: true`), so the person pays its latency.
 
 ## Decision

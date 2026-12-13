@@ -189,6 +189,7 @@ export const ICONS = {
   text: [p("M5 7h14M5 12h14M5 17h9")],
   eye: [p("M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"), c(12, 12, 2.6)],
   down: [p("M12 5v14M6 13l6 6 6-6")],
+  download: [p("M12 4v11M7 10l5 5 5-5M5 20h14")],
   wifi: [p("M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"), p("M12 19h.01")],
   // The web's Membros icon on this grid: someone asking to join.
   members: [
@@ -277,6 +278,17 @@ export const ICONS = {
   curve: [p("M5 18.5C6.5 10 11 6 19 5.5")],
   elbow: [p("M5 18.5h7v-13h7")],
   heading: [p("M6 5.4v13.2M15.6 5.4v13.2M6 12h9.6")],
+  // A call (ADR 0297): calling and hanging up, the microphone and the camera off, a person's video, captions.
+  call: [
+    p(
+      "M6.6 4h2.6l1.3 3.6-1.8 1.4a11 11 0 0 0 6.3 6.3l1.4-1.8 3.6 1.3v2.6a2 2 0 0 1-2 2A15.6 15.6 0 0 1 4.6 6a2 2 0 0 1 2-2Z",
+    ),
+  ],
+  callEnd: [p("M3.5 14.2c4.7-4.3 12.3-4.3 17 0l-1.6 2.6-3.4-1.1-.3-2.6a10.7 10.7 0 0 0-6.4 0l-.3 2.6-3.4 1.1Z")],
+  micOff: [r(9, 3.5, 6, 11, 3), p("M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"), p("M4 4l16 16")],
+  video: [r(3, 6.5, 12.5, 11, 2.5), p("M15.5 10.5 21 7.5v9l-5.5-3")],
+  videoOff: [r(3, 6.5, 12.5, 11, 2.5), p("M15.5 10.5 21 7.5v9l-5.5-3"), p("M3 3.5l18 17")],
+  captions: [r(3, 5.5, 18, 13, 2.5), p("M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6")],
 } satisfies Record<string, IconShape[]>;
 
 export type IconName = keyof typeof ICONS;
