@@ -52,8 +52,8 @@ or key.
 
 Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
 push `feat/*` branches and open pull requests; the rules keep them off `team/main`, and a person approves every
-merge. They tag releases through **Team release** (below), within limits a person set, never by editing
-`team/main`; deploys stay with the server's operator. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
+merge. They don't release or deploy: a person runs `.team/release` (below), and deploys stay with the server's
+operator. They never edit `team/main`. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
 anyone's own Mac.
 
 ## Releases and images
