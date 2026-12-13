@@ -52,27 +52,20 @@ or key.
 
 Agents of our workspace work here through the workspace's GitHub App, installed for this repository only. They
 push `feat/*` branches and open pull requests; the rules keep them off `team/main`, and a person approves every
-merge. They don't release or deploy: a person runs `.team/release` (below), and deploys stay with the server's
+merge. They don't release or deploy: neither is done in this repository (below), and deploys stay with the server's
 operator. They never edit `team/main`. They run on an isolated Linux computer (`agentes-runner --system`, each agent its own user), not on
 anyone's own Mac.
 
 ## Releases and images
 
-GitHub can't run the Team release and Team image workflows any more (GitHub refuses Actions on this fork since 2026-12-04), so a release is a script, run
-from a Mac signed in to `gh` with `write:packages` (`gh auth refresh -h github.com -s write:packages`, once):
-
-    .team/release 0.1.23-team.4             # build team/main's tip on dok, push the image, then tag it
-    .team/release 0.1.23-team.4 --dry-run   # checks and the build only: nothing pushed, no tag
-
-It takes the next `-team.N` after the latest `team-v*` tag, checks the version's shape and that the tag is new,
-builds the amd64 image on dok from GitHub's copy of `team/main`'s tip (about 15 minutes), pushes
-`ghcr.io/nsa-tnewies/chat:<version>`, and only then pushes the tag `team-v<version>`, so every tag has its image.
-Never tag by hand with git.
+We publish no images: the public image and the `team-v*` tags are gone since 2026-12-08, and nothing may be built
+on dok. The server's images are built outside this repository, in Google Cloud Build, by the team repository's own
+release script, and are deployed by the server's operator. Nothing in this repository releases or builds an image.
 
 ## Deploying
 
-`ghcr.io/nsa-tnewies/chat:<version>` is deployed by the server's operator, who pulls the image and restarts
-the server. Upstream's `deploy/deploy.sh` does it on a server that runs `docker-compose.yml` from a checkout
+The server runs an image built in Google Cloud Build and deployed by the server's operator, who pulls it and
+restarts the server. Upstream's `deploy/deploy.sh` does it on a server that runs `docker-compose.yml` from a checkout
 of this repository (it migrates, swaps, waits for health and rolls back on failure); its header lists the two
 lines `.env` needs and the deploy key it accepts. Agents never deploy.
 
