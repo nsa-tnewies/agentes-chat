@@ -14,15 +14,41 @@ branch="sync/$tag"
 git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/agentes-chat/agentes-chat.git
 git fetch --no-tags upstream "refs/tags/$tag:refs/tags/$tag"
 git fetch origin team/main
-git switch -c "$branch" origin/team/main
-if ! git merge --no-ff -m "chore(team): adopt upstream $tag" "$tag"; then
+# Rerun-safe (a failed run can leave the branch, pushed or not): reuse a sync branch that already holds the tag.
+if git show-ref --verify --quiet "refs/heads/$branch" || git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+  if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+    git fetch origin "$branch"
+    git switch -C "$branch" "origin/$branch"
+  else
+    git switch "$branch"
+  fi
+  if git merge-base --is-ancestor "$tag" HEAD; then
+    echo "sync: $branch already holds $tag; going on to the pull request"
+    resume=1
+  else
+    echo "sync: $branch exists but lacks $tag; delete it (git push origin --delete $branch; git branch -D $branch) and rerun" >&2; exit 1
+  fi
+else
+  git switch -c "$branch" origin/team/main
+fi
+if [[ -z ${resume:-} ]] && ! git merge --no-ff -m "chore(team): adopt upstream $tag" "$tag"; then
   echo "sync: conflicts. Resolve them, commit, then: git push -u origin $branch && gh pr create --base team/main" >&2
   exit 1
 fi
 git push -u origin "$branch"
-gh pr create --repo "$repo" --base team/main --head "$branch" \
-  --title "chore(team): adopt upstream $tag" \
-  --body "Merges upstream release $tag into team/main. Read its release notes and new migrations before approving: https://github.com/agentes-chat/agentes-chat/releases/tag/$tag"
+# GitHub can need a moment after a push before it sees the branch ("Head sha can't be blank"): retry, and reuse an open PR.
+pr=$(gh pr list --repo "$repo" --head "$branch" --base team/main --state open --json url -q '.[0].url')
+if [[ -n $pr ]]; then
+  echo "sync: pull request already open: $pr"
+else
+  for attempt in 1 2 3 4 5 6; do
+    gh pr create --repo "$repo" --base team/main --head "$branch" \
+      --title "chore(team): adopt upstream $tag" \
+      --body "Merges upstream release $tag into team/main. Read its release notes and new migrations before approving: https://github.com/agentes-chat/agentes-chat/releases/tag/$tag" && break
+    [[ $attempt == 6 ]] && { echo "sync: could not open the pull request" >&2; exit 1; }
+    sleep $((attempt * 5))
+  done
+fi
 
 # Upstream workflows publish to upstream's registry and need its secrets: none run here.
 gh workflow list --repo "$repo" --all --json path,state -q '.[] | select(.state == "active") | .path' |
