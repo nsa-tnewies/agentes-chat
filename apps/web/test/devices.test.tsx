@@ -88,6 +88,163 @@ async function open(
 }
 
 describe("Settings › Devices", () => {
+  const STORE = "https://chromewebstore.google.com/detail/agenteschat/kbpkamjgahkhjnilkigfbcejngjomeid";
+  const store = () => screen().getByRole("link", { name: "Add to Chrome" });
+  /** The extension's Chrome Web Store page opens in a new tab: the dialog stays where it was. */
+  const openStore = async () => {
+    const link = store();
+    expect([link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]).toEqual([
+      STORE,
+      "_blank",
+      "noopener noreferrer",
+    ]);
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    await click(link);
+  };
+
+  test("the first screen groups the two choices, and back from the store I’ve installed it leads", async () => {
+    const { state } = await open(`/org/${ORG_ID}/settings/devices`);
+    await click(screen().getByRole("button", { name: "Connect a device" }));
+    await click(screen().getByRole("button", { name: /^Browser/ }));
+    expect(screen().queryByRole("button", { name: "Back" })).toBeNull();
+    const installed = () => screen().getByRole("button", { name: "I’ve installed it" });
+    const leading = () => [store(), installed()].map((b) => b.classList.contains("ac-btn--primary"));
+    expect(store().closest(".ac-dialog__body")).toBeTruthy();
+    expect(installed().closest(".ac-dialog__body")).toBeTruthy();
+    expect(leading()).toEqual([true, false]);
+    await openStore();
+    expect(leading()).toEqual([false, true]);
+    expect(screen().queryByRole("button", { name: "Back" })).toBeNull();
+    expect(calls(state, "devices.pairBrowser")).toHaveLength(0);
+  });
+
+  test("a browser on the Devices page can confirm without showing a code or preparing a second one", async () => {
+    const path = `/org/${ORG_ID}/settings/devices`;
+    servedAt(`https://example.com${path}`);
+    const { state } = await open(path);
+    await click(screen().getByRole("button", { name: "Connect a device" }));
+    await click(screen().getByRole("button", { name: /^Browser/ }));
+    await click(screen().getByRole("button", { name: "I’ve installed it" }));
+    const dialog = screen().getByRole("dialog");
+    const pairing = () =>
+      dialog.querySelector("[data-agentes-browser-pairing]")?.getAttribute("data-agentes-browser-pairing");
+    const text = pairing();
+    if (!text) throw new Error("Missing pairing data on the Devices dialog");
+    expect(text).toContain("https://example.com acbp_");
+    expect(dialog.textContent).not.toContain("acbp_");
+    await openStore();
+    expect(pairing()).toBe(text);
+    await click(screen().getByRole("button", { name: "Use a code" }));
+    expect(dialog.textContent).toContain(text);
+    await openStore();
+    expect(dialog.textContent).toContain(text);
+    await click(screen().getByRole("button", { name: "Back" }));
+    expect(dialog.textContent).not.toContain("acbp_");
+    expect(pairing()).toBe(text);
+    await click(screen().getByRole("button", { name: "Back" }));
+    await click(screen().getByRole("button", { name: "I’ve installed it" }));
+    expect(pairing()).toBe(text);
+    expect(calls(state, "devices.pairBrowser")).toHaveLength(1);
+  });
+
+  test("on a phone the copied link is the store's, even with a private code on screen", async () => {
+    const path = `/org/${ORG_ID}/settings/devices`;
+    servedAt(`https://example.com${path}`);
+    const copied: string[] = [];
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Android" });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (value: string) => copied.push(value) },
+    });
+    try {
+      const { state } = await open(path);
+      await click(screen().getByRole("button", { name: "Connect a device" }));
+      await click(screen().getByRole("button", { name: /^Browser/ }));
+      expect(screen().queryByRole("link", { name: "Add to Chrome" })).toBeNull();
+      const copyLink = () => click(screen().getByRole("button", { name: "Copy extension link" }));
+      await copyLink();
+      expect(calls(state, "devices.pairBrowser")).toHaveLength(0);
+      await click(screen().getByRole("button", { name: "Generate code" }));
+      expect(screen().getByRole("dialog").textContent).toContain("acbp_");
+      await copyLink();
+      expect(copied).toEqual([STORE, STORE]);
+    } finally {
+      Reflect.deleteProperty(navigator, "userAgent");
+      if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  test("a code that arrives after going back leaves the step alone, and only expiry requires a new code", async () => {
+    const path = `/org/${ORG_ID}/settings/devices`;
+    servedAt(`https://example.com${path}`);
+    const { state, api } = await open(path);
+    await click(screen().getByRole("button", { name: "Connect a device" }));
+    await click(screen().getByRole("button", { name: /^Browser/ }));
+    await click(screen().getByRole("button", { name: "I’ve installed it" }));
+    expect(screen().getByRole("button", { name: "Use a code" })).toBeTruthy();
+    expect(calls(state, "devices.pairBrowser")).toHaveLength(1);
+    setSystemTime(new Date(Date.now() + 301_000));
+    await act(async () => fireEvent(document, new Event("visibilitychange")));
+    await settle(4);
+    expect(screen().getByText(/This code expired/)).toBeTruthy();
+    expect(store()).toBeTruthy();
+    const issue = api.devices.pairBrowser;
+    const pending = Promise.withResolvers<void>();
+    api.devices.pairBrowser = async (orgId) => {
+      await pending.promise;
+      return issue(orgId);
+    };
+    await click(screen().getByRole("button", { name: "Generate code" }));
+    await click(screen().getByRole("button", { name: "Back" }));
+    await act(async () => pending.resolve());
+    await settle(4);
+    expect(screen().queryByRole("button", { name: "Use a code" })).toBeNull();
+    await click(screen().getByRole("button", { name: "I’ve installed it" }));
+    expect(screen().getByRole("button", { name: "Use a code" })).toBeTruthy();
+    expect(calls(state, "devices.pairBrowser")).toHaveLength(2);
+  });
+
+  test("one browser code opens only its profile, then lets the owner choose an agent and disconnect", async () => {
+    const { state, devices, services } = await open(`/org/${ORG_ID}/settings/devices`);
+    await click(screen().getByRole("button", { name: "Connect a device" }));
+    await click(screen().getByRole("button", { name: /^Browser/ }));
+    await click(screen().getByRole("button", { name: "I’ve installed it" }));
+    expect(screen().getByRole("dialog").textContent).toContain("https://example.com acbp_");
+    expect(calls(state, "devices.pairBrowser")).toHaveLength(1);
+    const profile = {
+      id: "unrelated",
+      name: "Office",
+      agentIds: [] as string[],
+      online: true,
+      paused: false,
+      lastSeenAt: null,
+    };
+    const list = { devices: [], requests: [], browserAgents: [{ id: "guide", name: "Guide" }], browsers: [profile] };
+    devices.set(list);
+    await refetch(services);
+    expect(screen().getByRole("dialog").textContent).toContain("acbp_");
+    devices.set({ ...list, browsers: [{ ...profile, id: "browser-pair" }] });
+    await refetch(services);
+    const dialog = within(screen().getByRole("dialog", { name: "Choose your agents" }));
+    const grant = dialog.getByRole("switch", { name: "Guide" });
+    expect(grant.getAttribute("aria-checked")).toBe("false");
+    expect(dialog.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    expect(dialog.queryByRole("button", { name: "Remove" })).toBeNull();
+    await click(grant);
+    await click(dialog.getByRole("button", { name: "Save" }));
+    expect(devices.list().browsers?.[0]?.agentIds).toEqual(["guide"]);
+    await click(screen().getByRole("radio", { name: /Browsers/ }));
+    await click(screen().getByRole("button", { name: "Office" }));
+    const edit = within(screen().getByRole("dialog"));
+    await click(edit.getByRole("button", { name: "Remove" }));
+    expect(calls(state, "devices.removeBrowser")).toHaveLength(0);
+    await click(edit.getByRole("button", { name: "Remove" }));
+    expect(devices.list().browsers).toEqual([]);
+    expect(screen().queryByRole("dialog")).toBeNull();
+  });
+
   test("old Computers links land on Devices, and so does the desktop app's ?open=devices", async () => {
     const { router } = await open(`/org/${ORG_ID}/settings/computers`);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/devices`);
@@ -111,17 +268,20 @@ describe("Settings › Devices", () => {
       "Ana's iMac",
       "Ana's iPhone 15",
     ]);
+    // Whose it is and who can use it: one icon, its hint's words.
+    const access = (r: Element | undefined) => r?.querySelector(".dv-row__people [hidden]")?.textContent;
+    expect(rows[2]?.querySelector(".dv-row__people button")?.getAttribute("aria-label")).toBe("Who can use it");
     const pixel = rows[2] as HTMLElement;
     expect(pixel.classList.contains("dv-row--child")).toBe(true);
     expect(pixel.querySelector(".dv-status")?.textContent).toBe("In use by Lia");
     expect(pixel.querySelector(".dv-row__detail")?.textContent).toMatch(/^for Rui since /);
-    expect(pixel.querySelector(".dv-row__who")?.textContent).toBe("Everyone, phone only");
+    expect(access(pixel)).toEndWith("Everyone, phone only");
     const iphone = rows[3] as HTMLElement;
     expect(iphone.querySelector(".dv-status")?.getAttribute("data-status")).toBe("needs");
     expect(iphone.querySelector(".dv-row__detail")?.textContent).toBe("Turn on Developer Mode");
-    expect(iphone.querySelector(".dv-row__who")?.textContent).toBe("Same as its Mac");
+    expect(access(iphone)).toEndWith("Same as its Mac");
     expect(rows[4]?.querySelector(".dv-status")?.textContent).toBe("Busy 1/1");
-    expect(rows[4]?.querySelector(".dv-row__owner")?.textContent).toBe("Workspace");
+    expect(access(rows[4])).toStartWith("Workspace");
     expect(rows[6]?.querySelector(".dv-row__detail")?.textContent).toMatch(/^last seen /);
     expect(rows[7]?.querySelector(".dv-row__detail")?.textContent).toBe("with Ana's iMac");
     // The workspace computer has no menu.
@@ -400,7 +560,7 @@ describe("Connect a device", () => {
     expect(joined.textContent).toContain("Everyone in Acme");
   });
 
-  test("the computers: this one, another one, a server or VPS", async () => {
+  test("connect this computer, another one, a server or a personal browser", async () => {
     await open(`/org/${ORG_ID}/settings/devices`);
     await click(screen().getByRole("button", { name: "Connect a device" }));
     const computers = screen().getByRole("region", { name: "Computers" });
@@ -408,6 +568,7 @@ describe("Connect a device", () => {
       "This computer",
       "Another computer",
       "A server or VPS",
+      "Browser",
     ]);
     // Served over plain http here: the app wouldn't take a link to it, so this computer gets its one line.
     await click(screen().getByRole("button", { name: /This computer/ }));
@@ -831,17 +992,16 @@ describe("Connect a device", () => {
     const dialog = () => screen().getByRole("dialog", { name: "Connect an iPhone" });
     const step = () => dialog().querySelector('.dv-step[data-state="current"], .dv-step[data-state="needs"]');
     const inStep = () => within(step() as HTMLElement);
-    // The button first, saying the password window opens on that Mac; no "Install Xcode".
+    // What is wrong in one line, the button first; no "Install Xcode".
     expect(step()?.querySelector(".dv-step__title")?.textContent).toBe("Xcode is installed but not in use");
-    expect(step()?.textContent).toContain(
-      "The Mac still uses the Command Line Tools. Fixing it asks for the Mac's password, in a window that opens on that Mac.",
-    );
+    expect(step()?.textContent).toContain("The Mac still uses the Command Line Tools.");
     expect(inStep().queryByRole("link", { name: "Get Xcode" })).toBeNull();
     expect(step()?.querySelector(".machine-command")).toBeNull();
     const fixIt = inStep().getByRole("button", { name: "Fix it for me" });
     const terminal = inStep().getByRole("button", { name: "I'd rather use Terminal" });
     expect(fixIt.className).toContain("ac-btn--sm");
-    expect(terminal.className).toContain("ac-btn--sm");
+    // The other way is a quiet link beside the button.
+    expect(terminal.className).toContain("ac-link");
 
     // The Terminal way: one paste for both causes, and the window goes on by itself.
     await click(terminal);
@@ -1167,7 +1327,9 @@ describe("iPhones over Wi-Fi", () => {
       devices.set(wifiIphoneAs({ kind: "ready" })),
     );
     expect(document.querySelector(".dv-facts")?.textContent).toContain("ConnectionWi-Fi");
-    await click(screen().getByRole("button", { name: "Stop using over Wi-Fi" }));
+    // Letting it go is in the page's ⋯, not a red button under it.
+    const menu = await openMenu(screen().getByRole("button", { name: "Sam's iPhone 16 actions" }));
+    await click(within(menu).getByRole("menuitem", { name: "Stop using over Wi-Fi" }));
     const dialog = screen().getByRole("dialog", { name: "Stop using Sam's iPhone 16 over Wi-Fi?" });
     expect(dialog.textContent).toContain("Agents can't reach it any more. Pick it again on its Mac to use it.");
     await click(within(dialog).getByRole("button", { name: "Stop using over Wi-Fi" }));

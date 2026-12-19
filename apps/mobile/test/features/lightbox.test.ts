@@ -15,6 +15,7 @@ import {
 } from "../../src/features/lightbox/geometry";
 import { freshLink, TILE_LINK_MS } from "../../src/features/lightbox/link";
 import { focusedScreenKey } from "../../src/features/lightbox/screen";
+import { keyedStack } from "../../src/features/lightbox/tiles";
 
 const SRC = join(import.meta.dir, "../../src");
 const src = (path: string) => readFileSync(join(SRC, path), "utf8");
@@ -76,6 +77,17 @@ describe("lightbox geometry", () => {
     expect(half.y).toBeCloseTo((560 + 400) / 2);
   });
 
+  test("a long capture opens from the portrait crop to its original height and aspect", () => {
+    const tile = { x: 180, y: 350, width: 189, height: 252 };
+    const aspect = 360 / 2880;
+    const start = windowOnScreen(frameAt(0, tile, screen, aspect, AT_REST, 18), screen, aspect);
+    expect(start.width).toBeCloseTo(tile.width);
+    expect(start.height).toBeCloseTo(tile.height);
+    const end = windowOnScreen(frameAt(1, tile, screen, aspect, AT_REST, 18), screen, aspect);
+    expect(end.width).toBeCloseTo(screen.height * aspect);
+    expect(end.height).toBeCloseTo(screen.height);
+  });
+
   test("a video grows out of its tile into the whole screen, under the bars, its frame whole", () => {
     const tile = { x: 50, y: 300, width: 160, height: 90 };
     const aspect = 16 / 9;
@@ -134,6 +146,34 @@ describe("lightbox geometry", () => {
     expect(pullCloses(150, -900)).toBe(false);
     expect(pullCloses(150, 50)).toBe(true);
     expect(pullCloses(60, 50)).toBe(false);
+  });
+});
+
+describe("lightbox tiles", () => {
+  test("a picture shown in two places opens from the one in front, and from the other once that one goes", () => {
+    const tiles = keyedStack<string>();
+    const chat = tiles.add("photo@2", "chat");
+    expect(tiles.top("photo@2")).toBe("chat");
+    // The album's list pushed over the conversation: its tile is in front.
+    const album = tiles.add("photo@2", "album");
+    expect(tiles.top("photo@2")).toBe("album");
+    // Back to the conversation: its tile is the one again (the album's leaving never takes it away).
+    album();
+    expect(tiles.top("photo@2")).toBe("chat");
+    chat();
+    expect(tiles.top("photo@2")).toBeUndefined();
+    expect(tiles.count("photo@2")).toBe(0);
+  });
+
+  test("a tile under another can go first without moving the one in front", () => {
+    const tiles = keyedStack<string>();
+    const chat = tiles.add("k", "chat");
+    tiles.add("k", "album");
+    chat();
+    expect(tiles.top("k")).toBe("album");
+    // Taken away twice: nothing else moves.
+    chat();
+    expect(tiles.count("k")).toBe(1);
   });
 });
 

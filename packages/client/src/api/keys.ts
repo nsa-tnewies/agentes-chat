@@ -38,6 +38,7 @@ export const keys = {
   agentGroups: (orgId: string) => ["org", orgId, "agent-groups"] as const,
   /** Under `agents`: archiving or deleting one refreshes both. */
   formerAgents: (orgId: string) => ["org", orgId, "agents", "former"] as const,
+  archiveImpact: (orgId: string, agentId: string) => ["org", orgId, "agents", agentId, "archive-impact"] as const,
   /** An agent's proposal of a new agent, by its card's message (ADR 0081). */
   agentProposal: (orgId: string, messageId: string) => ["org", orgId, "agent-proposal", messageId] as const,
   actionCard: (orgId: string, messageId: string) => ["org", orgId, "action-card", messageId] as const,
@@ -67,6 +68,8 @@ export const keys = {
     ["org", orgId, "channel", channelId, "thread", rootId] as const,
   approvals: (orgId: string) => ["org", orgId, "approvals"] as const,
   approval: (orgId: string, approvalId: string) => ["org", orgId, "approvals", approvalId] as const,
+  /** Outside `approvals`: what edits every read of a request there would take this one for a request. */
+  approvalTrigger: (orgId: string, approvalId: string) => ["org", orgId, "approval-trigger", approvalId] as const,
   catalog: ["connector-catalog"] as const,
   connections: (orgId: string) => ["org", orgId, "connections"] as const,
   githubApp: (orgId: string) => ["org", orgId, "github-app"] as const,
@@ -117,7 +120,8 @@ export const keys = {
   /** The usage views; an agent's sits under it, so one invalidation refreshes both. */
   planUsage: (orgId: string) => ["org", orgId, "plan-usage"] as const,
   agentPlanUsage: (orgId: string, agentId: string) => ["org", orgId, "plan-usage", "agent", agentId] as const,
-  usageOverview: (orgId: string, period: string) => ["org", orgId, "plan-usage", "overview", period] as const,
+  usageOverview: (orgId: string, period: string, account: string | null = null) =>
+    ["org", orgId, "plan-usage", "overview", period, account ?? ""] as const,
   agentPerformance: (orgId: string, agentId: string) => ["org", orgId, "agent-performance", agentId] as const,
   /** Uso › Pessoas and a person's month (ADR 0141); one invalidation refreshes both. */
   peopleUsage: (orgId: string, period: object = {}) => ["org", orgId, "people-usage", period] as const,
@@ -140,6 +144,7 @@ export const keys = {
   dms: (orgId: string) => ["org", orgId, "dms"] as const,
   dmReads: (orgId: string, channelId: string) => ["org", orgId, "dmReads", channelId] as const,
   storage: (orgId: string) => ["org", orgId, "storage"] as const,
+  captcha: (orgId: string) => ["org", orgId, "captcha"] as const,
   artifacts: (orgId: string) => ["org", orgId, "artifacts"] as const,
   sandbox: (orgId: string) => ["org", orgId, "sandbox"] as const,
   sandboxSettings: (orgId: string) => ["org", orgId, "sandbox", "settings"] as const,
@@ -224,11 +229,12 @@ export const keys = {
   routines: (orgId: string) => ["org", orgId, "routines"] as const,
   routineRuns: (orgId: string, id: string) => ["org", orgId, "routines", "runs", id] as const,
   routineHook: (orgId: string, id: string) => ["org", orgId, "routines", "hook", id] as const,
+  routineScript: (orgId: string, id: string) => ["org", orgId, "routines", "script", id] as const,
   routineRunCalls: (orgId: string, id: string, runId: string) =>
     ["org", orgId, "routines", "runs", id, "calls", runId] as const,
   webhookSetup: (orgId: string, provider: string) => ["org", orgId, "routines", "webhook", provider] as const,
   calendar: (orgId: string) => ["org", orgId, "calendar"] as const,
-  calendarRange: (orgId: string, from: string) => ["org", orgId, "calendar", from] as const,
+  calendarRange: (orgId: string, from: string, to: string) => ["org", orgId, "calendar", from, to] as const,
   artifactList: (orgId: string, filters: object) => ["org", orgId, "artifacts", "list", filters] as const,
   driveFolders: (orgId: string) => ["org", orgId, "artifacts", "folders"] as const,
   artifact: (orgId: string, id: string, version?: number) =>
@@ -255,6 +261,8 @@ export const keys = {
   sidebarToolOrder: (orgId: string) => ["org", orgId, "sidebar-tool-order"] as const,
   sidebarView: (orgId: string) => ["org", orgId, "sidebar-view"] as const,
   wiki: (orgId: string) => ["org", orgId, "wiki"] as const,
+  wikiGitSync: (orgId: string) => ["org", orgId, "wiki", "git-sync"] as const,
+  wikiGitConflict: (orgId: string, id: string) => ["org", orgId, "wiki-git-conflict", id] as const,
   wikiTree: (orgId: string) => ["org", orgId, "wiki", "tree"] as const,
   wikiPage: (orgId: string, slug: string) => ["org", orgId, "wiki", "page", slug] as const,
   wikiHistory: (orgId: string, slug: string) => ["org", orgId, "wiki", "history", slug] as const,

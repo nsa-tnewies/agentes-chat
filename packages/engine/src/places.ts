@@ -17,7 +17,11 @@ const PLACES = {
   /** A part of AI and usage's page, with no line of its own. */
   billing: { path: "/settings/billing", names: [SETTINGS, "settings.section.usage", "settings.section.billing"] },
   connectors: { path: "/settings/connectors", names: [SETTINGS, CONNECTORS] },
-  connectors_browse: { path: "/settings/connectors", names: [SETTINGS, CONNECTORS, "connectors.store.browse"] },
+  /**
+   * The app store, a dialog over any page (ADR 0016, addendum of 2026-12-13), by its row's name in the sidebar and the
+   * phone's places: its link opens it over Settings › Apps.
+   */
+  app_store: { path: "/settings/connectors?apps=store", names: ["shell.appStore"] },
   connectors_address: { path: "/settings/connectors", names: [SETTINGS, CONNECTORS, "connectors.otherConnect"] },
   connectors_who: { path: "/settings/connectors", names: [SETTINGS, CONNECTORS, "connectors.who"] },
   github_repositories: { path: "/settings/connectors", names: [SETTINGS, CONNECTORS, "githubApp.title"] },
@@ -32,6 +36,8 @@ const PLACES = {
   /** A tab of the workspace's page (self-hosted only). */
   voice: { path: "/settings/voice", names: [SETTINGS, "settings.group.org", "settings.section.voice"] },
   routines: { path: "/routines", names: ["shell.routines"] },
+  /** Team's Departments view: where sectors are created, renamed, merged and deleted. */
+  sectors: { path: "/team?view=sectors", names: ["team.title", "team.view.sectors"] },
   /** On the page of the agent the text is for (`{agentId}`). */
   agent_access: { path: "/agents/{agentId}?tab=access", names: ["agentPage.tabs.access"] },
   agent_usage: { path: "/agents/{agentId}?tab=usage", names: ["agentPage.tabs.usage"] },

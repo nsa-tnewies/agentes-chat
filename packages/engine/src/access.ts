@@ -2,7 +2,14 @@ import { and, asc, type Database, type Executor, eq, inArray, isNull, or, schema
 import { getAgent } from "./agents";
 import { managesAgent, ownsAgent, REACH_COLUMNS } from "./audience";
 import { recordAudit } from "./audit";
-import { BROWSER_SCOPE, BROWSER_TOOL_INFO, BROWSER_TOOLS, DESKTOP_SCOPE, DESKTOP_TOOL_INFO } from "./browser/types";
+import {
+  BROWSER_SCOPE,
+  BROWSER_TOOL_INFO,
+  BROWSER_TOOLS,
+  DESKTOP_SCOPE,
+  DESKTOP_TOOL_INFO,
+  PERSONAL_BROWSER,
+} from "./browser/types";
 import { caches } from "./cache";
 import { CONNECTOR_CATALOG } from "./connectors/catalog";
 import { connectorGrantValidator, toolPrefixOfConnection } from "./connectors/connections";
@@ -77,6 +84,7 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
     "read_document",
   ],
   "drive:write": [
+    "request_public_link",
     "create_artifact",
     "update_artifact",
     "move_files",
@@ -93,7 +101,7 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
     "generate_image",
     "generate_video",
   ],
-  "issues:read": ["list_issues"],
+  "issues:read": ["list_issues", "list_issue_columns"],
   "issues:write": ["create_issue", "update_issue", "comment_issue"],
   "calendar:read": ["list_events", "find_free_time"],
   "calendar:write": ["propose_event"],
@@ -102,6 +110,7 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
     "read_skill_file",
     "update_skill",
     "create_skill",
+    "change_skill_scope",
     "offer_install_skill",
     "update_skill_from_source",
   ],
@@ -114,7 +123,7 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
     "cancel_reminder",
     "schedule_action",
   ],
-  "wiki:read": ["search_wiki", "read_wiki_page"],
+  "wiki:read": ["list_wiki_pages", "search_wiki", "read_wiki_page"],
   "wiki:write": ["create_wiki_page", "update_wiki_page", "link_to_wiki"],
   "vault:read": ["vault_list"],
   "vault:write": ["vault_save", "vault_delete"],
@@ -144,8 +153,8 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
     "computer_status",
     "vault_make_password",
   ],
-  "sandbox:files": ["read_file", "write_file", "list_files"],
-  [BROWSER_SCOPE]: [...BROWSER_TOOLS],
+  "sandbox:files": ["read_file", "write_file", "list_files", "search_files"],
+  [BROWSER_SCOPE]: [...BROWSER_TOOLS, PERSONAL_BROWSER],
   [DESKTOP_SCOPE]: Object.keys(DESKTOP_TOOL_INFO),
 };
 
@@ -166,7 +175,9 @@ const UNLISTED_TOOLS: Record<string, string[]> = {
  */
 const usesComputer = (granted: Set<string>) =>
   RIGHT_HAND_COMPUTER_GRANTS.some((scope) =>
-    (BUILTIN_TOOLS[scope] ?? []).some((name) => isAllowed(toolAccess(granted, { name, scope }))),
+    (BUILTIN_TOOLS[scope] ?? []).some(
+      (name) => name !== PERSONAL_BROWSER && isAllowed(toolAccess(granted, { name, scope })),
+    ),
   );
 
 /** Setting the workspace up is the right hand's job (ADR 0137): never an area to turn off, so its page has no row for it. */
@@ -245,6 +256,10 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
     description: "Sends a Drive file to an upload address an app connected here gave it, or a person wrote.",
   },
   create_artifact: { label: "Create file", description: "Creates a document, table, diff, diagram or page." },
+  request_public_link: {
+    label: "Request a public link",
+    description: "Asks for confirmation before publishing a read-only link to one Drive file.",
+  },
   update_artifact: { label: "Update file", description: "Saves a new version of a file, or renames it." },
   move_files: { label: "Move files", description: "Puts Drive files in a folder, without posting them." },
   organize_folder: { label: "Organize folders", description: "Makes, renames and moves Drive folders." },
@@ -286,6 +301,7 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
       "Makes short video clips with the workspace's video AI, posted in the conversation. Paid from its budget.",
   },
   list_issues: { label: "View issues", description: "Lists and opens issues." },
+  list_issue_columns: { label: "View board columns", description: "Lists the board columns and their stages." },
   create_issue: { label: "Create issue", description: "Creates an issue with acceptance criteria." },
   update_issue: { label: "Update issue", description: "Changes status or priority, or links a PR." },
   comment_issue: { label: "Comment on issue", description: "Comments on progress in an issue." },
@@ -297,7 +313,11 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
   update_skill: { label: "Fix skill", description: "Fixes a skill it loaded. A person's skill becomes a proposal." },
   create_skill: {
     label: "Create skill",
-    description: "Turns what it did into a skill of its own when a person asks. Shows in Skills, with Undo.",
+    description: "Creates a skill for the person who asked or for the whole team.",
+  },
+  change_skill_scope: {
+    label: "Change skill visibility",
+    description: "Moves a skill between personal and team at its author's request.",
   },
   offer_install_skill: {
     label: "Offer to install a skill",
@@ -327,6 +347,7 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
     description: "Prepares a connected app's action for a set time. A person approves it now.",
   },
   search_wiki: { label: "Search wiki", description: "Searches the organization's wiki pages." },
+  list_wiki_pages: { label: "View wiki index", description: "Lists visible wiki pages by folder." },
   read_wiki_page: { label: "Read wiki page", description: "Reads a whole wiki page." },
   create_wiki_page: { label: "Create wiki page", description: "Creates a page when someone asks." },
   update_wiki_page: {
@@ -412,6 +433,7 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
   write_file: { label: "Write to environment", description: "Writes a file in the code environment." },
   read_file: { label: "Read from environment", description: "Reads a file from the code environment." },
   list_files: { label: "List environment", description: "Lists the files in the code environment." },
+  search_files: { label: "Search environment", description: "Finds text in the files of the code environment." },
   export_file: { label: "Save to Drive", description: "Takes a file from the environment to the Drive." },
   upload_file: {
     label: "Upload to Drive",
@@ -426,6 +448,10 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
   vault_make_password: {
     label: "Make a password",
     description: "Makes a strong password on its computer and keeps it in the Vault as a key, never seeing it.",
+  },
+  [PERSONAL_BROWSER]: {
+    label: "Use shared tabs",
+    description: "Uses tabs the person shares in a connected browser, on request in their direct conversation.",
   },
   ...BROWSER_TOOL_INFO,
   ...DESKTOP_TOOL_INFO,

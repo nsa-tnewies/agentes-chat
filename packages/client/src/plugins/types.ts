@@ -3,12 +3,22 @@
  * `apps/server/src/routes/app/plugins.ts` sends them, field for field.
  */
 
-export const PLUGIN_IDS = ["whatsapp", "x-api", "telegram", "app-store-connect", "google-play"] as const;
+export const PLUGIN_IDS = ["whatsapp", "x-api", "telegram", "app-store-connect", "google-play", "heygen"] as const;
 export type PluginId = (typeof PLUGIN_IDS)[number];
 export const isPluginId = (v: unknown): v is PluginId => PLUGIN_IDS.some((id) => id === v);
 
-/** A step of the flow: a person's (`keys`, `file`, `token`, `scan`, `signIn`, `ask`) or the server's. */
-export type PluginStep = "keys" | "file" | "token" | "program" | "configure" | "scan" | "signIn" | "ask" | "check";
+/** A step of the flow: a person's (`keys`, `file`, `token`, `scan`, `signIn`, `ask`, `device`) or the server's. */
+export type PluginStep =
+  | "keys"
+  | "file"
+  | "token"
+  | "program"
+  | "configure"
+  | "scan"
+  | "signIn"
+  | "ask"
+  | "device"
+  | "check";
 
 /** What a person fills in: `text` (an id, shown back), `secret` (never shown again), `file` (a key file's text). */
 export interface PluginField {
@@ -20,7 +30,7 @@ export interface PluginField {
 
 export interface PluginRecipe {
   id: PluginId;
-  category: "messaging" | "social" | "appStores";
+  category: "messaging" | "social" | "appStores" | "marketing";
   /** Its mark, `/connectors/<brand>.svg`, in `brandColor` (the ink when null). */
   brand: string;
   brandColor: string | null;
@@ -45,9 +55,9 @@ export type PluginStatus = "installing" | "waiting" | "ready" | "broken" | "fail
 export interface PluginDetail {
   /** A code to scan with the phone (WhatsApp). */
   qr?: string;
-  /** A code to type on the phone instead (WhatsApp). */
+  /** A code to type: on the phone instead of scanning (WhatsApp), or on the service's page (HeyGen). */
   code?: string;
-  /** The service's sign-in page (X). */
+  /** The service's sign-in page (X), or where its code is typed (HeyGen). */
   url?: string;
   callbackUrl?: string;
   /** The phone linked it; `phase` says what follows. */
@@ -92,6 +102,11 @@ export interface PluginInstallInput {
   /** By field id; a key file's text as it is. */
   values?: Record<string, string>;
   phone?: string;
+  /**
+   * Lodi's card of an installed .agentes package that asked for this plugin on this agent (its message): installed by
+   * its sender, a plugin with a program also turns Run code on for the agent (ADR 0301, addendum of 2026-12-15).
+   */
+  fromPackage?: string;
 }
 
 /** Whether the server is still at it or a person has something to do. */

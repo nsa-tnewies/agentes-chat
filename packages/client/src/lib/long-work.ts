@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import type { AgentStatusLine, WorkView } from "../api/types";
 import { runErrorText } from "./errors";
-import { formatTime, keepWhole, lowerFirst, upperFirst } from "./format";
+import { formatTime, keepWhole, lowerFirst } from "./format";
 import { plainLines } from "./markdown";
 import { usageWhen } from "./plan-usage";
 
@@ -61,6 +61,18 @@ export interface WorkLineContext {
   inUpdatesThread?: boolean;
 }
 
+/**
+ * Whether a work's approval waits on the reader: it was asked of them (ADR 0084 addendum of 2026-12-18), not merely
+ * their request. An older server sends no `approval`: then, as before, whoever asked for the work.
+ */
+export function approvalWaitsOn(
+  w: Pick<WorkView, "approval" | "requestedByUserId">,
+  meId: string | null | undefined,
+): boolean {
+  if (!meId) return false;
+  return w.approval ? w.approval.askedOf.includes(meId) : w.requestedByUserId === meId;
+}
+
 /** The line under a work's anchor, in the reader's language. */
 export function workLine(t: TFunction, w: WorkView, c: WorkLineContext): WorkLineView {
   const say = loose(t);
@@ -114,7 +126,7 @@ export function workLine(t: TFunction, w: WorkView, c: WorkLineContext): WorkLin
       result: null,
     };
   const waits: Partial<Record<NonNullable<WorkView["state"]>, string>> = {
-    waiting_approval: mine ? "work.line.waitingApprovalYou" : "work.line.waitingApproval",
+    waiting_approval: approvalWaitsOn(w, c.meId) ? "work.line.waitingApprovalYou" : "work.line.waitingApproval",
     waiting_input: (asked?.requestedForUserId ? asked.requestedForUserId === c.meId : mine)
       ? "work.line.waitingAnswerYou"
       : "work.line.waitingAnswer",
@@ -131,27 +143,13 @@ export function workLine(t: TFunction, w: WorkView, c: WorkLineContext): WorkLin
     };
   const wait = w.state ? waits[w.state] : undefined;
   if (wait) return { ...base, tone: "waiting", text: say(wait), result: null };
-  const next = w.nextUpdateAt ? Date.parse(w.nextUpdateAt) - now.getTime() : null;
-  const parts = [say("work.line.working", { duration: workDuration(t, now.getTime() - since) })];
-  if (next !== null)
-    parts.push(
-      next > 60_000 ? say("work.line.next", { minutes: Math.round(next / 60_000) }) : say("work.line.nextSoon"),
-    );
-  return { ...base, tone: "working", text: parts.join(" · "), result: null };
-}
-
-/**
- * When a working agent says more, as a line of its own under its last update ("Próximo update em ~9 min"); null when
- * it promised none.
- */
-export function nextUpdateLine(t: TFunction, w: Pick<WorkView, "nextUpdateAt">, now = new Date(), locale?: string) {
-  if (!w.nextUpdateAt) return null;
-  const say = loose(t);
-  const left = Date.parse(w.nextUpdateAt) - now.getTime();
-  return upperFirst(
-    left > 60_000 ? say("work.line.next", { minutes: Math.round(left / 60_000) }) : say("work.line.nextSoon"),
-    locale,
-  );
+  // How long it has been at it, alone: when it says more next is its own cadence, nothing a person needs at a glance.
+  return {
+    ...base,
+    tone: "working",
+    text: say("work.line.working", { duration: workDuration(t, now.getTime() - since) }),
+    result: null,
+  };
 }
 
 /**
@@ -184,7 +182,7 @@ export function handedLine(t: TFunction, w: WorkView, c: WorkLineContext): Hande
   const forMe = asked?.requestedForUserId ? asked.requestedForUserId === c.meId : mine;
   const waits: Partial<Record<NonNullable<WorkView["state"]>, string>> = {
     waiting_input: forMe ? "work.handed.waitingYou" : "work.handed.waiting",
-    waiting_approval: mine ? "work.handed.waitingApprovalYou" : "work.handed.waitingApproval",
+    waiting_approval: approvalWaitsOn(w, c.meId) ? "work.handed.waitingApprovalYou" : "work.handed.waitingApproval",
     waiting_computer: "work.handed.waitingComputer",
     paused: "work.handed.paused",
   };

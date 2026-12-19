@@ -292,6 +292,21 @@ test("a choice card of one question: a tap is the person's own reply, as the car
   await post(next, "Waiting a day, then.", {});
 });
 
+test("a card's recommended option shows under its question, as what the agent went with on a go_on card, in the person's language", async () => {
+  const linkId = await link();
+  const run = await turn(linkId);
+  const options = [{ label: "Light", recommended: true as const }, { label: "Dark" }];
+  await card(run, { title: "Cover", content: { kind: "choices", questions: [{ question: "Which cover?", options }] } });
+  await card(run, {
+    title: "Cover",
+    content: { kind: "choices", questions: [{ question: "Which cover?", options }], goOn: true },
+  });
+  const [plain, goOn] = await listed();
+  expect(plain?.question?.title).toBe("Which cover?\nRecomendada: Light");
+  expect(goOn?.question?.title).toBe("Which cover?\nSeguindo com esta: Light");
+  expect(goOn?.question?.options.map((o) => o.title)).toEqual(["Light", "Dark"]);
+});
+
 test("a vote of several options goes as words and its card: one tap would replace the other picks", async () => {
   const linkId = await link();
   const run = await turn(linkId);
@@ -388,6 +403,43 @@ test("an event to confirm: in the person's language, confirmed by the one who as
   expect(events.map((e) => e.title)).toEqual(["Team sync"]);
   expect(await answer(cardMessage.id, "dismiss")).toBe("already_answered");
   expect(proposed.title).toBe("Team sync");
+});
+
+test("an event that invites nobody but the one who asked: its button only confirms", async () => {
+  const linkId = await link();
+  const run = await turn(linkId);
+  await proposeCalendarEvent(
+    { db: f.db, pubsub: f.pubsub },
+    {
+      orgId: f.org.id,
+      agentId: (await lodi()).id,
+      runId: run.id,
+      channelId: run.channelId,
+      threadRootId: run.threadRootId,
+      triggerMessageId: run.triggerMessageId,
+    },
+    // Who asked makes the event: naming them invites nobody.
+    {
+      title: "Focus time",
+      start: "2030-03-04T15:00:00Z",
+      end: "2030-03-04T15:30:00Z",
+      participants: [{ type: "person", id: f.owner.id }],
+    },
+  );
+  const [cardMessage] = await f.db
+    .select()
+    .from(messages)
+    .where(and(eq(messages.orgId, f.org.id), eq(messages.body, "Event proposal: Focus time")));
+  if (!cardMessage) throw new Error("no card");
+  expect(await queueSurfaceDelivery(f.db, f.org.id, cardMessage.id)).toBe(true);
+  const [d] = await listed();
+  expect(d?.question?.options).toEqual([
+    { id: "confirm", title: "Confirmar" },
+    { id: "dismiss", title: "Outro horário" },
+  ]);
+  expect(await answer(cardMessage.id, "confirm")).toBe("answered");
+  const events = await f.db.select().from(calendarEvents).where(eq(calendarEvents.orgId, f.org.id));
+  expect(events.map((e) => e.title)).toEqual(["Focus time"]);
 });
 
 test("an event someone else asked for is not the linked admin's to decide from the chat", async () => {

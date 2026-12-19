@@ -60,6 +60,7 @@ export function Face({
   dir,
   className,
   size = "md",
+  framed,
   state,
   name: given,
 }: {
@@ -67,6 +68,7 @@ export function Face({
   dir: Dir;
   className?: string;
   size?: "sm" | "md";
+  framed?: boolean;
   state?: "idle" | "waiting" | "writing";
   /** The name when the directory may not have it yet (`joinerOf`). */
   name?: string;
@@ -75,7 +77,17 @@ export function Face({
   if (!actor) return null;
   const name = given ?? nameOf(t, dir, actor);
   if (actor.type === "agent")
-    return <AgentAvatar agentId={actor.id} name={name} size={size} state={state} className={className} labelled />;
+    return (
+      <AgentAvatar
+        agentId={actor.id}
+        name={name}
+        size={size}
+        framed={framed}
+        state={state}
+        className={className}
+        labelled
+      />
+    );
   return (
     <ActorAvatar actor={{ type: "person", id: actor.id }} name={name} size={size} className={className} labelled />
   );
@@ -95,6 +107,12 @@ export function SystemFace({ n, className = "nt-av24" }: { n: AppNotification; c
     return (
       <span className={cx("nt-sys", className)} aria-hidden="true">
         <ComputerIcon kind={WORKSPACE_COMPUTER_KIND} size={16} />
+      </span>
+    );
+  if (n.kind === "platform_ai_refused")
+    return (
+      <span className={cx("nt-sys", className)} aria-hidden="true">
+        <Icon name="wallet" size={16} />
       </span>
     );
   if (n.kind === "composio_limit")
@@ -189,6 +207,7 @@ type WhatKey =
   | "runFailedMany"
   | "runFailedManyAny"
   | "routinePaused"
+  | "routineScript"
   | "routineStalled"
   | "agentUnreached"
   | "routineWaitingPlan"
@@ -340,6 +359,8 @@ export function Headline({
     }
     case "routine_paused":
       return k("routinePaused", { name });
+    case "routine_script":
+      return k("routineScript", { name });
     case "routine_stalled":
       return k("routineStalled", { name });
     case "agent_unreached":

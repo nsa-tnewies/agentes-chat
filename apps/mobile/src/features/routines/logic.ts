@@ -9,15 +9,34 @@ import type {
   RoutineInput,
   RoutinePatch,
   RoutineReport,
+  RoutineRunScript,
+  RoutineScript,
   RoutineTarget,
   RoutineTargetInput,
 } from "@agenteschat/client";
 import { createsRoutinesFor } from "@agenteschat/client/lib/audience";
 import { githubFilterOf, isGitHubPrEvent, sameGitHubFilter } from "@agenteschat/client/lib/routine-github";
-import { pausedFix, type RoutineFix, type RunStatus, runPixels } from "@agenteschat/client/lib/routine-view";
+import { doneByScript, type HabitShown, habitShown } from "@agenteschat/client/lib/routine-script";
+import {
+  hasFired,
+  isEventDriven,
+  isRunning,
+  pausedFix,
+  type RoutineFix,
+  type RunStatus,
+  runPixels,
+} from "@agenteschat/client/lib/routine-view";
 import { zoneOf } from "@agenteschat/client/lib/routines";
 import type { IconName } from "@/ui";
 import { defaultRule, fromApiRule, onceAt, onceRule, type RecurrenceRule, toApiRule } from "./rule";
+
+export {
+  hasFired,
+  isEventDriven,
+  isRunning,
+  type NextLine,
+  nextLine,
+} from "@agenteschat/client/lib/routine-view";
 
 /**
  * Rotinas on the phone, as pure rules (the web's `RoutinesPage` says the same): which routines are live,
@@ -37,21 +56,14 @@ export const ROUTINE_EVENTS: RoutineEvent[] = [
   "telegram.message",
 ];
 
-/** Started by something happening (an event, an email, a webhook call), not by the clock. */
-export const isEventDriven = (r: Pick<Routine, "trigger">) =>
-  r.trigger.type !== "schedule" && r.trigger.type !== "once";
 /** An email routine whose mailbox needs reconnecting (or whose watch fails, or that MillionSend refused). */
 export const mailTrouble = (r: Pick<Routine, "trigger">) =>
   (r.trigger.type === "email" || r.trigger.type === "connector") && r.trigger.status && r.trigger.status !== "active"
     ? r.trigger.status
     : null;
-/** A run of it is working now (Parar stops it). */
-export const isRunning = (r: Pick<Routine, "state">) => r.state === "running";
 /** A run of it is at work: working, waiting for a person or its computer, or paused near its plan's limit. */
 export const isAtWork = (r: Pick<Routine, "state">) =>
   isRunning(r) || r.state === "waiting_person" || r.state === "waiting_computer" || r.state === "usage_paused";
-/** A one-off that already fired (or was cancelled): no switch, no "Rodar agora", nothing left to run. */
-export const hasFired = (r: Pick<Routine, "trigger" | "active">) => r.trigger.type === "once" && !r.active;
 /** A one-off that fired and whose run ended: shown muted, under "Concluídos" (while its run works, it is live). */
 export const isDoneOnce = (r: Pick<Routine, "trigger" | "active" | "state">) => hasFired(r) && !isAtWork(r);
 /** Paused: inactive and not a one-off (a fired one-off is done, or live while its run works). */
@@ -220,48 +232,48 @@ export function fixFor(
   return fix === "take_over" && !createsRoutinesFor(agent) ? null : fix;
 }
 
-// ── What the row says under the "when" ──────────────────────────────────────
+// ── Its script (ADR 0317) ───────────────────────────────────────────────────
+
+/** A script's state in the phone's set (the web's): tested beside its agent, doing the runs, back with the agent. */
+export const SCRIPT_ICON: Record<RoutineScript["status"], IconName> = {
+  shadow: "code",
+  active: "bolt",
+  retired: "undo",
+};
+
+/** What the routine's habit offers me on its screen (`scriptChoices`). */
+export interface ScriptChoices extends HabitShown {
+  /** Its code, for who reads the routine's instructions (the server leaves the summary out for anyone else). */
+  read: boolean;
+  /**
+   * For who changes the routine, the way back: "Parar o teste" while it is tested beside the agent, "Voltar ao
+   * agente" while it does the runs, none once it went back.
+   */
+  back: "stopTest" | "undo" | null;
+}
 
 /**
- * The line under the "when": working now, fired at (a one-off), paused, an event's or an email's week, or the
- * next run (in minutes within the hour, hours and minutes within 20 hours, else the day and time).
+ * What the routine's habit offers me on its screen, the web's rule (`habitShown`): its state while habits are
+ * allowed, with its code and the way back, and the switch "Pode virar hábito" (off by default) for who changes the
+ * routine where a habit fits it or it has one. Null for nothing at all.
  */
-export type NextLine =
-  | { kind: "running" }
-  | { kind: "fired"; at: string }
-  | { kind: "canceled" }
-  | { kind: "paused" }
-  | { kind: "event" | "email" | "webhook"; week: number }
-  | { kind: "none" }
-  | { kind: "soon" }
-  | { kind: "minutes"; minutes: number }
-  | { kind: "hours"; h: number; m: number }
-  | { kind: "at"; iso: string };
-
-export function nextLine(
-  r: Pick<Routine, "state" | "trigger" | "active" | "lastRun" | "recentRuns" | "nextRunAt">,
-  now: Date,
-  listed?: readonly string[],
-): NextLine {
-  if (isRunning(r)) return { kind: "running" };
-  if (hasFired(r)) return r.lastRun ? { kind: "fired", at: r.lastRun.at } : { kind: "canceled" };
-  if (!r.active) return { kind: "paused" };
-  if (isEventDriven(r)) {
-    const week = r.recentRuns.filter((x) => now.getTime() - new Date(x.at).getTime() < 7 * 86_400_000).length;
-    const kind = r.trigger.type === "connector" ? "email" : r.trigger.type;
-    return { kind: kind === "email" || kind === "webhook" ? kind : "event", week };
-  }
-  if (!r.nextRunAt) return { kind: "none" };
-  const next = Date.parse(r.nextRunAt);
-  const ms = next - now.getTime();
-  if (ms <= 60_000) return { kind: "soon" };
-  if (ms < 3_600_000) return { kind: "minutes", minutes: Math.floor(ms / 60_000) };
-  if (ms < 20 * 3_600_000)
-    return { kind: "hours", h: Math.floor(ms / 3_600_000), m: Math.floor((ms % 3_600_000) / 60_000) };
-  // The detail screen already lists its dated runs. Relative countdowns and live statuses still add information.
-  if (listed?.some((iso) => Date.parse(iso) === next)) return { kind: "none" };
-  return { kind: "at", iso: r.nextRunAt };
+export function scriptChoices(
+  r: Pick<Routine, "script" | "scriptsAllowed" | "scriptable" | "canManage">,
+): ScriptChoices | null {
+  const shown = habitShown(r);
+  if (!shown) return null;
+  const s = shown.script;
+  return {
+    ...shown,
+    read: s !== null && s.summary !== null,
+    back: !s || !r.canManage || s.status === "retired" ? null : s.status === "shadow" ? "stopTest" : "undo",
+  };
 }
+
+/** A run's script line's icon: done without AI, or tested or handed to the agent. */
+export const runScriptIcon = (mark: RoutineRunScript | undefined): IconName => (doneByScript(mark) ? "bolt" : "code");
+
+// ── What the row says under the "when" ──────────────────────────────────────
 
 /** The runs' caption beside the strip: working, never ran, silent in N of M, stopped, or the last one. */
 export type RunCaption =

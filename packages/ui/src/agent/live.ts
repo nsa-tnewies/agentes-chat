@@ -13,7 +13,7 @@
  * (the landing's pointer): avatars inside an element marked `data-gaze` turn
  * their heads toward it.
  */
-import { onSight, type Sight, sight } from "../sight";
+import { onSight, outOfSight, type Sight, sight } from "../sight";
 import { avatarSky } from "../sky/avatar";
 import { PAINT_ATTRS } from "../theme";
 import {
@@ -431,7 +431,7 @@ export function agentMotion(
 const motionOf = (a: LiveAgent): AgentMotion => {
   const look = a.look();
   return agentMotion(look.state, {
-    sight: sight(),
+    sight: outOfSight() ? "hidden" : sight(),
     reduced: reduced(),
     reacting: Boolean(look.reactionKey && reactions.has(look.reactionKey)),
     gazing: Boolean(gaze && a.box.closest("[data-gaze]")),
@@ -449,9 +449,6 @@ function tick(now: number) {
     const rest = now - lastRest >= REST_MS;
     if (rest) lastRest = now;
     const t = now / 1000;
-    // A full-screen menu is open (MenuOverlay): the app behind is blurred, so its avatars hold still
-    // (each frame there would blur the whole screen again); the ones in the menu keep moving.
-    const covered = typeof document !== "undefined" && document.documentElement.dataset.menuOverlay !== undefined;
     for (const a of visible) {
       const motion = motionOf(a);
       if (motion === "still") {
@@ -462,7 +459,6 @@ function tick(now: number) {
       moving.add(a);
       wanted = true;
       if (motion === "full") gap = ACTIVE_MS;
-      if (covered && !a.box.closest(".ac-mo")) continue;
       if (rest || motion === "full") drawLive(a, t);
     }
   }
@@ -550,7 +546,8 @@ export function addLiveAgent(agent: LiveAgent): () => void {
         const box = entry.target as HTMLElement;
         const group = boxes.get(box);
         if (!group) continue;
-        group.size = box.clientWidth;
+        const w = entry.contentRect?.width;
+        group.size = typeof w === "number" && w > 0 ? Math.round(w) : box.clientWidth;
         resized.push(group);
       }
       for (const group of resized) for (const a of group.agents) drawLive(a, t);

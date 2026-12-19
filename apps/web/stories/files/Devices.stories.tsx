@@ -14,6 +14,7 @@ const meta = {
         "components/devices/DevicesSection.tsx",
         "components/devices/DevicePage.tsx",
         "components/devices/ConnectDialog.tsx",
+        "components/devices/BrowserDevice.tsx",
         "components/devices/ConnectPhone.tsx",
         "components/devices/PhoneLive.tsx",
         "components/devices/WhoCanUse.tsx",
@@ -88,6 +89,59 @@ export const RowMenu: StoryObj = withDevices(devices, async () => {
 export const ConnectDialog: StoryObj = withDevices(devices, async () => {
   await press("Connect a device");
   await dialogOpen("Connect a device");
+});
+
+const browserStore = () => page().findByRole("link", { name: "Add to Chrome" });
+
+export const BrowserInstall: StoryObj = withDevices(devices, async () => {
+  await press("Connect a device");
+  await press(/^Browser/);
+  await expect(await browserStore()).toBeVisible();
+  await expect(page().queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+});
+
+/** Back from the extension's Chrome Web Store page, opened in a new tab: I’ve installed it leads. */
+export const BrowserStoreOpened: StoryObj = withDevices(devices, async () => {
+  await press("Connect a device");
+  await press(/^Browser/);
+  const link = await browserStore();
+  link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+  await userEvent.click(link);
+  await waitFor(() => expect(page().getByRole("button", { name: "I’ve installed it" })).toHaveClass("ac-btn--primary"));
+});
+
+export const ConnectBrowser: StoryObj = withDevices(devices, async () => {
+  await press("Connect a device");
+  await press(/^Browser/);
+  await press("I’ve installed it");
+  await expect(await browserStore()).toBeVisible();
+});
+
+export const BrowserAccess: StoryObj = screen(devices, {
+  state,
+  prepare: (api) =>
+    fakeDevicesOf.get(api)?.set({
+      devices: [],
+      requests: [],
+      browsers: [
+        {
+          id: "profile",
+          name: "Work browser",
+          agentIds: ["guide"],
+          online: true,
+          paused: false,
+          lastSeenAt: NOW.toISOString(),
+        },
+      ],
+      browserAgents: [
+        { id: "guide", name: "Guide" },
+        { id: "writing", name: "Writer" },
+      ],
+    }),
+  play: async () => {
+    await press("Work browser");
+    await dialogOpen("Work browser");
+  },
 });
 
 /** Connect another computer: the app to install on it. */

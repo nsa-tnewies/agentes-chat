@@ -148,7 +148,8 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
           .format(new Date(s.label.year, s.label.month, 1))
           .replace(/^./, (x) => x.toLocaleUpperCase())
       : t(`mobile.drive.section.${s.label.kind}`);
-  const mayUpload = can(useOrg().org, "upload_files");
+  const { org } = useOrg();
+  const mayUpload = can(org, "upload_files");
   // One long press for every card, reading the menu as of this render: a new one each render would draw every card
   // again (they are memoized) at each letter typed in the search.
   const fileMenu = useLatest((x: Artifact, open: () => void) => arrange.fileMenu(x, open, mayUpload));
@@ -318,7 +319,7 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
       <PushedLargeTitle
         title={here?.name ?? t("mobile.drive.title")}
         keyboard
-        {...(add ? { actions: [add] } : {})}
+        actions={add ? [add] : []}
         refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         onScrollEnd={noteCardsScrolled}
       >

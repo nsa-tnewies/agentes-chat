@@ -82,6 +82,8 @@ export const organizations = pgTable("organizations", {
   limitConnectorNanoUsd: bigint({ mode: "number" }),
   /** A bigger computer another plan gives, offered while agents wait for room on this one (ADR 0079); null: none. */
   limitBiggerComputer: jsonb().$type<{ cpus: number; memoryGb: number }>(),
+  /** A bigger disk another plan gives, offered once its computer's disk is almost full (ADR 0079); null: none. */
+  limitBiggerDisk: jsonb().$type<{ gb: number }>(),
   /** When a limit last changed; null: never set. */
   limitsUpdatedAt: timestamp({ withTimezone: true }),
   /** The month (`YYYY-MM`) and highest share (50, 100) of the platform's AI already told (`platform_ai.threshold`). */
@@ -181,8 +183,8 @@ export const organizationMembers = pgTable(
      */
     chatPrefs: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     /**
-     * The dashboard Início shows instead of the person's own home board (ADR 0135 §18); null = their own. No foreign
-     * key: read against the boards they see, so one deleted or no longer shown to them falls back to their own.
+     * The person's choice for Início (ADR 0135 §24), including their own home board. Null or a board they no longer
+     * see follows the workspace default, which in turn falls back to their own home.
      */
     homeDashboardId: uuid(),
     /**

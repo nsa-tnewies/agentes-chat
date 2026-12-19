@@ -144,18 +144,20 @@ export function secretHeaders(secret: ConnectionSecret, serverUrl: string): Reco
  * A new connection starts at "Ler e escrever" (`connector:*`) for every agent: agents get the basics and people take
  * access away where they want. Sensitive tools still ask a person on every call, whatever the grant. Connecting is an
  * admin's call, as giving grants is; each agent's grant is an `agent.access_changed` audit row. A personal connection
- * goes on for its person's own agents only (the Vault's "any agent I ask, for me"). Runs in the caller's transaction,
+ * goes on for its person's own agents only. A person connecting from a package can restrict that first grant
+ * further. Always intersect the selection with the live org and ownership check. Runs in the caller's transaction,
  * which clears the org's scope cache once it commits.
  */
-export async function grantToEveryAgent(
+export async function grantInitialAccess(
   tx: Executor,
   orgId: string,
   actorId: string,
   connection: Pick<ConnectorConnection, "id" | "label"> &
     Partial<Pick<ConnectorConnection, "ownerUserId" | "accountLabel">>,
+  initialAgentIds?: string[] | null,
 ) {
   const owner = connection.ownerUserId ?? null;
-  const everyone = await tx
+  const recipients = await tx
     .select({ id: agents.id })
     .from(agents)
     .where(
@@ -163,11 +165,12 @@ export async function grantToEveryAgent(
         eq(agents.orgId, orgId),
         isNull(agents.archivedAt),
         owner ? and(eq(agents.ownerUserId, owner), isNull(agents.deletedAt)) : undefined,
+        initialAgentIds ? inArray(agents.id, initialAgentIds) : undefined,
       ),
     );
-  if (everyone.length === 0) return;
+  if (recipients.length === 0) return;
   await tx.insert(agentScopes).values(
-    everyone.map((a) => ({
+    recipients.map((a) => ({
       orgId,
       agentId: a.id,
       connectionId: connection.id,
@@ -175,7 +178,7 @@ export async function grantToEveryAgent(
       grantedByUserId: actorId,
     })),
   );
-  for (const a of everyone) {
+  for (const a of recipients) {
     await recordAudit(tx, {
       orgId,
       actor: { type: "person", id: actorId },
@@ -418,6 +421,20 @@ async function storeConnection(
       await tx.update(agentScopes).set({ connectionId: row.id }).where(eq(agentScopes.connectionId, previous.id));
       // "Aprovar sempre" (and the git proxy's grants through it) moves with them: Reconectar never asks again.
       await tx.update(approvalRules).set({ connectionId: row.id }).where(eq(approvalRules.connectionId, previous.id));
+      // A team credential refresh keeps file history. Never redirect an existing sync to a different server.
+      if (!owner && previous.serverUrl === row.serverUrl) {
+        const { wikiGitSyncs } = schema;
+        await tx
+          .update(wikiGitSyncs)
+          .set({ connectionId: row.id })
+          .where(
+            and(
+              eq(wikiGitSyncs.orgId, input.orgId),
+              eq(wikiGitSyncs.host, input.connector),
+              eq(wikiGitSyncs.connectionId, previous.id),
+            ),
+          );
+      }
     }
     // A custom server writes its own rows (`connector.custom_connected`, custom.ts).
     if (!input.connector.startsWith("custom:")) {
@@ -435,7 +452,7 @@ async function storeConnection(
       });
     }
     // A person's own git account goes on no agent: it has no tools (`isOwnGitAccount`).
-    if (!previous && !isOwnGitAccount(row)) await grantToEveryAgent(tx, input.orgId, input.actorId, row);
+    if (!previous && !isOwnGitAccount(row)) await grantInitialAccess(tx, input.orgId, input.actorId, row);
     caches.connections.delete(`${input.orgId}:active`);
     caches.scopes.deletePrefix(`${input.orgId}:`);
     // Over GitHub through the app alone, an account is a first connection to people: never a "Reconectar".
@@ -558,7 +575,9 @@ async function gitServerUrl(deps: ConnectorDeps, def: ConnectorDefinition, given
     return checkServerUrl(def.serverUrl);
   }
   // A typed address is checked as every other one (`assertPublicHttpsUrl`): never a private network's, unless allowed.
-  const url = await assertPublicHttpsUrl(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`, deps.resolveHost);
+  // A bare host gets https:// put before it; any other scheme is left for the check to refuse.
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
+  const url = await assertPublicHttpsUrl(withScheme, deps.resolveHost);
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
@@ -912,7 +931,7 @@ export async function syncGitHubAppConnection(
       target: { type: "connector", id: row.id },
       details: { connector: def.id, label: row.label, auth: GITHUB_APP_AUTH },
     });
-    await grantToEveryAgent(tx, orgId, actor.id, row);
+    await grantInitialAccess(tx, orgId, actor.id, row);
     // Product analytics, in the install's transaction: the team's GitHub through the app.
     await productEvent(tx, {
       orgId,
@@ -1652,6 +1671,7 @@ async function completeMcpOAuth(
       oauthClientId: client.id,
       resource: row.resource,
       connectionId: row.connectionId,
+      initialAgentIds: row.initialAgentIds,
       owner: row.personal ? user.id : null,
     });
     return { ...stored, returnTo: row.returnTo };

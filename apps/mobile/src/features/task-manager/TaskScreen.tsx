@@ -137,7 +137,8 @@ function Live({ task }: { task: ManagedTask }) {
       title={title}
       state={<StateLine task={task} state={state} now={now} said={said} />}
       working={working}
-      now={working ? taskNowWords(t, i18n.language, task) : null}
+      // Once it has steps, the live one says what it does now.
+      now={working && task.steps === 0 ? taskNowWords(t, i18n.language, task) : null}
       plan={task.plan && task.plan.total > 0 ? t("taskManager.plan", task.plan) : null}
       ask={
         !waitsOnYou ? null : approval ? (
@@ -151,10 +152,9 @@ function Live({ task }: { task: ManagedTask }) {
       line={inLine?.machineId ?? null}
       held={heldRow(t, task, state)}
       stop={task.canStop && state !== "stopping" ? ask : null}
+      // What stopping does is the confirmation's to say; only that the asking agent hears of it is said here.
       stopNote={
-        task.delegation
-          ? t("taskManager.delegated.stopNote", { name: nameOf(task.delegation.agentId) ?? "" })
-          : t("mobile.taskManager.stopBody", agentGrammar(name))
+        task.delegation ? t("taskManager.delegated.stopNote", { name: nameOf(task.delegation.agentId) ?? "" }) : null
       }
     />
   );
@@ -392,7 +392,7 @@ function AskOk({ approval: a, name }: { approval: Approval; name: string }) {
   const more = useApprovalEntries(a, name, () => approve(true));
   const title = approvalHeadline(t, a, i18n.language);
   const where = useApprovalWhere(a, title);
-  const detail = a.connector ? null : approvalDetail(a);
+  const detail = a.connector ? null : approvalDetail(a, { t });
   return (
     <>
       <GroupedHeader>{t("mobile.taskManager.asks", agentGrammar(name))}</GroupedHeader>

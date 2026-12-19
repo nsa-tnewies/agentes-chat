@@ -271,7 +271,7 @@ describe("grammar", () => {
     expect(te("access.areaText.context.read", ada)).toBe("Searches messages, summaries and facts in the channels.");
     expect(te("access.areaText.context.write", ada)).toBe("Searches the context and keeps her own notes.");
     expect(te("access.areaText.browser.write", theo)).toBe(
-      "Browses websites in his own browser, on his computer. Logins are kept per agent.",
+      "Browses websites in his own browser, on his computer. Logins are kept per agent. Can also use tabs someone explicitly shares through the extension.",
     );
     // The same words behind the area's ⓘ on the web and on the phone, deleting included; none where a level has none.
     expect(areaLevelText(te, "drive", "write", ada)).toBe("Reads, creates, edits, organizes and deletes Drive files.");

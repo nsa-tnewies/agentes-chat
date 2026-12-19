@@ -1,16 +1,36 @@
 import type { AgentProposalCard, Message, TeamProposalCard } from "@agenteschat/client";
 import type { TeamWeekCard } from "@agenteschat/client/lib/team-week";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { type FakeState, LODI_ID, seedDm, withRightHand } from "../../test/fake-api";
-import { ADA_ID, ENG_ID, GENERAL_ID, NOW, ORG_ID, screen } from "../app";
+import { ADA_ID, ENG_ID, GENERAL_ID, NOW, ORG_ID, screen, storyI18n } from "../app";
 import { dialogOpen, press } from "../plays";
+import {
+  bundle,
+  heygenOn,
+  installedStudio,
+  installedVideo,
+  largerStudio,
+  longNames,
+  packageStory,
+  studioApps,
+  studioVideo,
+} from "./agent-package";
+import { dailySummary } from "./daily-summary";
 
 const meta = {
   title: "Web/Chat/Lodi cards",
   parameters: {
     covers: {
       route: "/org/$orgId/dm/agent/$agentId",
-      files: ["components/TeamPlan.tsx", "components/TeamWeekCard.tsx", "components/ActionCard.tsx"],
+      files: [
+        "components/TeamPlan.tsx",
+        "components/TeamWeekCard.tsx",
+        "components/ActionCard.tsx",
+        "components/AgentPackageCard.tsx",
+        "components/PackageReview.tsx",
+        "components/plugins/PluginFlow.tsx",
+      ],
     },
   },
 } satisfies Meta;
@@ -153,7 +173,7 @@ const lodiWith =
       mentionedAgentIds: [],
       agentRunId: null,
       createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
-      meta: { bodyCode, bodyParams, actionCard: structuredClone(card) },
+      meta: { ...(bodyCode ? { bodyCode, bodyParams } : {}), actionCard: structuredClone(card) },
     } as Message);
     return s;
   };
@@ -194,14 +214,100 @@ export const TeamMap: StoryObj = screen(DM, {
   },
 });
 
-/** Lodi's weekly card: four numbers, what worked, its suggestions. */
+export const DailySummary: StoryObj = { ...screen(DM, { state: dailySummary }), tags: ["long-text"] };
+
+/** Lodi's weekly card with two suggestions for the same agent. */
 export const TeamWeek: StoryObj = screen(DM, { state: week });
 
 /** When the weekly card comes, changed from its foot. */
 export const TeamWeekSchedule: StoryObj = screen(DM, {
   state: week,
-  play: async () => {
-    await press("Change");
-    await dialogOpen("When it comes");
+  play: async (context) => {
+    const { t } = storyI18n(context);
+    await press(t("teamWeek.change"));
+    await dialogOpen(t("teamWeek.schedule.title"));
   },
 });
+
+export const AgentPackage: StoryObj = { ...screen(DM, packageStory(bundle)), tags: ["long-text"] };
+export const PackageWithApps: StoryObj = screen(DM, packageStory(studioApps));
+export const PackageAuthorize: StoryObj = screen(DM, packageStory(installedStudio));
+export const PackageSignIn: StoryObj = screen(DM, {
+  ...packageStory(installedStudio),
+  play: async () => {
+    await press("Connect · Notion");
+    await dialogOpen("Connect Notion");
+  },
+});
+/** A package that asks for HeyGen on Luma: the request before it is in, then Install on the sender's card. */
+export const PackageWithPlugin: StoryObj = screen(DM, packageStory(studioVideo));
+export const PackagePlugin: StoryObj = screen(DM, packageStory(installedVideo));
+export const PackagePluginInstall: StoryObj = screen(DM, {
+  ...packageStory(installedVideo),
+  play: async () => {
+    await press("Install · HeyGen · @luma");
+    await dialogOpen("HeyGen on Luma");
+  },
+});
+export const PackagePluginReady: StoryObj = screen(
+  DM,
+  packageStory(installedVideo, [
+    heygenOn("a-luma", { status: "ready", step: null, account: "luma@example.com", version: "0.13.0", detail: {} }),
+  ]),
+);
+export const SoloPackage: StoryObj = screen(DM, packageStory({ ...bundle, agents: bundle.agents.slice(0, 1) }));
+export const LargerPackage: StoryObj = screen(DM, packageStory(largerStudio));
+export const PackageLongNames: StoryObj = {
+  ...screen(DM, packageStory(longNames)),
+  tags: ["narrow"],
+};
+export const PackageReview: StoryObj = screen(DM, {
+  ...packageStory(bundle),
+  play: async (context) => {
+    await press(storyI18n(context).t("agentPackage.review"));
+    await dialogOpen(bundle.name);
+  },
+});
+/** Cadu renamed where he stands: his @ follows him into his task's line and Luma's instructions. */
+export const PackageReviewEdit: StoryObj = screen(DM, {
+  ...packageStory(bundle),
+  play: async (context) => {
+    const { t } = storyI18n(context);
+    await press(t("agentPackage.review"));
+    const dialog = within(await dialogOpen(bundle.name));
+    const [, cadu] = await dialog.findAllByRole("button", { name: t("agentPackage.edit") }, { timeout: 5000 });
+    await userEvent.click(cadu as HTMLElement);
+    const name = dialog.getByLabelText(t("agentPackage.name"));
+    await userEvent.clear(name);
+    await userEvent.type(name, "Beto");
+    await userEvent.click(dialog.getByRole("button", { name: t("agentPackage.showText", { name: "Luma" }) }));
+    await dialog.findByText(/to @beto\.$/, {}, { timeout: 5000 });
+  },
+});
+/** Luma and the board left out: her routine goes with her, the tasks with the board, and Cadu's box can't go. */
+export const PackageReviewLeftOut: StoryObj = screen(DM, {
+  ...packageStory(bundle),
+  play: async (context) => {
+    const { t } = storyI18n(context);
+    await press(t("agentPackage.review"));
+    const dialog = within(await dialogOpen(bundle.name));
+    const bring = (name: string) => dialog.getByRole("checkbox", { name: t("agentPackage.bring", { name }) });
+    await userEvent.click(bring("Luma"));
+    await userEvent.click(bring("Studio projects"));
+    await dialog.findByText(t("agentPackage.onlyWith", { name: "Luma" }), {}, { timeout: 5000 });
+  },
+});
+export const PackageInstalled: StoryObj = screen(DM, packageStory({ ...bundle, state: "installed" }));
+export const InvalidPackage: StoryObj = screen(
+  DM,
+  packageStory({
+    ...bundle,
+    name: "studio.agentes",
+    description: "",
+    agents: [],
+    schedules: [],
+    totals: { columns: 0, pages: 0, routines: 0, skills: 0, tasks: 0, scripts: 0 },
+    state: "invalid",
+    problem: "manifest",
+  }),
+);

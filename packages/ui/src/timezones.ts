@@ -105,8 +105,18 @@ const AREA: Record<string, ZoneRegion> = {
 };
 export const regionOf = (zone: string): ZoneRegion => AREA[zone.split("/")[0] ?? ""] ?? "Other";
 
-/** "Sao_Paulo" → "Sao Paulo"; "America/Argentina/Buenos_Aires" → "Buenos Aires". */
-export const cityOf = (zone: string) => (zone.split("/").pop() ?? zone).replace(/_/g, " ");
+/** Zone names carry no accents, and these cities are written with them. */
+const ACCENTED = new Map(
+  ["São Paulo", "Belém", "Cuiabá", "Maceió", "Santarém", "Araguaína", "Eirunepé", "Bogotá", "Asunción", "Panamá"].map(
+    (city) => [city.normalize("NFD").replace(/\p{M}/gu, ""), city],
+  ),
+);
+
+/** "America/Sao_Paulo" → "São Paulo"; "America/Argentina/Buenos_Aires" → "Buenos Aires". */
+export const cityOf = (zone: string) => {
+  const city = (zone.split("/").pop() ?? zone).replace(/_/g, " ");
+  return ACCENTED.get(city) ?? city;
+};
 
 export interface ZoneOption {
   zone: string;

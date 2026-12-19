@@ -162,6 +162,8 @@ export const ICONS = {
   ],
   photos: [r(3.5, 5, 17, 14, 3), c(9, 10, 1.6), p("m4 17 5-4.5 4 3.5 3-2.5 4 3.5")],
   drive: [p("M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z")],
+  // Recording a call: a ring round a filled dot, bigger than an issue's.
+  record: [c(12, 12, 8.5), c(12, 12, 4.5, true)],
   // The receipts of what an agent did (Desfazer, issue, memory).
   undo: [p("M9 7 4.5 11.5 9 16"), p("M5 11.5h9.5a5 5 0 0 1 0 10H11")],
   issue: [c(12, 12, 8.5), c(12, 12, 2.2, true)],
@@ -224,6 +226,13 @@ export const ICONS = {
   ],
   message: [p("M7.8 4.8h9a3.6 3.6 0 0 1 3.6 3.6v4.8a3.6 3.6 0 0 1-3.6 3.6H3.6V9a4.2 4.2 0 0 1 4.2-4.2z")],
   plug: [p("M9 3.6v4.8M15 3.6v4.8M6 8.4h12v3a6 6 0 0 1-12 0zM12 17.4v3")],
+  // The web's app store on this grid: three apps and the place of one more (a plus).
+  apps: [
+    r(4.2, 4.2, 6.6, 6.6, 1.92),
+    r(4.2, 13.2, 6.6, 6.6, 1.92),
+    r(13.2, 13.2, 6.6, 6.6, 1.92),
+    p("M16.5 4.2v6.6M13.2 7.5h6.6"),
+  ],
   audienceEveryone: [
     c(12, 8.7, 3),
     p("M6.6 19.2c.72-3.12 2.76-4.8 5.4-4.8s4.68 1.68 5.4 4.8"),
@@ -289,6 +298,12 @@ export const ICONS = {
   video: [r(3, 6.5, 12.5, 11, 2.5), p("M15.5 10.5 21 7.5v9l-5.5-3")],
   videoOff: [r(3, 6.5, 12.5, 11, 2.5), p("M15.5 10.5 21 7.5v9l-5.5-3"), p("M3 3.5l18 17")],
   captions: [r(3, 5.5, 18, 13, 2.5), p("M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6")],
+  // A raised hand in a call: the web's (kit `hand`) on this grid.
+  hand: [
+    p(
+      "M8.4 12.6V6.3a1.5 1.5 0 0 1 3 0v5.1M11.4 10.8v-6a1.5 1.5 0 0 1 3 0v6M14.4 11.4V6.6a1.5 1.5 0 0 1 3 0v7.2c0 3.84-2.52 6.6-6.24 6.6-2.4 0-3.96-1.08-5.28-3l-1.92-3a1.44 1.44 0 0 1 2.4-1.68L8.4 14.4",
+    ),
+  ],
 } satisfies Record<string, IconShape[]>;
 
 export type IconName = keyof typeof ICONS;

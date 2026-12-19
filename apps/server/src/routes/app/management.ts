@@ -2,6 +2,7 @@ import {
   AGENT_MEDIA_LEVELS,
   AGENT_SORTS,
   AGENT_STYLES,
+  agentCamera,
   agentDetail,
   agentRights,
   agentView,
@@ -145,11 +146,11 @@ const ModelId = z.string().max(100);
 const SidebarItems = z
   .partialRecord(z.enum(SIDEBAR_ITEMS), z.enum(SIDEBAR_PLACES))
   .refine((items) => Object.entries(items).every(([item, place]) => sidebarPlaceAllowed(item as SidebarItem, place)), {
-    message: "Only approvals and threads have a count, so only they can be `auto`",
+    message: "Only the inbox and threads have a count, so only they can be `auto`",
   })
   .openapi("SidebarItems", {
     description:
-      "Where each tool at the top of the sidebar goes: `always` in the list, `more` only in the More menu, `auto` in the list while its count is above zero (approvals, proposals and threads). A tool left out keeps the app's default.",
+      "Where each tool at the top of the sidebar goes: `always` in the list, `more` only in the More menu, `auto` in the list while its count is above zero (inbox and threads). A tool left out keeps the app's default.",
   });
 
 /** What a card shows besides its number and title (`ISSUE_CARD_FIELDS`). */
@@ -430,6 +431,9 @@ const AgentDetail = z
     }),
     callLook: z.enum(["calm", "natural", "expressive"]).openapi({
       description: "How lively its face is in calls: how often it nods and glances.",
+    }),
+    cameraScene: z.string().nullable().openapi({
+      description: "The room its camera shows in calls: the one in use (its default when nobody chose one).",
     }),
   })
   .openapi("AgentDetail");
@@ -1087,7 +1091,7 @@ export function managementRoutes(deps: AppDeps) {
           z
             .object({ item: z.enum(SIDEBAR_ITEMS), place: z.enum(SIDEBAR_PLACES).nullable() })
             .refine(({ item, place }) => place === null || sidebarPlaceAllowed(item, place), {
-              message: "Only approvals and threads have a count, so only they can be `auto`",
+              message: "Only the inbox and threads have a count, so only they can be `auto`",
             }),
         ),
       },
@@ -1709,7 +1713,11 @@ export function managementRoutes(deps: AppDeps) {
       const userId = c.get("user").id;
       const d = await agentDetail(db, userId, orgId, agentId);
       const v = agentView(d.agent);
-      const [seesCost, viewer] = await Promise.all([canViewCost(db, userId, orgId), getMembership(db, userId, orgId)]);
+      const [seesCost, viewer, camera] = await Promise.all([
+        canViewCost(db, userId, orgId),
+        getMembership(db, userId, orgId),
+        agentCamera(db, orgId, agentId),
+      ]);
       const seesDetails = seesAgentDetails(d.agent, userId, viewer);
       // A private agent's link opens nothing for who sees neither its details nor its facts.
       if (hidesAgentPage(d.agent, userId, viewer)) throw new NotFoundError("Agent not found");
@@ -1752,6 +1760,7 @@ export function managementRoutes(deps: AppDeps) {
           mediaReplies: v.mediaReplies,
           voiceId: v.voiceId,
           callLook: v.callLook,
+          cameraScene: camera?.scene ?? null,
           channels: d.channels,
           createdAt: v.createdAt.toISOString(),
           createdByUserId: seesUsage ? d.createdByUserId : null,

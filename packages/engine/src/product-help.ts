@@ -10,14 +10,16 @@ type Edition = Exclude<(typeof HELP_PAGES)[HelpSlug], "both">;
 /** At most this many sections per answer: enough to answer, little enough to stay cheap. */
 const MAX_SECTIONS = 3;
 
-const wordsOf = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 1);
+// Keep the extension distinct from the very common Portuguese noun "agentes".
+const wordsOf = (text: string) => text.toLowerCase().match(/\.agentes(?![\p{L}\p{N}.])|[\p{L}\p{N}]{2,}/gu) ?? [];
 
-const blockText = (b: HelpBlock) =>
-  typeof b === "string" ? b : "list" in b ? b.list.map((l) => `- ${l}`).join("\n") : `\`\`\`\n${b.code}\n\`\`\``;
+function blockText(b: HelpBlock) {
+  if (typeof b === "string") return b;
+  if ("list" in b) return b.list.map((l) => `- ${l}`).join("\n");
+  // A copyable SKILL.md can have its own fenced examples inside the guide's code block.
+  const fence = b.code.includes("```") ? "````" : "```";
+  return `${fence}\n${b.code}\n${fence}`;
+}
 
 /** The pages' links between themselves, made public addresses an agent can hand a person. */
 const publicLinks = (text: string, locale: AppLocale) =>
@@ -122,7 +124,7 @@ export const helpPagesMarkdown = () =>
  * product facts live: a prompt points at them instead of copying them.
  */
 export const productHelpGuidance = (openPage: boolean) =>
-  `- Asked about agentes.chat itself (where a setting is, what a feature does, whether something is possible): answer from \`product_help\` and link its page${openPage ? ", or open the screen with `offer_open_page`" : ""}. If it isn't there, say you're not sure rather than guess. A computer, a server or a VPS is connected under ${placeName("devices")}.`;
+  `- Asked about agentes.chat itself (where a setting is, what a feature does, whether something is possible): answer from \`product_help\` and link its page${openPage ? ", or open the screen with `offer_open_page`" : ""}. Never write a path, a menu or a link that \`product_help\`, a tool's answer${openPage ? " or `offer_open_page`" : ""} didn't give you: if nothing matches, say you're not sure rather than guess. A computer, a server or a VPS is connected under ${placeName("devices")}.`;
 
 /**
  * `product_help`: how agentes.chat itself works, from the help pages the server ships with. No scope, like the web

@@ -14,7 +14,6 @@ const meta = {
         "pages/AgentPage.tsx",
         "pages/agent/Hero.tsx",
         "pages/agent/OverviewTab.tsx",
-        "pages/agent/Ficha.tsx",
         "pages/agent/InstructionsTab.tsx",
         "pages/agent/AccessTab.tsx",
         "pages/agent/SkillsTab.tsx",
@@ -230,10 +229,12 @@ export const NothingSetUp: StoryObj = screen(page(), {
   },
 });
 
-/** The bar's More menu, with the tabs that do not fit the bar. */
+/** The bar's More menu, with the tabs that do not fit the bar; on a phone the bar slides until More shows. */
 export const MoreTabsMenu: StoryObj = screen(page(), {
   play: async () => {
-    await click("More");
+    const more = (await body().findAllByRole("button", { name: "More" }, { timeout: 5000 })).at(-1) as HTMLElement;
+    more.scrollIntoView({ block: "nearest", inline: "nearest" });
+    await userEvent.click(more);
     await body().findByRole("menu", {}, { timeout: 5000 });
   },
 });
@@ -256,7 +257,7 @@ export const ArchiveDialog: StoryObj = screen(page(), {
   },
 });
 
-/** The Overview's rows and the "How she works" card's changes, each opening its own dialog. */
+/** The Overview's rows that open their own dialog: who she works with, and where she works. */
 const dialog = (name: RegExp) =>
   screen(page(), {
     play: async () => {
@@ -270,4 +271,4 @@ export const WhoCanTalkDialog: StoryObj = dialog(/^Who can talk/);
 export const WhoCanEditDialog: StoryObj = dialog(/^Who can edit/);
 export const ChannelsDialog: StoryObj = dialog(/^Channels/);
 export const RoutinesDialog: StoryObj = dialog(/^Routines/);
-export const ChangeWhereItWorks: StoryObj = dialog(/^Change where (he|she) works/);
+export const ChangeWhereItWorks: StoryObj = dialog(/^Works on/);

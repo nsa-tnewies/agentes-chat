@@ -3,7 +3,7 @@ import type { LegalDocument } from "./types";
 export const privacyEn: LegalDocument = {
   title: "Privacy Policy",
   summary: "What we collect, what agents send where, who can see your workspace, and the rights you have.",
-  updated: "2026-12-09",
+  updated: "2026-12-17",
   sections: [
     {
       id: "overview",
@@ -48,7 +48,7 @@ export const privacyEn: LegalDocument = {
         "When a workspace is created we check its sign-up for abuse: the email's domain goes to the domain's registry, the network of the first sign-in (never the address) to Team Cymru, and the workspace's name to TypeSafe. On the sign-up and sign-in pages, a bot check run by our network provider reads signals from your browser.",
         "**Referrals:** if you create a workspace through another person's affiliate link or code, that person sees it only as a code and a date. If the workspace subscribes to a plan, they also see the plan, its status, what each of its payments earns them and, for the 12 months in which they earn a commission from its payments, the email address of the person who pays, partly hidden (such as r•••••@g•••.com). They never see a name, the workspace's name or a full email address. Affiliates also see totals of the visits through their link: how many, and from which sites and countries. To show each site's icon, we send the site's name, never who visited, to Google's favicon service.",
         "**Analytics:** we use site and app analytics to see how people find and use agentes.chat and to improve it. While app analytics are on, signing in links your visits to the site in the same browser, before and after, to your account. Himetrica processes this data, including your IP address, for us and may not use it for its own purposes. We rely on our legitimate interest in improving the Service (GDPR Article 6(1)(f) and LGPD Article 7, IX). Where the public site asks you first (Section 14), we rely on your consent for its analytics instead (GDPR Article 6(1)(a)). In the European Economic Area, the United Kingdom and Switzerland, app analytics rely on your consent instead (GDPR Article 6(1)(a)). There, and where we cannot tell which country you are in, app analytics stay off until you allow them. Elsewhere they are on by default. You can turn them on or off at any time, during onboarding or under **Settings** › **Your account** (on the phone, **You** › **Edit**), and your choice applies to your account on all your devices.",
-        "**Refund requests:** when you use the refund page (https://agentes.chat/refund), we use your email address, a code we send to it, and the facts of your purchases that Stripe holds (dates, amounts, the country on the invoice and any tax id) to decide whether the law gives you a refund and to make it. We keep the code and its session for a day, and the refund as a financial record.",
+        "**Refund requests:** when you use the refund page (https://billing.agentes.chat/refund), we use your email address, a code we send to it, and the facts of your purchases that Stripe holds (dates, amounts, the country on the invoice and any tax id) to decide whether the law gives you a refund and to make it. We keep the code and its session for a day, and the refund as a financial record.",
         "We do not sell personal data, do not use Workspace Content to train machine-learning models, and do not permit our subprocessors to do so.",
       ],
     },
@@ -138,7 +138,7 @@ export const privacyEn: LegalDocument = {
       id: "transfers",
       heading: "9. International transfers",
       blocks: [
-        "Our application and its database run in the United States, and the providers named in this policy process data in the United States, except the model providers and connected services a workspace chooses, and the companies they pass calls on to, which may process data in other countries under their own terms, and except DuckDuckGo, GIPHY, DeepInfra, Inc., Meta, Team Cymru, the registry of an email's domain, our proxy provider, the push service of your browser's maker and our storage providers, whose location we do not state. The model provider of our AI assistants (Section 5) processes data in the United States, and in other countries when it routes a request there. The workspaces' computers run in the United States and the European Union. Our network provider handles traffic at its data center nearest to each device, in the United States or elsewhere. Himetrica is a Brazilian service that processes data mostly in the United States.",
+        "Our application and its database run in the United States, and the providers named in this policy process data in the United States, except the model providers and connected services a workspace chooses, and the companies they pass calls on to, which may process data in other countries under their own terms, and except DuckDuckGo, GIPHY, DeepInfra, Inc., Meta, Team Cymru, the registry of an email's domain, our proxy provider, the push service of your browser's maker and our storage providers, whose location we do not state. The model provider of our AI assistants (Section 5) processes data in the United States, and in other countries when it routes a request there. The workspaces' computers run in the United States and the European Union. Our network provider handles traffic at its data center nearest to each device, in the United States or elsewhere. Himetrica is a Brazilian service that processes data mostly in the United States. TypeSafe processes data in the United States and in other regions where it operates. Where a provider processes data outside the United States, the safeguards described below apply.",
         "**Subprocessors.** These companies process Workspace Content for us:",
         {
           list: [
@@ -146,7 +146,7 @@ export const privacyEn: LegalDocument = {
             "**Our hosting providers:** hosting of the application and its database, and of workspaces' computers. Location: United States for the application and its database, the United States and the European Union for workspaces' computers.",
             "**Our file storage and backup storage providers:** storage of uploaded files and of database backups, and encrypted backups of workspaces' computers.",
             "**MillionSend, a service of CODARI GLOBAL, LLC:** email delivery and receiving, and our team's mailboxes, where support requests arrive. Location: United States.",
-            "**TypeSafe:** AI services we provide: choosing which agent answers, judging memory and actions, reading a screen, abuse checks. Location: United States.",
+            "**TypeSafe:** AI services we provide: choosing which agent answers, judging memory and actions, reading a screen, abuse checks. Location: the United States and other regions where it operates.",
             "**DeepInfra, Inc.:** search (text embeddings).",
             "**Composio:** connections to the services listed in Section 5. Location: United States.",
             "**Apple Inc., Google LLC and the push service of your browser's maker:** delivery of notifications. Location: United States for Apple and Google.",

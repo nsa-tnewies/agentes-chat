@@ -13,8 +13,11 @@ import {
 import { checkedLevel, namesAndMore, whoMode } from "@agenteschat/client/lib/connector-use";
 import { heldWhole, joinNames } from "@agenteschat/client/lib/format";
 import { plainInline } from "@agenteschat/client/lib/markdown";
+import { messagePath, parseMessageLink } from "@agenteschat/client/lib/message-links";
+import { connectorSearchDoc, pluginSearchDoc, rankStore } from "@agenteschat/client/lib/store-search";
 import { matchesWords } from "@agenteschat/ui/search";
 import type { TFunction } from "i18next";
+import { isPluginTile, type StoreDef } from "./plugins";
 
 export { type ConnectionTab, connectionTabs } from "@agenteschat/client/lib/connected";
 /** Shared with the web's connect flow. */
@@ -135,10 +138,20 @@ export function suggestionsOf<P extends { id: string; on: ReadonlySet<string> }>
   return out;
 }
 
-/** Search over the name, id and description (and the text shown in the app's language). */
-export function searchConnectors(list: ConnectorDef[], query: string, shown: (d: ConnectorDef) => string = () => "") {
-  const q = query.trim().toLowerCase();
-  return q ? list.filter((d) => `${d.label} ${d.id} ${d.description} ${shown(d)}`.toLowerCase().includes(q)) : list;
+/**
+ * The app store's search, the web's (ADR 0016 addendum of 2026-12-17): the services and plugins that match, best first
+ * (`rankStore`: accents, case, the words' order, a plural or a slip of the keys don't matter; the name weighs most, then
+ * what else it is called, its category, what it does and what agents could do with it).
+ */
+export function searchStore<T extends { def: StoreDef }>(
+  t: TFunction,
+  exists: (key: string) => boolean,
+  rows: readonly T[],
+  query: string,
+): T[] {
+  const docOf = ({ def }: T) =>
+    isPluginTile(def) ? pluginSearchDoc(t, exists, def.recipe) : connectorSearchDoc(t, def);
+  return rankStore(rows, query, docOf).map((hit) => hit.item);
 }
 
 /** The connected row's mailboxes: a sign-in still pending (or left unfinished) has no name or address to show. */
@@ -217,10 +230,26 @@ export function connectHow(def: ConnectorDef): ConnectHow {
  */
 export interface ConnectTarget {
   def: ConnectorDef | null;
+  /** A personal MCP from an installed package. The server also checks org and ownership at sign-in. */
+  initialAgentIds?: string[] | undefined;
+  packagePath?: string | undefined;
+  mcpUrl?: string | undefined;
   item?: ConnectedItem | undefined;
   mode?: "add" | "reconnect" | undefined;
   account?: boolean | undefined;
   personal?: boolean | undefined;
+}
+
+/** A package's computer fallback reopens the receipt and its consent prompt. Never send credentials or agent ids. */
+export function packageHandoffLink(server: string, orgId: string, path?: string): string | null {
+  const link = path && parseMessageLink(path);
+  if (!link || link.orgId !== orgId) return null;
+  const receipt = messagePath(orgId, {
+    id: link.messageId,
+    channelId: link.channelId ?? "",
+    threadId: link.threadId,
+  });
+  return receipt === path ? server.replace(/\/$/, "") + receipt : null;
 }
 
 /** A server connected by its address (any, or a vendor's official one), not our catalog connector. */
@@ -377,15 +406,20 @@ export function connectedDetail(
   t: TFunction,
   item: Pick<ConnectedItem, "def" | "server" | "toolsError" | "ownerUserId">,
   routine: { agent: string; name: string; later?: boolean } | null,
+  /** Who can use it, when connecting asked (`whoCanUseText`). */
+  who?: string,
 ): string {
   // In the first run its first delivery is its first run: it was made, nothing started.
   if (routine?.later) return t("connectFlow.routine.created", { name: routine.name });
-  if (routine) return t("connectorUse.routineStarted", routine);
+  if (routine) {
+    const started = t("connectorUse.routineStarted", routine);
+    return who ? t("common.joinSentences", { a: who, b: started }) : started;
+  }
   if (item.toolsError) return t("connectors.noToolsNow");
   if (item.ownerUserId) {
     return t(isGitHostConnector(item.def?.id) ? "connectors.personal.githubDone" : "connectors.personal.done");
   }
-  return connectedSummary(t, item);
+  return connectedSummary(t, item, who);
 }
 
 /** i18n key of an id (`cloudflare-bindings` → `cloudflare_bindings`). */
@@ -481,8 +515,8 @@ export function serverIconUri(base: string, image: string | null | undefined): s
 
 /**
  * Whether a service has a mark of its own to draw (`ConnectorIcon`): the catalog's icon, its maker's, or the icon a
- * server connected by address gave. Without one (a server with no icon, the catalog still loading) it is a monogram on
- * a color tile, which a line of words never carries: there the service goes by its name.
+ * server connected by address gave. Without one (a server with no icon, the catalog still loading) it is a plug on
+ * a neutral tile, which a line of words never carries: there the service goes by its name.
  */
 export function hasOwnMark(def: Pick<ConnectorDef, "iconUrl"> | null, image?: string | null): boolean {
   const icon = def?.iconUrl ?? "";
@@ -491,13 +525,6 @@ export function hasOwnMark(def: Pick<ConnectorDef, "iconUrl"> | null, image?: st
 
 /** A brand color we can trust ("#rrggbb"), else null. */
 export const brandOf = (color: string | null) => (color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null);
-
-/** "GitHub" → "G", "Google Drive" → "GD": the monogram of a service without an icon. */
-export function monogram(label: string): string {
-  const words = label.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}` : (words[0]?.[0] ?? "?");
-  return letters.toUpperCase();
-}
 
 /** A plausible MCP server address (https only, like the server). */
 export function isHttpsUrl(value: string): boolean {
@@ -509,24 +536,6 @@ export function isHttpsUrl(value: string): boolean {
 }
 
 // ── A service's own page ─────────────────────────────────────────────────────────────────────────────────────────
-
-/** Each category's icon on a service's page (its facts' first column). */
-const CATEGORY_ICONS: Record<StoreCategory, string> = {
-  dev: "code",
-  product: "issue",
-  docs: "doc",
-  data: "chart",
-  payments: "wallet",
-  sales: "target",
-  support: "help",
-  marketing: "sparkle",
-  automation: "bolt",
-  social: "members",
-  messaging: "message",
-  appStores: "phone",
-};
-
-export const categoryIcon = (category: StoreCategory): string => CATEGORY_ICONS[category] ?? "plug";
 
 /**
  * What a service's page says of it before it is connected: how many tools it brings and how many always ask for
@@ -554,13 +563,4 @@ export function serviceFacts(def: Pick<ConnectorDef, "kind" | "tools" | "auth" |
     how: connectHow(def as ConnectorDef),
     host,
   };
-}
-
-/** "Mais em <categoria>" on a service's page: the others of its category it could connect, in the catalog's order. */
-export function relatedServices(
-  def: Pick<ConnectorDef, "id" | "category">,
-  offered: readonly ConnectorDef[],
-  max = 6,
-): ConnectorDef[] {
-  return offered.filter((d) => d.category === def.category && d.id !== def.id).slice(0, max);
 }

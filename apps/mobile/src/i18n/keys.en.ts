@@ -24,7 +24,8 @@ export const mobileEn = {
     social: {
       failed: "Couldn't sign you in right now. Try again.",
       unfinished: "Sign-in didn't finish. Try again or use your email.",
-      scanLead: "On a computer where you're signed in, open Your account › Open on another device › Phone.",
+      scanLead:
+        "On a computer where you're signed in, click your name and choose Open on another device\u00a0›\u00a0Phone.",
     },
     errors: {
       network: "No connection. Check the internet and try again.",
@@ -35,13 +36,12 @@ export const mobileEn = {
     flow: {
       /** The first question, alone: the keyboard is open under it from the start. */
       email: "What's your email?",
-      emailLead: "To sign in or create your account.",
       /** Under "What's your email?" on a server the app runs (owner key): its owner's way in, the QR its computer shows. */
       ownerElsewhere:
-        "Set up this server on your computer? Open agentes.chat there, go to Your account\u00a0›\u00a0Open on another device\u00a0›\u00a0Phone, and scan the code.",
+        "Set up this server on your computer? There, click your name and choose Open on another device\u00a0›\u00a0Phone, then scan the code.",
       /** An account with no password on a server that sends no email: the QR another device of theirs shows. */
       noPasswordScan:
-        "On a device where you're signed in, open Your account\u00a0›\u00a0Open on another device\u00a0›\u00a0Phone, and scan the code.",
+        "On a computer where you're signed in, click your name and choose Open on another device\u00a0›\u00a0Phone, then scan the code.",
       /** Criar conta: the same question, for a new account. */
       emailUp: "Create your account",
       emailUpLead: "Start with your email.",
@@ -147,7 +147,6 @@ export const mobileEn = {
     },
     ask: {
       title: "Know when an agent needs you",
-      text: "We'll tell you when an agent needs your ok, finishes or calls you.",
       on: "Turn on notifications",
       later: "Not now",
       done: "Notifications on",

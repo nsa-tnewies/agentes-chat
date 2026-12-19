@@ -11,6 +11,7 @@ import { router } from "@/ui/navigation";
 import { Page } from "../me/parts";
 import { useOrgId } from "../shared/hooks";
 import { type ConnectEnd, useAnnounceConnected } from "./connect";
+import { packageHandoffLink } from "./logic";
 import { connectorsHref } from "./nav";
 
 /** A sign-in's state lives 10 minutes on the server (`OAUTH_STATE_TTL_MS`). */
@@ -20,7 +21,10 @@ const STATE_MS = 10 * 60_000;
  * The sign-ins waiting to be handed to a computer, by their sign-in: the page, and how to start one again the same way.
  * Kept here, never in a screen's address.
  */
-const pending = new Map<string, { authorizeUrl: string; restart: () => Promise<ConnectEnd> }>();
+const pending = new Map<
+  string,
+  { authorizeUrl: string; packagePath?: string | undefined; restart: () => Promise<ConnectEnd> }
+>();
 
 /** The hand-off screen for a sign-in through the computer (`ComputerHandoffScreen`). */
 export function openComputerHandoff(input: {
@@ -30,9 +34,14 @@ export function openComputerHandoff(input: {
   service?: string;
   /** A server by its address (no `service`): the web's connect dialog opens with it. */
   address?: string;
+  packagePath?: string;
   restart: () => Promise<ConnectEnd>;
 }) {
-  pending.set(input.pendingId, { authorizeUrl: input.authorizeUrl, restart: input.restart });
+  pending.set(input.pendingId, {
+    authorizeUrl: input.authorizeUrl,
+    packagePath: input.packagePath,
+    restart: input.restart,
+  });
   router.push(
     connectorsHref("/computer", {
       pending: input.pendingId,
@@ -73,7 +82,11 @@ export function ComputerHandoffScreen({
   const [gone, setGone] = useState(false);
   const waiting = pending.get(pendingId);
   const authorizeUrl = waiting?.authorizeUrl;
-  const link = connectOnWebLink(server, orgId, { ...(service ? { service } : {}), ...(address ? { address } : {}) });
+  // A generic connector form would lose the package's personal grant and selection of agents.
+  const fromPackage = !service && !address;
+  const link = fromPackage
+    ? packageHandoffLink(server, orgId, waiting?.packagePath)
+    : connectOnWebLink(server, orgId, { ...(service ? { service } : {}), ...(address ? { address } : {}) });
   const ready = devices.filter((d) => !d.busy);
   const busy = devices.filter((d) => d.busy);
   useEffect(() => {
@@ -98,9 +111,9 @@ export function ComputerHandoffScreen({
     if (!done?.connectionId || announced.current) return;
     announced.current = true;
     pending.delete(pendingId);
-    void announce(done.connectionId, done.outcome ?? "connected");
+    void announce(done.connectionId, done.outcome ?? "connected", { fromPackage });
     router.back();
-  }, [done, announce, pendingId]);
+  }, [done, announce, pendingId, fromPackage]);
 
   const said = done?.error
     ? t("connectFlow.computer.failed", { name })
@@ -149,18 +162,22 @@ export function ComputerHandoffScreen({
               />
             ))
           : null}
-        <Button
-          variant={ready.length > 0 || over ? "secondary" : "primary"}
-          label={t("connectFlow.computer.phone.copy")}
-          onPress={() =>
-            void Clipboard.setStringAsync(link).then(() => toast({ title: t("connectFlow.computer.phone.copied") }))
-          }
-        />
-        <Button
-          variant="secondary"
-          label={t("connectFlow.computer.phone.share")}
-          onPress={() => void Share.share({ message: link }).catch(() => undefined)}
-        />
+        {link ? (
+          <>
+            <Button
+              variant={ready.length > 0 || over ? "secondary" : "primary"}
+              label={t("connectFlow.computer.phone.copy")}
+              onPress={() =>
+                void Clipboard.setStringAsync(link).then(() => toast({ title: t("connectFlow.computer.phone.copied") }))
+              }
+            />
+            <Button
+              variant="secondary"
+              label={t("connectFlow.computer.phone.share")}
+              onPress={() => void Share.share({ message: link }).catch(() => undefined)}
+            />
+          </>
+        ) : null}
       </View>
     </Page>
   );

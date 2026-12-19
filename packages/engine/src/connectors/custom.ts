@@ -38,7 +38,7 @@ import {
   connectionHeaders,
   freeLabel,
   freeToolPrefix,
-  grantToEveryAgent,
+  grantInitialAccess,
   noteRefusedSignIn,
   OAUTH_STATE_TTL_MS,
   oauthRedirectUri,
@@ -546,7 +546,7 @@ export async function reconnectTarget(
  * another account there is refused (`connector.other_account`), the grants were given for that one. Without it a
  * new account comes in, except when the provider says it is one already connected (its sign-in is refreshed,
  * `same_account`) or the server has no sign-in at all (the one connection it has). Every new account
- * is every agent's (`grantToEveryAgent`). Addresses match as the apps match them
+ * gets the initial grants (`grantInitialAccess`). Addresses match as the apps match them
  * (`serverKey`). A service through Composio (ADR 0107) keeps Composio's account and no secret; the account it
  * replaces goes away at Composio.
  */
@@ -568,6 +568,7 @@ export async function storeCustomConnection(
     composio?: { accountId: string; name: string | null };
     /** A personal connection's person; null or absent: the team's. Accounts are told apart within each owner's. */
     owner?: string | null;
+    initialAgentIds?: string[] | null;
   },
 ): Promise<{ connection: ConnectorConnection; outcome: ConnectOutcome }> {
   const owner = input.owner ?? null;
@@ -708,7 +709,7 @@ export async function storeCustomConnection(
             ...(owner ? { personal: true } : {}),
           },
         });
-        await grantToEveryAgent(tx, input.orgId, input.actorId, row);
+        await grantInitialAccess(tx, input.orgId, input.actorId, row, input.initialAgentIds);
         return { twin: null, row };
       });
       if (!done.row) {
@@ -976,12 +977,17 @@ export async function connectCustomServer(
     headers?: RequestHeader[];
     /** The actor's own connection, which any member adds, instead of the team's (who manages connectors). */
     personal?: boolean;
+    /** Restrict a new personal account's initial grants. Existing grants never change on a sign-in. */
+    initialAgentIds?: string[];
     /** Its sign-in comes back through the person's desktop app (ADR 0299). */
     viaComputer?: boolean;
   },
 ): Promise<CustomConnectStart> {
   const personal = input.personal === true;
   await requireConnect(deps.db, actorId, orgId, personal);
+  if (input.initialAgentIds && (!personal || input.connectionId)) {
+    throw new ValidationError("Select agents only for a new personal connection");
+  }
   const owner = personal ? actorId : null;
   const signInOnly = (serverUrl: string) =>
     new ValidationError("This service connects by signing in", "connector.oauth_only", {
@@ -1017,6 +1023,7 @@ export async function connectCustomServer(
       authType,
       secret,
       connectionId: input.connectionId,
+      initialAgentIds: input.initialAgentIds,
       owner,
     });
     await syncCustomTools(deps, connection).catch(() => {});
@@ -1053,6 +1060,7 @@ export async function connectCustomServer(
     scopes: probe.scopes,
     returnTo: input.returnTo,
     connectionId: input.connectionId,
+    initialAgentIds: input.initialAgentIds,
     viaComputer: input.viaComputer,
     personal,
   });
@@ -1090,6 +1098,7 @@ export async function beginMcpOAuth(
     connectionId?: string;
     /** The connection it makes is the actor's own. */
     personal?: boolean;
+    initialAgentIds?: string[];
     /** The person asked to sign in through the computer (the server refused our return address, they said). */
     viaComputer?: boolean;
   },
@@ -1111,8 +1120,16 @@ export async function beginMcpOAuth(
   // Worked out again each time: a client still in use keeps the scope it was registered with, maybe without
   // offline_access.
   const asked = oauthScope(meta, [...(presetForServer(input.serverUrl)?.scopes ?? input.scopes)]);
+  const https = oauthRedirectUri(deps.publicUrl);
+  // Started at the server's loopback origin (ADR 0265 §5): back there when its client was registered with it, since
+  // this computer's own browser may not reach `PUBLIC_URL`; else `PUBLIC_URL`'s, as everywhere else.
+  const loopback = deps.atLoopback && deps.loopbackUrl ? oauthRedirectUri(deps.loopbackUrl) : null;
+  // Where this sign-in may come back to this server: a client that lists none of them was registered for another
+  // address of it (`PUBLIC_URL` changed) and is never sent one it doesn't know.
+  const returns = loopback ? [loopback, https] : [https];
   const client = await ensureOAuthClient(deps, orgId, input.issuer, meta, {
     redirectUris: oauthRedirectUris(deps),
+    returns,
     scope: asked,
     preferCimd: !wantsRelay && presetForServer(input.serverUrl)?.prefersCimd === true,
     relay: wantsRelay,
@@ -1133,11 +1150,13 @@ export async function beginMcpOAuth(
     };
   }
   if (!client) return { status: "needs_key" };
-  const https = oauthRedirectUri(deps.publicUrl);
   const registered = client.redirectUris ?? [];
-  // An admin's own app returns where they registered it. A client whose server refused our https callback returns
-  // only through the desktop app, whoever asks.
-  const relay = !client.providedByPerson && (wantsRelay || (registered.length > 0 && !registered.includes(https)));
+  // An admin's own app returns where they registered it. A client that lists none of this sign-in's returns (its
+  // server refused our https callback, or it was registered for this server's old address and nobody registers
+  // anew now) returns only through the desktop app, whoever asks.
+  const relay =
+    !client.providedByPerson &&
+    (wantsRelay || (registered.length > 0 && !returns.some((uri) => registered.includes(uri))));
   // The spelling of this computer's address the vendor takes, else the other one it was registered with.
   const preferred = relayRedirectUri(computer?.loopback);
   const relayUri = relay ? (registered.includes(preferred) ? preferred : registered.find(isRelayRedirect)) : undefined;
@@ -1146,10 +1165,8 @@ export async function beginMcpOAuth(
     if (computer) throw closed();
     return { status: "needs_key", reason: "not_approved" };
   }
-  // Started at the server's loopback origin (ADR 0265 §5): back there when its client was registered with it, since
-  // this computer's own browser may not reach `PUBLIC_URL`; else `PUBLIC_URL`'s, as everywhere else.
-  const loopback = deps.atLoopback && deps.loopbackUrl ? oauthRedirectUri(deps.loopbackUrl) : null;
-  const redirectUri = relayUri ?? (loopback && registered.includes(loopback) ? loopback : https);
+  const redirectUri =
+    relayUri ?? (!client.providedByPerson && loopback && registered.includes(loopback) ? loopback : https);
   // An admin's own app asks for the scopes they typed, when they typed any.
   const scope = (client.providedByPerson && client.scope) || asked;
   const state = randomToken(32);
@@ -1180,6 +1197,7 @@ export async function beginMcpOAuth(
     label: input.label ?? null,
     connectionId: input.connectionId ?? null,
     personal: input.personal === true,
+    initialAgentIds: input.initialAgentIds,
     redirectUri: redirectUri === https ? null : redirectUri,
     issuer: expectedIssuer(input.issuer, meta),
     issuerRequired: meta.authorization_response_iss_parameter_supported === true,

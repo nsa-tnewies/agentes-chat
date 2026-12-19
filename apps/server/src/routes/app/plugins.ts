@@ -1,6 +1,7 @@
 import {
   finishXSignIn,
   getPlugin,
+  installPackagePlugin,
   installPlugin,
   listPlugins,
   PLUGIN_IDS,
@@ -44,7 +45,7 @@ const fromApp = (c: { req: { header: (name: string) => string | undefined } }) =
 const INSTALLS = { limit: 20, windowMs: 10 * 60_000 };
 
 const PluginId = z.enum(PLUGIN_IDS);
-const Step = z.enum(["keys", "file", "token", "program", "configure", "scan", "signIn", "ask", "check"]);
+const Step = z.enum(["keys", "file", "token", "program", "configure", "scan", "signIn", "device", "ask", "check"]);
 
 const Field = z
   .object({
@@ -58,7 +59,7 @@ const Field = z
 const Recipe = z
   .object({
     id: PluginId,
-    category: z.enum(["messaging", "social", "appStores"]),
+    category: z.enum(["messaging", "social", "appStores", "marketing"]),
     brand: z.string(),
     brandColor: z.string().nullable(),
     program: z.object({ name: z.string(), version: z.string(), source: z.string(), license: z.string() }).nullable(),
@@ -88,7 +89,7 @@ const Install = z
     machine: z.object({ id: z.uuid(), name: z.string() }).nullable(),
     detail: z.record(z.string(), z.unknown()).openapi({
       description:
-        "What its step shows: `qr` (a code to scan), `code` (one to type on the phone), `url` (the sign-in page), `callbackUrl` (the address the person's X app allows), `linked`, `phase`, `email` (the address to invite), `need` (`invite` or `api`), `apiLink`, `said` (the program's last words on a failure), `expired`, `link` (the bot's), `phone`.",
+        "What its step shows: `qr` (a code to scan), `code` (one to type on the phone, or at `device` on the service's page), `url` (the sign-in page, or at `device` the page to type the code on), `callbackUrl` (the address the person's X app allows), `linked`, `phase`, `email` (the address to invite), `need` (`invite` or `api`), `apiLink`, `said` (the program's last words on a failure), `expired`, `link` (the bot's), `phone`.",
     }),
     installedByUserId: z.string().nullable(),
     readyAt: z.string().nullable(),
@@ -229,7 +230,7 @@ export function pluginRoutes(deps: AppDeps) {
       security,
       summary: "Install a plugin on an agent (who manages the agent and the connectors)",
       description:
-        "`values`: what the plugin's `fields` ask, by id (a key file's text as it is). They go to the Vault, shared with that agent only; the answer is the install as its flow first shows it, and the server drives the rest on the agent's computer. Refusals: `plugin.installed`, `plugin.no_computer`, `plugin.computer_offline`, `plugin.commands_off`, `plugin.computer_update`, `plugin.computer_taken` (another agent has it where agents share one user), `plugin.unsupported_os`, `plugin.right_hand`, `plugin.field_missing`, `plugin.field_wrong`, `plugin.file_wrong`, `plugin.file_too_large`, `plugin.phone_wrong`, `plugin.telegram_taken`, `plugin.token_refused`.",
+        "`values`: what the plugin's `fields` ask, by id (a key file's text as it is). They go to the Vault, shared with that agent only; the answer is the install as its flow first shows it, and the server drives the rest on the agent's computer. `fromPackage`: Lodi's card of an installed .agentes package that asked for this plugin on this agent, its sender installing it (ADR 0301, addendum of 2026-12-15): a plugin with a program also turns Run code on for the agent, which the package's agents start without (`agent_package.plugin` when the card didn't ask for it, `agent_package.not_installed` before the package is). Refusals: `plugin.installed`, `plugin.no_computer`, `plugin.computer_offline`, `plugin.commands_off`, `plugin.computer_update`, `plugin.computer_taken` (another agent has it where agents share one user), `plugin.unsupported_os`, `plugin.right_hand`, `plugin.field_missing`, `plugin.field_wrong`, `plugin.file_wrong`, `plugin.file_too_large`, `plugin.phone_wrong`, `plugin.telegram_taken`, `plugin.token_refused`.",
       request: {
         params: OrgParams,
         body: body(
@@ -238,6 +239,7 @@ export function pluginRoutes(deps: AppDeps) {
             agentId: z.uuid(),
             values: z.record(z.string(), z.string().max(16_384)).optional(),
             phone: z.string().max(32).optional(),
+            fromPackage: z.uuid().optional(),
           }),
         ),
       },
@@ -245,12 +247,16 @@ export function pluginRoutes(deps: AppDeps) {
     }),
     async (c) => {
       const { orgId } = c.req.valid("param");
-      const input = c.req.valid("json");
+      const { fromPackage, ...input } = c.req.valid("json");
       const actor = c.get("user").id;
       if (!(await deps.adapters.rateLimiter.consume(`plugin-install:${actor}`, INSTALLS)).allowed) {
         throw new TooManyError("Too many installs. Try again in a few minutes.");
       }
-      return c.json({ plugin: await installPlugin(plugins, actor, orgId, input, { app: fromApp(c) }) }, 201);
+      const opts = { app: fromApp(c) };
+      const plugin = fromPackage
+        ? await installPackagePlugin(plugins, actor, orgId, fromPackage, input, opts)
+        : await installPlugin(plugins, actor, orgId, input, opts);
+      return c.json({ plugin }, 201);
     },
   );
 

@@ -32,7 +32,7 @@ import {
 import { maySql, type RolePermission } from "./permissions";
 import { replyThreadOf } from "./runs";
 import { secretLabelOf } from "./secrets";
-import { stretchCardOf } from "./stretch";
+import { stretchCardOf, stretchPausedGroup } from "./stretch";
 import { adminChannelSql, fileConversationReaderSql, taskReadersAmong } from "./task-access";
 
 /**
@@ -258,8 +258,12 @@ export async function notifyMessage(deps: NotificationDeps, orgId: string, messa
       orgId,
       userIds: [asker],
       kind: "agent_reply",
-      groupKey:
-        typeof workEnd === "string" ? `work_end:${workEnd}` : agentReplyGroup(message.channelId, message.threadId),
+      // A pause card is a row of its own, so it pushes even while the conversation's earlier answers sit unread.
+      groupKey: card
+        ? stretchPausedGroup(card.stretchId)
+        : typeof workEnd === "string"
+          ? `work_end:${workEnd}`
+          : agentReplyGroup(message.channelId, message.threadId),
       actor,
       source: { ...where, ...(label ? { label } : {}) },
       latest,
@@ -1217,6 +1221,28 @@ export async function notifyRoutineFinished(
   });
 }
 
+/**
+ * A routine's script, written and proved by its agent (ADR 0317 §3), now does its scheduled firings: its creator (else
+ * the agent's owner) hears it once per script, with what it does (`latest.text`); the routine's page says it with
+ * "Voltar ao agente". Inbox only.
+ */
+export async function notifyRoutineScriptActive(
+  deps: NotificationDeps,
+  input: { orgId: string; routineId: string; scriptId: string; summary: string },
+) {
+  const r = await routineAudience(deps, input.orgId, input.routineId);
+  if (!r) return;
+  await notify(deps, {
+    orgId: input.orgId,
+    userIds: r.creator ? [r.creator] : r.owners,
+    kind: "routine_script",
+    groupKey: `routine_script:${input.routineId}:${input.scriptId}`,
+    actor: agent(r.agentId),
+    source: { routineId: input.routineId, label: r.name },
+    latest: { title: r.name, text: notificationSnippet(input.summary) },
+  });
+}
+
 // ── Runs (ADR 0097) ─────────────────────────────────────────────────────────────
 
 const runFailedGroup = (run: { agentId: string; channelId: string; threadRootId: string }) =>
@@ -1502,22 +1528,41 @@ export const resolveDeviceJoinRequest = (deps: NotificationDeps, orgId: string, 
 
 /** The share of a computer's workspace disk in use past which its admins hear it (ADR 0115). */
 export const DISK_WARN_USE = 0.85;
+/** The second line: almost nothing left before agents can't save anything. */
+export const DISK_LAST_USE = 0.95;
 /** Under this share the warning is armed again, so a disk hovering at the line doesn't notify on every report. */
 export const DISK_REARM_USE = 0.8;
 
 /**
- * A computer's disk passed `DISK_WARN_USE` (ADR 0115): who configures the workspace hears it, once each time it
- * crosses (the caller compares with the last report), since agents filling the shared folder fail together.
+ * The highest line (`DISK_WARN_USE`, `DISK_LAST_USE`) a disk crossed since it was last under `DISK_REARM_USE`, else 0,
+ * from the stored mark and the share in use now (none: the mark stays). A mark stored as `true` is the first line.
+ */
+export function diskWarnLevel(stored: boolean | number | undefined, use: number | undefined): number {
+  const was = stored === true ? DISK_WARN_USE : typeof stored === "number" ? stored : 0;
+  if (use === undefined) return was;
+  if (use < DISK_REARM_USE) return 0;
+  return Math.max(was, use >= DISK_LAST_USE ? DISK_LAST_USE : use >= DISK_WARN_USE ? DISK_WARN_USE : 0);
+}
+
+/**
+ * A computer's disk passed `DISK_WARN_USE` or `DISK_LAST_USE` (ADR 0115), once each time it crosses a line (the caller
+ * compares with the last report), since agents filling the shared folder fail together. Who connected a paired
+ * computer hears it, since it is theirs to clear, else who configures the workspace. The workspace's own Cloud computer
+ * (`managed`) opens Settings › Storage, where its disk shows.
  */
 export async function notifyComputerDiskFull(
   deps: NotificationDeps,
-  machine: { id: string; orgId: string; name: string },
+  machine: { id: string; orgId: string; name: string; kind: string; pairedByUserId: string | null },
   disk: { diskUse: number; diskFreeGb?: number },
   at: Date,
 ) {
+  const userIds =
+    machine.kind !== "managed" && machine.pairedByUserId
+      ? [machine.pairedByUserId]
+      : await adminsOf(deps, machine.orgId, "configure");
   await notify(deps, {
     orgId: machine.orgId,
-    userIds: await adminsOf(deps, machine.orgId, "configure"),
+    userIds,
     kind: "computer_disk_full",
     groupKey: `computer_disk_full:${machine.id}:${at.getTime()}`,
     source: { machineId: machine.id, label: machine.name },
@@ -1525,8 +1570,10 @@ export async function notifyComputerDiskFull(
       title: machine.name,
       diskUse: disk.diskUse,
       ...(disk.diskFreeGb === undefined ? {} : { diskFreeGb: disk.diskFreeGb }),
+      ...(machine.kind === "managed" ? { storage: true } : {}),
     },
   });
+  return userIds;
 }
 
 /**
@@ -1606,6 +1653,42 @@ export async function notifyComposioLimit(deps: NotificationDeps, orgId: string,
     source: {},
     latest: { title: month, calls },
   });
+}
+
+/**
+ * Past its platform AI for the month, the workspace's own AI key refused the small model that makes small decisions in
+ * its place (ADR 0079 amendment of 2026-12-16): who manages billing or AI keys hears it once that month, the model in
+ * `source.label`, the month in `latest.title` and the provider's reason in `latest.text`. The way out is theirs: raise
+ * the platform AI on billing, or allow the model on the key. Returns whether it was told now.
+ */
+export async function notifyPlatformAiRefused(
+  deps: NotificationDeps,
+  orgId: string,
+  month: string,
+  refusal: { model: string; reason: string },
+) {
+  const groupKey = `platform_ai_refused:${month}`;
+  const [told] = await deps.db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(eq(notifications.orgId, orgId), eq(notifications.groupKey, groupKey)))
+    .limit(1);
+  if (told) return false;
+  const userIds = [
+    ...new Set([
+      ...(await adminsOf(deps, orgId, "manage_billing")),
+      ...(await adminsOf(deps, orgId, "manage_credentials")),
+    ]),
+  ];
+  await notify(deps, {
+    orgId,
+    userIds,
+    kind: "platform_ai_refused",
+    groupKey,
+    source: { label: refusal.model },
+    latest: { title: month, text: notificationSnippet(refusal.reason) },
+  });
+  return true;
 }
 
 const skillWaitingGroup = (skillId: string) => `skill_update:waiting:${skillId}:`;

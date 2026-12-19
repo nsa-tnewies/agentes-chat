@@ -16,6 +16,8 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  TextInput,
+  type TextInputProps,
   type TextLayoutEvent,
   View,
 } from "react-native";
@@ -26,6 +28,7 @@ import { haptics } from "./haptics";
 import { Icon, type IconName } from "./Icon";
 import { IconTile, ROW_TILE } from "./IconTile";
 import { InfoHint, useInfoHint } from "./InfoHint";
+import { InlineIcon } from "./InlineIcon";
 import { alignToLabel } from "./list-row";
 import { MarkIcon } from "./MarkIcon";
 import { MEDIA_ROW } from "./media-row";
@@ -37,7 +40,7 @@ import { RowPressable } from "./RowPressable";
 import { GROUPED_ROW, TOUCH } from "./rhythm";
 import { rippleOf } from "./ripple";
 import { rowChoice } from "./row-choice";
-import { os, Text, textLineOf } from "./Text";
+import { os, Text, textLineOf, useFieldText } from "./Text";
 import { ToggleSwitch } from "./Toggle";
 import { useFontScale, useRowType } from "./text-scale";
 import { motion, useTheme } from "./theme";
@@ -471,6 +474,8 @@ interface RowProps {
   labelLines?: number;
   /** A small line under the label: one sentence about the row, when it has no ⓘ. */
   sub?: string;
+  /** Our icon before the small line's words (an agent's status, ADR 0084): in their line, in their colour. */
+  subIcon?: IconName | null | undefined;
   /** Lines the small line may take (default 1). 0: as many as it needs. */
   subLines?: number;
   /** `amber`: the small line says what waits or ends soon (a link that is full, or with less than a day left). */
@@ -618,6 +623,7 @@ function Row({
   labelParts,
   labelLines: requestedLabelLines,
   sub,
+  subIcon,
   subLines: requestedSubLines,
   subTone = "faint",
   below,
@@ -940,6 +946,13 @@ function Row({
           {...(subLines !== 1 ? { onTextLayout: linesOf("sub") } : {})}
           style={!disabled && subTone === "amber" ? { color: c.amberInk } : null}
         >
+          {subIcon ? (
+            <InlineIcon
+              name={subIcon}
+              variant={small.variant}
+              color={!disabled && subTone === "amber" ? c.amberInk : c[underTone]}
+            />
+          ) : null}
           {sub}
         </Text>
       ) : null}
@@ -1523,3 +1536,24 @@ const m3 = StyleSheet.create({
   // A field's label over its value: Material's label medium (12/16 medium, 0.5 apart).
   fieldLabel: { fontWeight: weights.medium, letterSpacing: 0.5 },
 });
+
+/** A labeled editable value in a grouped form. Longer values have the full row below their label. */
+export function GroupedTextField({
+  label,
+  stacked,
+  style,
+  ...props
+}: TextInputProps & { label: string; stacked?: boolean }) {
+  const { colors } = useTheme();
+  const text = useFieldText("callout");
+  return (
+    <GroupedField label={label} stacked={stacked ?? !!props.multiline}>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={colors.faint}
+        {...props}
+        style={[text, { color: colors.ink }, style]}
+      />
+    </GroupedField>
+  );
+}

@@ -26,6 +26,7 @@ import {
   composioUserId,
   connectCustomServer,
   connectorListing,
+  createAgent,
   createConnectorToolSource,
   createFileArtifact,
   createToolGateway,
@@ -115,7 +116,7 @@ async function world(options: { cap?: number } = {}) {
   /** Connects Drive as `actor` signed in to `email` at Composio, as the callback finishes it. */
   const connect = async (
     email: string,
-    options: { actor?: string; connectionId?: string; personal?: boolean } = {},
+    options: { actor?: string; connectionId?: string; personal?: boolean; initialAgentIds?: string[] } = {},
   ) => {
     const actor = options.actor ?? f.owner.id;
     const started = await connectCustomServer(deps, actor, f.org.id, {
@@ -123,6 +124,7 @@ async function world(options: { cap?: number } = {}) {
       returnTo: "/org/x/settings/connectors",
       connectionId: options.connectionId,
       personal: options.personal,
+      initialAgentIds: options.initialAgentIds,
     });
     if (started.status !== "oauth") throw new Error(`expected oauth, got ${started.status}`);
     const state = new URL(started.authorizeUrl).searchParams.get("state") ?? "";
@@ -538,6 +540,24 @@ describe("tools through Composio", () => {
     expect(asked.approval.approveAlways).toEqual({ tool: "create_folder", actions: [] });
   });
 
+  test("a package sign-in through Composio keeps the selected agents across the callback", async () => {
+    const w = await world();
+    const editor = await createAgent(
+      f.db,
+      f.owner.id,
+      f.org.id,
+      { name: "Editor", handle: "editor", instructions: "Review the brief.", role: "Editor", ownerUserId: f.owner.id },
+      { model: f.agent.model },
+    );
+    const { connection } = await w.connect("studio@example.com", { personal: true, initialAgentIds: [editor.id] });
+    const scopes = await f.db
+      .select()
+      .from(schema.agentScopes)
+      .where(eq(schema.agentScopes.connectionId, connection.id));
+    expect(scopes.map((s) => s.agentId)).toEqual([editor.id]);
+    expect(JSON.stringify(w.fake.state.links)).not.toContain(editor.id);
+  });
+
   test("a personal sign-in is made and used under its person's own account id there, never the workspace's", async () => {
     const w = await world();
     const walter = await addMember(f.db, f.org.id, "member", "walter");
@@ -704,7 +724,7 @@ describe("tools through Composio", () => {
     );
     expect(asked).toEqual([["https://files.example/big", ARTIFACT_LIMITS.fileBytes]]);
     expect(JSON.parse(kept)).toEqual({
-      file: { file: "backup.zip", error: "The file is over 50 MB, too large to keep." },
+      file: { file: "backup.zip", error: "The file is over 256 MB, too large to keep." },
     });
   });
 

@@ -28,7 +28,7 @@ const meta = {
   args: { label: "Eyes", previousLabel: "Previous", nextLabel: "Next", children: names.map(item) },
   decorators: [
     (Story) => (
-      <div style={{ width: 360 }}>
+      <div style={{ width: 360, maxWidth: "100%" }}>
         <Story />
       </div>
     ),

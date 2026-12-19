@@ -90,6 +90,16 @@ export function commandInReason(reason: string | null | undefined): string | nul
 }
 
 /**
+ * What a Linux computer still lacks for each agent's own screen, with the code its words go by: the desktops first,
+ * since until they run nothing desktop use lacks (each agent its own user, say) is the next step; null when nothing.
+ */
+export function screensLack(m: Pick<Machine, "desktop" | "desktopUse">) {
+  if (m.desktop?.available === false) return { info: m.desktop, install: "desktop_install" };
+  if (m.desktopUse?.available === false) return { info: m.desktopUse, install: "desktop_use_install" };
+  return null;
+}
+
+/**
  * Turns a tool on at the computer (`desktop`: the agents' screens): its runner's settings, which are root's in system
  * mode (ADR 0057).
  */
@@ -368,6 +378,8 @@ export type ComputerPart = (typeof COMPUTER_PARTS)[number];
 
 /** A disk this full is filling up: the server's own line for telling admins (`DISK_WARN_USE` in notification-producers.ts). */
 export const COMPUTER_DISK_FULL = 0.85;
+/** The server's second line (`DISK_LAST_USE`): almost nothing left, so a bigger disk is worth saying. */
+export const COMPUTER_DISK_LAST = 0.95;
 
 export interface ComputerStorage {
   sizeGb: number;

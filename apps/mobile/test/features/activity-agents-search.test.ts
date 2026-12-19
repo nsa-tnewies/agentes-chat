@@ -1,16 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentAccess, AppNotification, Member, WorkingRun } from "@agenteschat/client";
+import type { AgentAccess, AppNotification, Member, Proposal, WorkingRun } from "@agenteschat/client";
+import { briefCounts, inboxBrief } from "@agenteschat/client/lib/inbox-brief";
+import { inboxFilterKey, isHistoryFilter } from "@agenteschat/client/lib/notifications";
 import { resources } from "@agenteschat/i18n";
 import i18next from "i18next";
 import {
   ACTIVITY_FILTERS,
+  activityFilter,
   activitySections,
   dayGroupOf,
   emojisOf,
+  improvementHistory,
   type SayWords,
   subtitleOf,
+  waitingRowWords,
   whoOf,
 } from "../../src/features/activity/logic";
 import {
@@ -24,7 +29,7 @@ import {
 } from "../../src/features/agents/logic";
 import { featureKeysEn } from "../../src/features/i18n/keys.en";
 import { featureKeysPtBR } from "../../src/features/i18n/keys.pt-BR";
-import { notificationHref } from "../../src/features/links/logic";
+import { notificationHref, waitingHref } from "../../src/features/links/logic";
 import {
   filterResults,
   fold,
@@ -76,6 +81,29 @@ describe("Atividade", () => {
     ]);
   });
 
+  test("the summary counts open requests and today's updates without done, snoozed or legacy notices", async () => {
+    const t = await translator("pt-BR");
+    const old = notification({ id: "legacy", kind: "proposal_waiting", waiting: true });
+    const { waiting, days } = activitySections([...items, old], "all", NOW);
+    const brief = inboxBrief(waiting, days, 3, false);
+    expect(briefCounts(t, brief)).toBe("2 pendências · 1 atualização");
+    expect(brief.updates.map((n) => n.id)).toEqual(["today"]);
+    expect(brief.first?.id).toBe("question");
+    const question = notification({
+      id: "q",
+      waiting: true,
+      kind: "agent_question",
+      latest: { text: "Qual lista?" },
+      source: { label: "#avisos" },
+    });
+    expect(waitingRowWords(t, question, "pt-BR", "Ada", "Qual lista?", null)).toEqual({
+      title: "Qual lista?",
+      sub: "Ada · #avisos",
+      badge: "Resposta",
+      label: "Qual lista?, Ada · #avisos, Resposta",
+    });
+  });
+
   test("what waits is rows of the list: who asks, when it came, what and where; nothing is decided on them", () => {
     const screen = readFileSync(join(import.meta.dir, "../../src/features/activity/ActivityScreen.tsx"), "utf8");
     const start = screen.indexOf("function WaitingRow(");
@@ -83,20 +111,17 @@ describe("Atividade", () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const row = screen.slice(start, end);
-    // ADR 0218 §6: the list's own row, no card and no buttons. Who asks is the title; the request in words (the
-    // chat's, with how many wait on its card) and where it happened are the line under it.
+    // ADR 0218 §6. Decisions stay on the opened item.
     expect(row).toContain("<ListRow");
-    expect(row).toContain("title={wants?.title || name || title}");
+    expect(row).toContain("title={words.title}");
     expect(row).toContain('[wants?.action, onCard > 1 ? t("approval.all.waitingCount", { count: onCard }) : null]');
-    expect(row).toContain('const sub = [title, placeOf(n)].filter(Boolean).join(" · ");');
+    expect(row).toContain("sub={words.sub || null}");
     // When it came, never the time left (ADR 0273): nothing counts down, nothing turns amber near the deadline.
     expect(row).toContain("time={when.short(asked)}");
     for (const gone of ["timeLeft(", "timeWaiting", "URGENT_MS"])
       expect([gone, screen.includes(gone)]).toEqual([gone, false]);
     // The row reads whole to a screen reader: who, what and where.
-    expect(row).toContain(
-      'accessibilityLabel={[wants?.whole ?? name, wants ? placeOf(n) : sub].filter(Boolean).join(", ")}',
-    );
+    expect(row).toContain("accessibilityLabel={words.label}");
     // No request is approved or refused from the list.
     for (const gone of ["<Button", "<HoldButton", "decision="])
       expect([gone, row.includes(gone)]).toEqual([gone, false]);
@@ -105,19 +130,23 @@ describe("Atividade", () => {
     // A device's notice is decided on its own card, so it keeps it among the rows.
     expect(screen).toMatch(/isDeviceNotice\(n\.kind\) \? \([\s\S]*?<DeviceNoticeCard item=\{n\} first=\{i === 0\} \/>/);
     // How many wait is said once, on the section, not again in the filters' menu.
-    expect(screen).toContain('<SectionHeader title={t("mobile.home.waiting")} count={waitingCount} />');
+    expect(screen).toContain("count={waitingCount}");
     expect(screen).not.toContain("count: waitingCount");
   });
 
   test("a request and a question open on screens of their own; anything else opens where it happened", () => {
-    const screen = readFileSync(join(import.meta.dir, "../../src/features/activity/ActivityScreen.tsx"), "utf8");
-    // A question is answered on its screen, named by its notification; a request's link is its own screen already.
-    expect(screen).toContain(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: the screen's own template, read as source text
-      'card.kind === "question" && n.source.questionId ? (`/question/${n.id}` as AppHref) : notificationHref(n, ai);',
-    );
+    const ask = notification({
+      id: "n2",
+      kind: "agent_question",
+      waiting: true,
+      source: { questionId: "q1", channelId: "c1" },
+    });
+    expect(waitingHref(ask)).toBe("/question/n2");
+    expect(notificationHref(ask)).toBe("/chat/c1");
+    expect(waitingHref({ ...ask, source: { channelId: "c1" } })).toBe("/chat/c1");
+    expect(waitingHref({ ...ask, id: "bad/path" })).toBe("/chat/c1");
     const request = notification({ id: "n1", kind: "approval", waiting: true, source: { approvalId: "ap1" } });
-    expect(notificationHref(request)).toBe("/approval/ap1");
+    expect(waitingHref(request)).toBe("/approval/ap1");
     for (const route of ["(main,sheet)/question/[id].tsx", "approval/[id].tsx"])
       expect({ route, there: existsSync(join(import.meta.dir, "../../app/(app)", route)) }).toEqual({
         route,
@@ -131,7 +160,7 @@ describe("Atividade", () => {
   });
 
   test("the filters are the bar's menu, with what acts on the whole list; decided requests are their own list", async () => {
-    expect([...ACTIVITY_FILTERS]).toEqual(["all", "waiting", "mentions", "unread", "requests", "done"]);
+    expect([...ACTIVITY_FILTERS]).toEqual(["all", "waiting", "mentions", "unread", "requests", "proposals", "done"]);
     const screen = readFileSync(join(import.meta.dir, "../../src/features/activity/ActivityScreen.tsx"), "utf8");
     // One action in the bar: the system's menu on iOS, the app's sheet of the same items on Android. No pills.
     expect(screen).toContain("...ACTIVITY_FILTERS.map((f) => ({");
@@ -150,13 +179,13 @@ describe("Atividade", () => {
     for (const lng of ["pt-BR", "en"] as const) {
       const t = (await translator(lng)) as unknown as (key: string) => string;
       for (const f of ACTIVITY_FILTERS) {
-        const key = `notifications.filter.${f}`;
+        const key = inboxFilterKey(f);
         expect({ lng, key, said: t(key) !== key && t(key) !== "" }).toEqual({ lng, key, said: true });
       }
     }
     expect((await translator("en"))("notifications.filter.requests")).toBe("Decided requests");
     // The decided requests come from the approvals' list, newest first, each opening the request with how it ended.
-    expect(screen).toContain('const listFilter = filter === "requests" ? "all" : filter;');
+    expect(ACTIVITY_FILTERS.filter(isHistoryFilter)).toEqual(["requests", "proposals"]);
     const decided = screen.slice(screen.indexOf("function DecidedRequests("), screen.indexOf("function AllClear("));
     expect(decided).toContain('.filter((a) => a.status !== "pending")');
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the screen's own template, read as source text
@@ -166,6 +195,22 @@ describe("Atividade", () => {
     expect(decided).not.toContain("mobile.approval.status");
     // The notifications behind them stay where they were: the other filters sort them as before.
     expect(activitySections(items, "requests", NOW).waiting.map((n) => n.id)).toEqual(["question", "approval"]);
+  });
+
+  test("an improvements link selects the inbox filter and its history is newest activity first", async () => {
+    expect(activityFilter("proposals")).toBe("proposals");
+    expect(activityFilter("waiting")).toBe("waiting");
+    expect(activityFilter("unknown")).toBe("all");
+    expect(activityFilter(["proposals"])).toBe("all");
+    expect((await translator("pt-BR"))(inboxFilterKey("proposals"))).toBe("Melhorias dos agentes");
+    const rows = [
+      { id: "pending", createdAt: ago(3) },
+      { id: "stale", stale: true, createdAt: ago(2) },
+      { id: "reviewed", createdAt: ago(24), decidedAt: ago(2) },
+      { id: "undone", createdAt: ago(48), decidedAt: ago(12), undoneAt: ago(1) },
+    ] as Proposal[];
+    expect(improvementHistory(rows).map((p) => p.id)).toEqual(["undone", "reviewed", "pending"]);
+    expect(rows[0]?.id).toBe("pending");
   });
 
   test("the tab is the inbox, in name and in mark", () => {
@@ -254,7 +299,7 @@ describe("Atividade", () => {
     );
   });
 
-  test("an approval asked while nobody watched says who asked before the action", async () => {
+  test("an approval asked while nobody watched says who asked before the agent's why", async () => {
     const say = await sayer();
     const approval = (origin: AppNotification["latest"]["origin"]) =>
       subtitleOf(
@@ -267,11 +312,13 @@ describe("Atividade", () => {
         say,
       );
     expect(approval({ kind: "routine", routineId: "rt1", routineName: "Revisar PRs" })).toBe(
-      "Pedido pela rotina «Revisar PRs» enquanto ninguém acompanhava · Fazer merge do PR #42",
+      "Pedido pela rotina «Revisar PRs» enquanto ninguém acompanhava · Os testes passaram e a correção é pequena.",
     );
-    expect(approval({ kind: "unattended" })).toBe("Pedido enquanto ninguém acompanhava · Fazer merge do PR #42");
-    // A person was there: only the action.
-    expect(approval(undefined)).toBe("Fazer merge do PR #42");
+    expect(approval({ kind: "unattended" })).toBe(
+      "Pedido enquanto ninguém acompanhava · Os testes passaram e a correção é pequena.",
+    );
+    // A person was there: only the agent's why, never the server's title.
+    expect(approval(undefined)).toBe("Os testes passaram e a correção é pequena.");
   });
 });
 

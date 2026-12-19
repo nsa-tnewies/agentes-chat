@@ -43,19 +43,8 @@ async function open(state = seedState(), api = createFakeApi(state)) {
   await settle(8);
   return { state, api, services };
 }
-/** "Como trabalha" under the name: where, who thinks, the browser. */
+/** The overview's "Como trabalha": when it asks, who thinks, its computer, where it works, the browser. */
 const sentence = () => screen().getByRole("region", { name: "Como trabalha" });
-/** The "Pensa com" cell: what thinks (and its effort), and what pays (on the value's line in the fact sheet). */
-const brainCell = () => {
-  const cell = within(sentence()).getByRole("button", { name: "Mudar quem pensa" });
-  const value = cell.querySelector(".agp-cell__value")?.cloneNode(true) as HTMLElement | undefined;
-  value?.querySelector(".agp-cell__sub")?.remove();
-  return {
-    label: cell.querySelector("small")?.textContent,
-    value: value?.textContent,
-    sub: cell.querySelector(".agp-cell__sub")?.textContent,
-  };
-};
 /** A connected MacBook with Claude Code and Codex; its browser as given. */
 const pairMac = (api: ReturnType<typeof createFakeApi>, browser: boolean) =>
   fakeMachinesOf.get(api)?.pair({
@@ -85,6 +74,7 @@ function follow(api: ReturnType<typeof createFakeApi>, first: AgentBrain) {
         : {}),
       ...(input.account !== undefined ? { account: input.account } : {}),
       ...(input.effort !== undefined ? { effort: input.effort } : {}),
+      ...(input.contextTokens !== undefined ? { contextTokens: input.contextTokens } : {}),
       ...(input.speed !== undefined ? { speed: input.speed } : {}),
       ...(input.onlyOwner !== undefined ? { onlyOwner: input.onlyOwner } : {}),
     };
@@ -283,7 +273,24 @@ describe("Quem pensa: a coding plan's models", () => {
   });
 });
 
-describe("Quem pensa: Automático", () => {});
+describe("Quem pensa: Automático", () => {
+  test("an older 120K limit is visible and choosing Automático clears it explicitly", async () => {
+    const state = seedState();
+    const api = createFakeApi(state);
+    follow(api, fakeAgentBrain(ADA_ID, { brain: "model", contextTokens: 120_000 }));
+    await open(state, api);
+    const d = await brainDialog();
+    await toScreen(d, "Mais opções");
+    await toScreen(d, "Janela de contexto");
+    const field = within(within(d).getByRole("radiogroup", { name: "Janela de contexto" }));
+    expect(field.getByRole("radio", { name: "120K" }).getAttribute("aria-checked")).toBe("true");
+    expect(d.textContent).not.toContain("contextText.120000");
+    await click(field.getByRole("radio", { name: "Automático" }));
+    await done(d);
+    await settle(4);
+    expect(brainCalls(state)).toEqual([{ brain: "model", contextTokens: null }]);
+  });
+});
 
 describe("Velocidade (ADR 0149)", () => {
   async function onChatGpt(patch: Partial<AgentBrain> = {}, line?: Partial<NonNullable<Agent["brain"]>>) {
@@ -297,6 +304,7 @@ describe("Velocidade (ADR 0149)", () => {
     return open(state, api);
   }
   const speed = (d: HTMLElement) => within(d).queryByRole("radiogroup", { name: "Velocidade" });
+
   /** "Quem pensa", on "Mais opções" with Velocidade open. */
   const speedOpen = async () => {
     const d = await brainDialog();
@@ -321,7 +329,7 @@ describe("Velocidade (ADR 0149)", () => {
 
   test("no control on a model without it or on Claude; a saved Rápida stays saved, and nothing says it", async () => {
     const first = await onChatGpt({ effectiveModel: "gpt-5.5", model: "gpt-5.5", speed: "fast" });
-    expect(brainCell().value).not.toContain("Rápida");
+    expect(sentence().textContent).not.toContain("Rápida");
     let d = await brainDialog();
     await toScreen(d, "Mais opções");
     expect(lineOf(d, "Velocidade")).toBeUndefined();

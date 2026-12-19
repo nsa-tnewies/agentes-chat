@@ -19,9 +19,9 @@ import {
 } from "./follow-through";
 import { cutText, cutTextEnd } from "./format";
 import { type Judge, JudgeBudgetError, type JudgeQuestion } from "./judge";
-import { PLATFORM_CAP } from "./limits";
 import type { NoticeKind } from "./notices";
 import { notifyRunFailed } from "./notification-producers";
+import { isPlatformCapError } from "./platform-cap";
 import { ANSWER_NUDGE } from "./reply-policy";
 import { deliverNoticeToRun } from "./run-resume";
 import type { AgentRun } from "./runs";
@@ -226,7 +226,7 @@ export function findableNudge(means: string[], tried: string[]) {
 
 /** What a run reads, once, when it described what only a person can give instead of asking for it. */
 export const ASK_NUDGE =
-  "You need something only a person can give (a credential, a decision, a test, access). Ask them now with ask_user: one direct question, with choices if it is one of a few; but a sign-in, a QR code, a code or a captcha with browser_ask_person or desktop_ask_person once the page or app is at that step, a key or a password through request_secret, an approval only someone else can give through request_approval, a permission through request_permission. Do not end with a list of what's missing. If you need nothing from them to finish, end your turn without writing anything more: your reply above stands.";
+  "You need something only a person can give (a credential, a decision, a test, access). Ask them now with ask_user: one direct question, with choices if it is one of a few; but a sign-in, a QR code, a code or a captcha with browser_ask_person or desktop_ask_person once the page or app is at that step, a key or a password through request_secret, an approval only someone else can give through request_approval, a permission through request_permission. Do not end with a list of what's missing. A choice of taste or approach where you can recommend one is not a blocker: go on with the one you recommend and say which you chose and that they can ask for another. If you need nothing from them to finish, end your turn without writing anything more: your reply above stands.";
 
 /**
  * What a run reads, once, when its reply asks a person for a secret in the chat (ADR 0109 addendum): its reply is not
@@ -758,6 +758,11 @@ export interface TurnEnd {
   /** What is judged ("" skips the judgment: nothing to read, or an agents' DM run that owes no answer). */
   judged: string;
   mission: boolean;
+  /**
+   * Its questions go back through the agent that handed it the work (`asksThroughAsker`): as in an agents' DM, what
+   * it needs from a person goes out in its answer, never as a question card nobody reads.
+   */
+  relayed?: boolean;
   /** Files on its computer its reply cites to people (`localPathsCited`): it writes the reply again once, unposted. */
   localPaths?: string[];
   /** The run's own tools its reply names to a person (`toolsNamed`): it writes it again in plain words, once. */
@@ -880,10 +885,11 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
   try {
     verdict = await t.verdict();
   } catch (error) {
-    // Refused past the platform AI for the month, the check would end every turn as done: once per run, the agent
-    // checks itself instead. Any other failure (no Jev on this server, a judge down or slow) ends as done, or every
-    // reply there would wait one more turn.
-    if (canNudge && !t.state.uncheckedNudged && error instanceof Error && error.message === PLATFORM_CAP)
+    // Refused past the platform AI for the month (by Jev, or by the workspace's own key for its small model in Jev's
+    // place, ADR 0079 amendment of 2026-12-16), the check would end every turn as done: once per run, the agent checks
+    // itself instead. Any other failure (no Jev on this server, a judge down or slow) ends as done, or every reply there
+    // would wait one more turn.
+    if (canNudge && !t.state.uncheckedNudged && isPlatformCapError(error))
       return {
         outcome: "continue",
         rule: "untried",
@@ -897,9 +903,13 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
       };
     return { outcome: "done", rule: "judge_error", judgeError: true };
   }
-  // No person reads a routine's run or an agents' DM: what it lacks goes out in its report or its answer, and
-  // the controller of the run that reads it can ask.
-  if ((verdict === "ask" || verdict === "secret") && t.kind !== "conversation")
+  // No person reads a routine's run, an agents' DM or a handed task's conversation the person isn't in (`relayed`):
+  // what it lacks goes out in its report or its answer, and the controller of the run that reads it can ask. A relayed
+  // run's answer is posted to a person, so a secret still goes the secure way (its card goes where they are).
+  if (
+    (verdict === "ask" && (t.kind !== "conversation" || t.relayed)) ||
+    (verdict === "secret" && t.kind !== "conversation")
+  )
     return { outcome: "done", rule: "ask_elsewhere", verdict };
   // A secret asked in the chat is never posted nor made a question card: once told the secure way, then as it is.
   if (verdict === "secret")
@@ -931,7 +941,7 @@ async function answerTurnEnd(t: TurnEnd): Promise<TurnEndDecision> {
         verdict,
         nudge: t.kind === "agents_dm" ? FOLLOW_THROUGH_NUDGE_DM : FOLLOW_THROUGH_NUDGE,
       };
-    if (t.kind !== "conversation") return { outcome: "done", rule: "cap", verdict };
+    if (t.kind !== "conversation" || t.relayed) return { outcome: "done", rule: "cap", verdict };
     // Nothing brings it back: a person is asked what it needs instead.
   }
   // A question back after attempts that all worked ("which message has the audio?") waits for the answer. One after a

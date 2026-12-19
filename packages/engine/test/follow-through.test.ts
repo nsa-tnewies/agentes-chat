@@ -33,6 +33,7 @@ import {
   openPersonAgentDm,
   openTaskConversation,
   PLATFORM_CAP,
+  PlatformCapRefusedError,
   pendingReturns,
   postPersonMessage,
   RETURNS_BRIEF_HEADING,
@@ -929,6 +930,60 @@ describe("between agents (ADR 0095)", () => {
         "Passei a fila ao Ops; te digo quando ele terminar.\n\n[@ops, to whom @infra handed part of it]: Fila limpa.",
     });
   });
+  test("handed work whose agent isn't where the person asked comes back in the agents' DM, at its time", async () => {
+    f = await setup({
+      askAgent: true,
+      followUps: true,
+      judge,
+      reply: handing((request, call) =>
+        call === 1
+          ? {
+              chunks: ["O CI ainda roda."],
+              toolUses: [
+                { name: FOLLOW_UP_TOOL, input: { minutes: 30, note: "Check staging CI.", about: "ver o CI" } },
+              ],
+            }
+          : JSON.stringify(request.messages.at(-1)?.content).includes("tool_result")
+            ? { chunks: ["Volto quando o CI terminar."] }
+            : { chunks: ["Fila limpa."] },
+      ),
+    });
+    const fx = f;
+    const infra = await addAgent(fx, "Infra");
+    infraId = infra.id;
+    await ask(fx, "@dev pede ao infra para limpar a fila");
+    await drainOutbox(fx.db, fx.handlers);
+    const dm = await openAgentDm(fx.db, fx.org.id, fx.agent.id, infra.id);
+    const lines = (await fx.db.select().from(schema.messages)).filter(
+      (m) => (m.meta.notice as { kind?: string } | undefined)?.kind === "follow_up",
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.channelId).toBe(dm.id);
+    expect(lines[0]?.meta.notice).toMatchObject({ refs: { state: "pending" } });
+    const [job] = await fx.db.select().from(schema.outbox).where(eq(schema.outbox.kind, FOLLOW_UP_JOB));
+    await fx.db
+      .update(schema.outbox)
+      .set({ nextAttemptAt: new Date() })
+      .where(eq(schema.outbox.id, job?.id ?? ""));
+    await drainOutbox(fx.db, fx.handlers);
+    const woken = (await fx.db.select().from(schema.agentRuns).orderBy(schema.agentRuns.createdAt))
+      .filter((r) => r.agentId === infra.id)
+      .at(-1);
+    const [trigger] = await fx.db
+      .select()
+      .from(schema.messages)
+      .where(eq(schema.messages.id, woken?.triggerMessageId ?? ""));
+    expect(woken?.channelId).toBe(dm.id);
+    expect(trigger?.meta.notice).toMatchObject({ kind: "follow_up", refs: { wake: "1", followUpId: lines[0]?.id } });
+    // What it says then reaches the agent that handed it the work, in the person's conversation.
+    const heard = (await fx.db.select().from(schema.messages)).find(
+      (m) =>
+        (m.meta.notice as { kind?: string; refs?: { runId?: string } } | undefined)?.kind === "agent_note" &&
+        (m.meta.notice as { refs?: { runId?: string } }).refs?.runId === woken?.id,
+    );
+    expect(heard?.channelId).not.toBe(dm.id);
+    expect(heard?.meta.notice).toMatchObject({ from: "@infra", text: "Fila limpa." });
+  });
 });
 
 describe("returns, as the apps list them (ADR 0037, amended 2026-11-13)", () => {
@@ -1761,6 +1816,15 @@ describe("a turn end's reads and judgment", () => {
     const routine = await decideTurnEnd(turn({ kind: "routine", verdict: down }));
     expect(routine).toMatchObject({ outcome: "continue", rule: "untried", judgeError: true });
     expect(routine.nudge).not.toContain("Not posted yet");
+    // The workspace's own key refusing the small model in Jev's place is the cap too: once per run, never judge_error
+    // on every turn.
+    const refused = () => Promise.reject(new PlatformCapRefusedError("claude-haiku-5-5", "Model blocked by guardrail"));
+    const once = await decideTurnEnd(turn({ verdict: refused, evidence }));
+    expect(once).toMatchObject({ outcome: "continue", rule: "untried", judgeError: true });
+    expect(await decideTurnEnd(turn({ state: advance({ count: 0 }, once, 1), verdict: refused }))).toMatchObject({
+      outcome: "done",
+      rule: "judge_error",
+    });
     // Out of the turn end's wait (a slow judge), or no judge at all (no Jev key, no small model): done at once.
     expect(await decideTurnEnd(turn({ verdict: () => Promise.reject(new JudgeBudgetError()) }))).toMatchObject({
       outcome: "done",

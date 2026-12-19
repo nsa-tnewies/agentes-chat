@@ -59,11 +59,13 @@ describe("the screens before the app never leave anyone without a way on", () =>
       parts.indexOf("export function ErrorLine("),
     );
     expect(locked).not.toContain("numberOfLines");
+    // A long address wraps after its "@", never inside its domain.
+    expect(locked).toContain("{breaksAfterAt(email)}");
     // The mail's mark (a lock read as a password's), on a plate that shows on the dark page too.
     expect(locked).toContain('<LineIcon variant="subhead" name="mail"');
     expect(locked).toContain("backgroundColor: c.plate");
     const screen = flat("features/auth/InviteScreen.tsx");
-    expect(screen).toContain('<Text variant="body">{invitation.email}</Text>');
+    expect(screen).toContain('<Text variant="body">{breaksAfterAt(invitation.email)}</Text>');
   });
 
   test("the link's three steps keep one sky, each on its own screen", () => {

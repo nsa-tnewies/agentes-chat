@@ -243,6 +243,21 @@ test("back from a server's page without connecting: one notice offers the comput
   expect(asked).toMatchObject([{ serverUrl: "https://mcp.tickets.example.com/mcp", viaComputer: true }]);
 });
 
+test.each([
+  { orgId: "another-org", userId: "u-walter" },
+  { orgId: ORG_ID, userId: "another-user" },
+])("a package's retry stays with its workspace and sender (%j)", async (owner) => {
+  rememberSignIn({
+    serverUrl: "https://mcp.tickets.example.com/mcp",
+    name: "Tickets",
+    packageAccess: { ...owner, agentIds: ["a-luma"] },
+  });
+  await renderApp(`/org/${ORG_ID}/settings/connectors`, { api: createFakeApi(seedState({ connections: [] })) });
+  await settle(8);
+  expect(toasts()).not.toContain("Conectar pelo computador");
+  expect(takeUnfinishedSignIn("")).toBeNull();
+});
+
 test("a sign-in the server said ended (connected, or refused with why) offers nothing more", () => {
   for (const back of ["?connector_error=cancelled", "?connected=custom&outcome=connected"]) {
     rememberSignIn({ serverUrl: "https://mcp.tickets.example.com/mcp", name: "Tickets" });

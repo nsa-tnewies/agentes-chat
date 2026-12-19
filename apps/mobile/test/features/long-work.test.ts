@@ -49,7 +49,8 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
   test("every state, in pt-BR", async () => {
     const t = await translator("pt-BR");
     const live = workLine(t, work(), ctx);
-    expect(live.text).toBe("Em segundo plano · 12 min · próximo update em ~8 min");
+    // How long it has been at it, never when it says more next.
+    expect(live.text).toBe("Em segundo plano · 12 min");
     expect(live.update).toBe("Esquema lido; migrando as tabelas.");
     // Inside the thread its updates go to, they are the messages under it: the line doesn't repeat the last one.
     const inThread = workLine(t, work(), { ...ctx, inUpdatesThread: true });
@@ -64,6 +65,12 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
     expect(workLine(t, work({ state: "waiting_approval" }), ctx).text).toBe("Aguardando sua aprovação");
     expect(workLine(t, work({ state: "waiting_approval", requestedByUserId: "bia" }), ctx).text).toBe(
       "Aguardando aprovação",
+    );
+    // Asked of the agent's owner: the person who asked for the work only waits, as everyone else does.
+    const theirs = { state: "waiting_approval" as const, approval: { askedOf: ["bia"] } };
+    expect(workLine(t, work(theirs), ctx).text).toBe("Aguardando aprovação");
+    expect(workLine(t, work({ ...theirs, requestedByUserId: "bia" }), { ...ctx, meId: "bia" }).text).toBe(
+      "Aguardando sua aprovação",
     );
     expect(workLine(t, work({ state: "paused", pausedUntil: null }), ctx).text).toBe("Pausado no limite do plano");
     const done = workLine(t, work({ status: "done", state: null, finishedAt: ago(-26), resultMessageId: "r" }), ctx);
@@ -128,7 +135,7 @@ describe("the line under 'Vou cuidar disso' (phone and web share it)", () => {
   test("in English, and a long work's hours", async () => {
     const t = await translator("en");
     expect(workLine(t, work({ startedAt: ago(80) }), { ...ctx, locale: "en" }).text).toBe(
-      "In the background · 1 h 20 min · next update in about 8 min",
+      "In the background · 1 h 20 min",
     );
   });
 

@@ -1,17 +1,22 @@
 import { keys, useChannels, useDms } from "@agenteschat/client";
+import { inCallWords } from "@agenteschat/client/lib/call-card";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { useRealtime } from "@/providers/realtime";
-import { Button, type HeaderMenuItem, Text, useTheme, useToast } from "@/ui";
+import { Button, FacePile, type HeaderMenuItem, Text, useTheme, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { SPACE } from "@/ui/rhythm";
-import { useMeId, useOrgId } from "../shared/hooks";
-import { liveCallIn, offersCall, ringEventOf } from "./logic";
-import { callKeys, useCalls, useCallsAvailable, useLiveCalls } from "./queries";
+import { Face } from "../shared/Face";
+import { useDirectory, useMeId, useOrgId } from "../shared/hooks";
+import { inCall, liveCallIn, offersCall, ringEventOf, stripFaces } from "./logic";
+import { callKeys, useCallPresence, useCalls, useCallsAvailable, useLiveCalls } from "./queries";
+import { RecordingDotSaid } from "./RecordingMark";
+import { isCapturing, liveRecordingOf } from "./recording";
 import { callNow, joinCall, useCallSession } from "./session";
+import type { CallView } from "./types";
 
 /** Where a call happens, in words: a channel's name, or who a DM is with. */
 export function useCallPlace(channelId: string | undefined): string {
@@ -25,12 +30,23 @@ export function useCallPlace(channelId: string | undefined): string {
   return channel ? `#${channel.name}` : "";
 }
 
+/** "In a call" (or "In a call in #standup" where that channel is mine to see) for a profile; null when not in one. */
+export function useInCallText(kind: "person" | "agent", id: string): string | null {
+  const { t } = useTranslation();
+  const orgId = useOrgId();
+  const where = useCallPresence().get(`${kind}:${id}`);
+  const channels = useChannels(orgId);
+  if (!where) return null;
+  return inCallWords(t, where, channels.data?.find((c) => c.id === where.channelId)?.name);
+}
+
 /**
  * Starts the conversation's call or joins the one live there, then opens it. A server or workspace without calls
  * answers `call.unavailable`: said in the person's words, nothing else changes.
  */
 export function useStartCall() {
   const calls = useCalls();
+  const { connection } = useRealtime();
   const orgId = useOrgId();
   const meId = useMeId();
   const qc = useQueryClient();
@@ -51,14 +67,23 @@ export function useStartCall() {
         qc.setQueryData(callKeys.call(orgId, answer.call.id), answer.call);
         void qc.invalidateQueries({ queryKey: callKeys.live(orgId) });
         router.push(`/call/${answer.call.id}`);
-        await joinCall({ calls, orgId, callId: answer.call.id, channelId, meId, join: answer.join });
+        await joinCall({
+          calls,
+          orgId,
+          callId: answer.call.id,
+          channelId,
+          meId,
+          join: answer.join,
+          kind: answer.call.kind,
+          realtime: connection,
+        });
       } catch (error) {
         toast({ title: errorText(t, error, i18n.language), icon: "x" });
       } finally {
         setPending(false);
       }
     },
-    [calls, orgId, meId, qc, toast, t, i18n.language, pending],
+    [calls, orgId, meId, qc, toast, t, i18n.language, pending, connection],
   );
   return { start, pending };
 }
@@ -66,6 +91,7 @@ export function useStartCall() {
 /** A call that rings or is live and not joined yet: its room's token asked, then joined. */
 export function useJoinCall() {
   const calls = useCalls();
+  const { connection } = useRealtime();
   const orgId = useOrgId();
   const meId = useMeId();
   const toast = useToast();
@@ -77,14 +103,14 @@ export function useJoinCall() {
       setPending(true);
       try {
         const answer = await calls.token(orgId, callId);
-        await joinCall({ calls, orgId, callId, channelId, meId, join: answer });
+        await joinCall({ calls, orgId, callId, channelId, meId, join: answer, realtime: connection });
       } catch (error) {
         toast({ title: errorText(t, error, i18n.language), icon: "x" });
       } finally {
         setPending(false);
       }
     },
-    [calls, orgId, meId, toast, t, i18n.language, pending],
+    [calls, orgId, meId, toast, t, i18n.language, pending, connection],
   );
   return { join, pending };
 }
@@ -128,12 +154,18 @@ export function useCallStrip(channelId: string, enabled: boolean) {
   return useMemo(() => {
     if (!enabled || !available || !live) return null;
     const mine = session?.callId === live.id && session.status !== "ended";
-    const count = live.participants.filter((p) => p.state === "in").length;
+    const count = live.participants.filter(inCall).length;
     return (
       <View style={[styles.strip, { backgroundColor: colors.raised, borderColor: colors.line }]}>
-        <Text variant="subhead" numberOfLines={2} style={styles.stripWords}>
-          {t("mobile.phoneCall.liveHere", { count })}
-        </Text>
+        <View style={styles.stripWords}>
+          <View style={styles.stripLine}>
+            {isCapturing(liveRecordingOf(live)) ? <RecordingDotSaid /> : null}
+            <Text variant="subhead" numberOfLines={2} style={styles.stripText}>
+              {t("mobile.phoneCall.liveHere", { count })}
+            </Text>
+          </View>
+          <StripFaces call={live} />
+        </View>
         <Button
           variant="primary"
           size="sm"
@@ -144,6 +176,24 @@ export function useCallStrip(channelId: string, enabled: boolean) {
       </View>
     );
   }, [enabled, available, live, session, colors, t, pending, start, channelId]);
+}
+
+const FACE = 24;
+
+/** Who is in the call, overlapping as every group of faces does: the twin of the web call bar's faces. */
+function StripFaces({ call }: { call: CallView }) {
+  const { colors } = useTheme();
+  const dir = useDirectory();
+  const { shown, more } = stripFaces(call);
+  return (
+    <View accessible accessibilityLabel={shown.map((p) => dir.nameOf({ type: p.kind, id: p.id })).join(", ")}>
+      <FacePile size={FACE} ground={colors.raised} more={more}>
+        {shown.map((p) => (
+          <Face key={`${p.kind}:${p.id}`} who={{ type: p.kind, id: p.id }} size={FACE} live={false} />
+        ))}
+      </FacePile>
+    </View>
+  );
 }
 
 /**
@@ -181,5 +231,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE[2],
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  stripWords: { flex: 1, minWidth: 0 },
+  stripWords: { flex: 1, minWidth: 0, gap: SPACE[2] },
+  stripLine: { flexDirection: "row", alignItems: "center", gap: SPACE[2] },
+  stripText: { flex: 1, minWidth: 0 },
 });

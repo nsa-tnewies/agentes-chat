@@ -1,4 +1,5 @@
 import {
+  type Agent,
   APP_OAUTH_RETURN,
   type Connection,
   type ConnectOutcome,
@@ -28,10 +29,12 @@ import {
 import {
   type ConnectedItem,
   connectedItems,
+  connectionActs,
   itemName,
   orgAccessChange,
   outcomeText,
 } from "@agenteschat/client/lib/connected";
+import { whoCanUseText } from "@agenteschat/client/lib/connector-use";
 import { sameServer } from "@agenteschat/client/lib/custom-tools";
 import { cancelledReturn, knownErrorText, oauthReturnText } from "@agenteschat/client/lib/errors";
 import { can } from "@agenteschat/client/lib/permissions";
@@ -45,7 +48,7 @@ import { useOrg } from "@/providers/org";
 import { useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { useMyZone } from "../routines/hooks";
-import { useDirectory, useOrgId } from "../shared/hooks";
+import { useDirectory, useMeId, useOrgId } from "../shared/hooks";
 import { errorHaptic, successHaptic } from "../shared/parts";
 import { openComputerHandoff } from "./ComputerHandoff";
 import { useConnectHere } from "./connect-here";
@@ -79,8 +82,9 @@ export const openConnection = (id: string) => router.push(connectorsHref(`/${enc
 /** "Quem usa" of a connection, pushed over its screen. */
 export const openWho = (id: string) => router.push(connectorsHref("/who", { id }) as never);
 
-/** "Pick agents" of a connection, pushed over its "Who uses it". */
-export const openWhoPick = (id: string) => router.push(connectorsHref("/who-pick", { id }) as never);
+/** "Pick agents" of a connection, pushed over its "Who uses it"; `fresh`: connecting's last step. */
+export const openWhoPick = (id: string, fresh = false) =>
+  router.push(connectorsHref("/who-pick", { id, fresh: fresh ? "1" : undefined }) as never);
 
 /** "Conectar pelo endereço": `url`, an address already typed (the search's, a card's). */
 export const openAddress = (opts: { url?: string | undefined; personal?: boolean } = {}) =>
@@ -106,6 +110,9 @@ type FormExtra = { needs?: NeedsKey | undefined; problem?: string | undefined; a
 export function connectFormParams(target: ConnectTarget, extra: FormExtra = {}): Record<string, string | undefined> {
   return {
     def: target.def?.id,
+    initialAgentIds: target.initialAgentIds?.join(","),
+    packagePath: target.packagePath,
+    mcpUrl: target.mcpUrl,
     id: target.item?.id,
     mode: target.mode,
     account: target.account ? "1" : undefined,
@@ -128,6 +135,9 @@ export type ConnectEnd =
 
 /** Where a connect lands: a new sign-in for `item` that came back as another connection replaces its screen. */
 interface Landing {
+  /** A package defines its own routines. The Lodi card shows progress as each app connects. */
+  fromPackage?: boolean;
+  packagePath?: string | undefined;
   item?: ConnectedItem | undefined;
   /** The screen to follow it to; the connection's own screen replaces itself by default. */
   onMoved?: ((id: string) => void) | undefined;
@@ -154,13 +164,15 @@ export function useStartConnectRoutine() {
   agents.current = dir.agents;
   return async (
     item: ConnectedItem,
+    /** The agents that use it, picked on connecting's last step: the routine goes to one of them. */
+    using?: readonly string[],
   ): Promise<{ agent: string; agentId: string; name: string; later: boolean } | null> => {
     const routine = connectRoutineOf(item.def?.id);
     if (!routine) return null;
     try {
       const mine = await qc.fetchQuery(routinesQuery(api, orgId));
       if (connectRoutineMade(t, routine, mine)) return null;
-      const may = connectRoutineAgents(agents.current);
+      const may = connectRoutineAgents(using ? agents.current.filter((a) => using.includes(a.id)) : agents.current);
       const agent = may.find((a) => a.id === here.agentId) ?? suggestedAgent(may);
       const later = here.firstRunLater === true;
       const rule = connectRoutineRules(routine)[0];
@@ -179,37 +191,87 @@ export function useStartConnectRoutine() {
   };
 }
 
-/**
- * The end of a connect, said once: a new account starts the app's routine, then its notice says it connected and
- * what that means, with "Ajustar" to its screen. A new sign-in, or the same account again, says which (and, for
- * GitHub, what changed in the organizations it reaches); one that came back as another connection takes its screen.
- */
-export function useAnnounceConnected() {
-  const { t } = useTranslation();
-  const api = useApi();
-  const toast = useToast();
+/** The connection just made, as the lists read again on the way back have it: the account's own name, its tools. */
+function useJustConnected() {
   const qc = useQueryClient();
   const orgId = useOrgId();
   const catalog = useCatalog();
-  const startRoutine = useStartConnectRoutine();
-  // The first run stays where it is: no "Ajustar" away from it.
-  const stays = useConnectHere().firstRunLater === true;
-  return async (id: string, outcome: ConnectOutcome, landing: Landing = {}) => {
-    successHaptic();
-    // The lists were read again on the way back: the account's own name, its tools.
-    const now = connectedItems(
+  return (id: string) =>
+    connectedItems(
       qc.getQueryData<Connection[]>(keys.connections(orgId)) ?? [],
       qc.getQueryData<CustomServer[]>(keys.customServers(orgId)) ?? [],
       catalog.data?.connectors ?? [],
     ).find((i) => i.id === id);
+}
+
+/** Who uses a connection, as connecting's last step left it: the agents that have it, of how many could. */
+export interface Chosen {
+  agents: readonly Pick<Agent, "id" | "name">[];
+  total: number;
+}
+
+/**
+ * A new account's notice: the app's routine starts (with one of the agents that use it, when connecting asked), then
+ * it says it connected and who uses it, with "Ajustar" to its screen.
+ */
+export function useSayConnected() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const startRoutine = useStartConnectRoutine();
+  const justConnected = useJustConnected();
+  // The first run stays where it is: no "Ajustar" away from it.
+  const stays = useConnectHere().firstRunLater === true;
+  return async (id: string, landing: Landing = {}, chosen: Chosen | null = null) => {
+    const now = justConnected(id);
+    const routine =
+      now && !landing.fromPackage
+        ? await startRoutine(
+            now,
+            chosen?.agents.map((a) => a.id),
+          )
+        : null;
+    const who = chosen ? whoCanUseText(t, { names: chosen.agents.map((a) => a.name), total: chosen.total }) : undefined;
+    toast({
+      title: t("mobile.connectors.connectedTitle", { name: now ? itemName(t, now) : "" }),
+      ...(now ? { subtitle: connectedDetail(t, now, routine, who) } : {}),
+      ...(routine ? { agentId: routine.agentId } : {}),
+      ...(stays ? {} : { action: { label: t("connectorUse.adjust"), onPress: () => openConnection(id) } }),
+    });
+  };
+}
+
+/**
+ * The end of a connect, said once. A new team account the person may give agents asks who uses it first (`fresh` on
+ * "Pick agents", every agent checked as connecting left it), whose leaving says the rest; any other new account starts
+ * the app's routine, then its notice says it connected and what that means, with "Ajustar" to its screen. A new
+ * sign-in, or the same account again, says which (and, for GitHub, what changed in the organizations it reaches); one
+ * that came back as another connection takes its screen.
+ */
+export function useAnnounceConnected() {
+  const { t } = useTranslation();
+  const { org } = useOrg();
+  const api = useApi();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const orgId = useOrgId();
+  const me = useMeId() ?? "";
+  const here = useConnectHere();
+  const justConnected = useJustConnected();
+  const say = useSayConnected();
+  return async (id: string, outcome: ConnectOutcome, landing: Landing = {}) => {
+    successHaptic();
+    const now = justConnected(id);
     if (outcome === "connected") {
-      const routine = now ? await startRoutine(now) : null;
-      toast({
-        title: t("mobile.connectors.connectedTitle", { name: now ? itemName(t, now) : "" }),
-        ...(now ? { subtitle: connectedDetail(t, now, routine) } : {}),
-        ...(routine ? { agentId: routine.agentId } : {}),
-        ...(stays ? {} : { action: { label: t("connectorUse.adjust"), onPress: () => openConnection(id) } }),
-      });
+      const asks =
+        now &&
+        !landing.fromPackage &&
+        !here.firstRunLater &&
+        !here.agentId &&
+        !now.ownerUserId &&
+        connectionActs(now, me, can(org, "manage_connectors")).giveToAgents;
+      // Pushed once the screen that connected has gone back (it does so as this returns): over where it lands.
+      if (asks) setTimeout(() => openWhoPick(id, true), 0);
+      else await say(id, landing);
       return;
     }
     const said = now ? outcomeText(t, outcome, now) : t("mobile.connectors.connectedDone");
@@ -284,7 +346,7 @@ export function useConnectActions() {
   const handOff = (
     begun: OAuthStart,
     name: string,
-    to: { service?: string | undefined; address?: string | undefined },
+    to: { service?: string | undefined; address?: string | undefined; packagePath?: string | undefined },
     restart: () => Promise<ConnectEnd>,
   ): ConnectEnd | null => {
     if (begun.via !== "computer" || !begun.pendingId) return null;
@@ -294,6 +356,7 @@ export function useConnectActions() {
       name,
       ...(to.service ? { service: to.service } : {}),
       ...(to.address ? { address: to.address } : {}),
+      ...(to.packagePath ? { packagePath: to.packagePath } : {}),
       restart,
     });
     return { kind: "closed" };
@@ -346,6 +409,7 @@ export function useConnectActions() {
       apiKey?: string | undefined;
       connectionId?: string | undefined;
       headers?: RequestHeader[] | undefined;
+      initialAgentIds?: string[] | undefined;
       own: boolean;
       /** The catalog entry it is, for the link that opens it on a computer. */
       service?: string | undefined;
@@ -360,10 +424,13 @@ export function useConnectActions() {
         ...(input.label ? { label: input.label } : {}),
         ...(input.connectionId ? { connectionId: input.connectionId } : {}),
         ...(input.headers ? { headers: input.headers } : {}),
+        ...(input.initialAgentIds ? { initialAgentIds: input.initialAgentIds } : {}),
         ...(input.own ? { personal: true } : {}),
       });
       if (res.status === "oauth") {
-        const to = { service: input.service, address: input.serverUrl };
+        const to = input.initialAgentIds
+          ? { packagePath: landing.packagePath }
+          : { service: input.service, address: input.serverUrl };
         const again = () => byAddress(input, landing);
         return handOff(res, input.name, to, again) ?? (await signInWith(res.authorizeUrl, input.name, landing));
       }

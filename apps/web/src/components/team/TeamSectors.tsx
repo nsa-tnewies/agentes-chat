@@ -5,7 +5,7 @@ import { setDraftFor } from "@agenteschat/client/lib/drafts";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { can } from "@agenteschat/client/lib/permissions";
 import { sectorGap, sectorLineChanges, sectorReach, sectorSupervisor } from "@agenteschat/client/lib/team-views";
-import { AvatarStack, Button, Card, Icon, Select } from "@agenteschat/ui";
+import { AvatarStack, Button, Card, Icon, Select, Tip } from "@agenteschat/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import {
   type GroupDialogFor,
   GroupMenu,
   GroupNameDialog,
+  MergeGroupDialog,
   useAgentDrag,
 } from "@/components/AgentGroups";
 import { useOrg } from "@/components/org-context";
@@ -44,6 +45,7 @@ export function TeamSectors({ team, groups }: { team: Team; groups: AgentGroup[]
   const drag = useAgentDrag(groups);
   const [dialog, setDialog] = useState<GroupDialogFor | null>(null);
   const [deleting, setDeleting] = useState<AgentGroup | null>(null);
+  const [merging, setMerging] = useState<AgentGroup | null>(null);
   const agents = team.agents.filter((a) => !look.isLodi(a));
   const placed = new Set(groups.flatMap((g) => g.agentIds));
   const outside = agents.filter((a) => !placed.has(a.id));
@@ -82,6 +84,7 @@ export function TeamSectors({ team, groups }: { team: Team; groups: AgentGroup[]
               groups={groups}
               drag={drag}
               arranges={arranges}
+              onMerge={() => setMerging(g)}
               menu={
                 arranges && (
                   <GroupMenu
@@ -89,6 +92,7 @@ export function TeamSectors({ team, groups }: { team: Team; groups: AgentGroup[]
                     index={i}
                     count={groups.length}
                     onRename={() => setDialog({ mode: "rename", group: g })}
+                    onMerge={() => setMerging(g)}
                     onDelete={() => setDeleting(g)}
                   />
                 )
@@ -119,6 +123,7 @@ export function TeamSectors({ team, groups }: { team: Team; groups: AgentGroup[]
       )}
       {dialog && <GroupNameDialog purpose={dialog} onClose={() => setDialog(null)} />}
       {deleting && <DeleteGroupDialog group={deleting} onClose={() => setDeleting(null)} />}
+      {merging && <MergeGroupDialog group={merging} onClose={() => setMerging(null)} />}
     </section>
   );
 }
@@ -159,6 +164,7 @@ function SectorCard({
   groups,
   drag,
   arranges,
+  onMerge,
   menu,
 }: {
   group: AgentGroup;
@@ -166,6 +172,7 @@ function SectorCard({
   groups: AgentGroup[];
   drag: Drag;
   arranges: boolean;
+  onMerge: () => void;
   menu: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -177,6 +184,8 @@ function SectorCard({
   const routines = (useRoutines(org.id).data ?? []).filter((r) => r.active && group.agentIds.includes(r.agentId));
   const reach = sectorReach(group, team.agents);
   const gap = sectorGap(group);
+  // Two of one name, made before names were unique: said on the card, with the way to make them one.
+  const twin = groups.some((g) => g.id !== group.id && g.name.trim().toLowerCase() === group.name.trim().toLowerCase());
   const people = look.dir.members;
   const pick = (key: "leadUserId" | "backupUserId", value: string) => {
     const id = value === NOBODY ? null : value;
@@ -226,13 +235,31 @@ function SectorCard({
           <SectorMark group={group} size={32} />
         </span>
         <div className="ac-mediarow__head team-sector-card__title">
-          <h3>{group.name}</h3>
+          {/* What it lacks (a lead, a substitute): a dot by its name, the words on hover. */}
+          <div className="team-sector-card__name">
+            <h3>{group.name}</h3>
+            {gap && (
+              <Tip look="ac-msg__tip" tip={t(`team.sectors.gap.${gap}`)} tabIndex={0}>
+                <span className="team-sector-card__gap-dot" role="img" aria-label={t(`team.sectors.gap.${gap}`)} />
+              </Tip>
+            )}
+          </div>
         </div>
         {menu && <span className="ac-mediarow__end">{menu}</span>}
-        <span className="ac-mediarow__body muted">
-          {t("team.people", { count: reach.people.length })} · {t("team.agents", { count: reach.agents.length })}
-        </span>
       </header>
+      {twin && (
+        <p className="team-sector-card__twin small">
+          {t("team.sectors.sameName")}
+          {arranges && (
+            <>
+              {" "}
+              <Button variant="link" onClick={onMerge}>
+                {t("agentGroups.mergeAction")}
+              </Button>
+            </>
+          )}
+        </p>
+      )}
       <dl className="team-sector-card__rows">
         {/* Each in the label column: beside the lead, "Substitute" lost its select to the next line on a phone. */}
         <dt>{t("team.sectors.leadLabel")}</dt>
@@ -257,9 +284,7 @@ function SectorCard({
             <span className="team-who">
               <AvatarStack>
                 {reach.people.slice(0, 5).map((id) => (
-                  <span key={id} title={look.personName(id)}>
-                    <PersonAvatar id={id} name={look.personName(id)} size="xs" />
-                  </span>
+                  <PersonAvatar key={id} id={id} name={look.personName(id)} title={look.personName(id)} size="xs" />
                 ))}
               </AvatarStack>
               {reach.people.map((id) => look.personName(id)).join(", ")}
@@ -294,9 +319,9 @@ function SectorCard({
               {routines.slice(0, CARD_ROUTINES).map((r) => (
                 <li key={r.id} className="ac-iconline">
                   <Icon name="routines" size={14} />
-                  <span>
-                    {r.name} · {when(r)}
-                  </span>
+                  <Tip look="ac-msg__tip" tip={when(r)} tabIndex={0}>
+                    {r.name}
+                  </Tip>
                 </li>
               ))}
               {routines.length > CARD_ROUTINES && (
@@ -308,12 +333,6 @@ function SectorCard({
           )}
         </dd>
       </dl>
-      {gap && (
-        <p className="team-sector-card__gap ac-iconline">
-          <span className="team-sector-card__gap-dot" aria-hidden="true" />
-          {t(`team.sectors.gap.${gap}`)}
-        </p>
-      )}
     </Card>
   );
 }

@@ -94,13 +94,13 @@ export function mailChoices(providers: MailProviders | undefined): MailChoice[] 
   ];
 }
 
-export function MailIcon({ choice, size = "md" }: { choice: MailChoice; size?: "md" | "lg" | "line" }) {
+export function MailIcon({ choice, size = "md" }: { choice: MailChoice; size?: "sm" | "md" | "lg" | "line" }) {
   const { t } = useTranslation();
   if (choice === "other" && size === "line") return <Icon name="mail" size={14} />;
   if (choice === "other") {
     return (
       <span
-        className={`connector-icon${size === "lg" ? " connector-icon--lg" : ""} connector-icon--mono`}
+        className={`connector-icon${size === "md" ? "" : ` connector-icon--${size}`} connector-icon--mono`}
         aria-hidden="true"
       >
         <Icon name="mail" />
@@ -219,7 +219,7 @@ function OAuthStep({ provider, onClose }: { provider: "gmail" | "outlook"; onClo
         </p>
         <MailForWhom />
       </DialogBody>
-      <DialogFooter bar note={t("connectFlow.nothingYet")}>
+      <DialogFooter bar>
         <Button onClick={onClose}>{t("common.cancel")}</Button>
         <Button
           variant="primary"
@@ -409,12 +409,7 @@ export function ImapStep({
               onChange={(e) => setAddress(e.target.value)}
             />
           </Field>
-          <Field
-            label={t("mail.password")}
-            id="mail-password"
-            hint={{ name: t("common.about", { label: t("mail.password") }), text: t("mail.passwordHelp") }}
-            error={passwordError}
-          >
+          <Field label={t("mail.password")} id="mail-password" error={passwordError}>
             <Input
               type="password"
               autoComplete="off"
@@ -473,7 +468,7 @@ export function ImapStep({
           )}
         </DialogBody>
       </Locked>
-      <DialogFooter bar note={t("connectFlow.nothingYet")} busyNote={testing}>
+      <DialogFooter bar busyNote={testing}>
         <Button type="button" onClick={onClose}>
           {t("common.cancel")}
         </Button>
@@ -1028,7 +1023,6 @@ export function MailReconnectDialog({ account, onClose }: { account: MailAccount
             <Field
               label={t("mail.password")}
               id="mail-reconnect-password"
-              hint={{ name: t("common.about", { label: t("mail.password") }), text: t("mail.passwordHelp") }}
               error={touched && !password.trim() ? t("mail.passwordInvalid") : undefined}
             >
               <Input

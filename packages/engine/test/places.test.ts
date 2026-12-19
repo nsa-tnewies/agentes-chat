@@ -18,10 +18,14 @@ test("a place reads in the person's language, with its full link", () => {
     "Share it in [Configurações › Cofre](https://chat.example.com/org/org-1/settings/vault).",
   );
   expect(localizePlaces(`On your page, in ${place("agent_access")}.`, "pt-BR", to)).toBe(
-    "On your page, in [Ferramentas e acesso](https://chat.example.com/org/org-1/agents/agent-1?tab=access).",
+    "On your page, in [Aplicativos](https://chat.example.com/org/org-1/agents/agent-1?tab=access).",
   );
   const other = "[Settings › Vault](/settings/other) and [docs](/settings/vault)";
   expect(localizePlaces(other, "pt-BR", to)).toBe(other);
+});
+
+test("departments are managed on Team's own view, which the link opens", () => {
+  expect(localizePlaces(place("sectors"), "pt-BR", to)).toBe("[Equipe › Setores](/org/org-1/team?view=sectors)");
 });
 
 test("a place with no line of its own is named through the page that holds it", () => {

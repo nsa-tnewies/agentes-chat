@@ -22,6 +22,7 @@ const meta = {
         "pages/DashboardsPage.tsx",
         "pages/DashboardPage.tsx",
         "components/dashboards/parts.tsx",
+        "components/dashboards/DefaultDashboard.tsx",
         "components/dashboards/NewDashboardDialog.tsx",
         "components/dashboards/NewWidgetDialog.tsx",
         "components/dashboards/ShareDialog.tsx",
@@ -75,6 +76,7 @@ const prepareBoards = (api: ApiClient) => {
     owner: { kind: "person", id: "u-walter", name: "Walter" },
   });
   fake.addBoard({ id: "dash-mine", title: "My goals", audience: "private" });
+  fake.defaultDashboardId = BOARD;
   fake.addBoard({ id: "dash-empty", title: "Quarter plan", audience: "private" });
   WIDGETS.forEach(([title, kind, size], position) => {
     fake.addWidget(BOARD, {
@@ -110,6 +112,21 @@ export const NewDashboard: StoryObj = withBoards(`/org/${ORG_ID}/dashboards`, {
 /** A board with one of every widget kind. */
 export const Board: StoryObj = {
   ...withBoards(`/org/${ORG_ID}/dashboards/${BOARD}`, { prepare: prepareBoards }),
+  parameters: { layout: "fullscreen", covers: { route: "/org/$orgId/dashboards/$dashboardId" } },
+};
+
+/**
+ * A board while it is organized: Done is its header's main action, on the main action's own face (its hover and press
+ * are the kit's Button stories, "Toggles on, hovered and held").
+ */
+export const BoardOrganizing: StoryObj = {
+  ...withBoards(`/org/${ORG_ID}/dashboards/${BOARD}`, {
+    prepare: prepareBoards,
+    play: async () => {
+      await press("Organize");
+      await within(document.body).findByRole("button", { name: "Done" }, { timeout: 5000 });
+    },
+  }),
   parameters: { layout: "fullscreen", covers: { route: "/org/$orgId/dashboards/$dashboardId" } },
 };
 

@@ -16,6 +16,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar, AgentAvatar } from "@/components/AgentAvatar";
+import { useAppStore } from "@/components/app-store-context";
 import { useInviteDialog } from "@/components/invite/InviteDialog";
 import { NewChannelDialog } from "@/components/NewChannelDialog";
 import { goToTarget } from "@/components/NotificationOpen";
@@ -39,22 +40,8 @@ const PALETTE_RECENTS = 8;
  * options: its tabs, its settings and "Change AI model".
  */
 export function CommandMenu() {
-  const { t, i18n } = useTranslation();
-  const { org, me } = useOrg();
-  const dir = useDirectory(org.id);
-  const channels = useChannels(org.id);
-  const server = useAuthConfig().data;
-  // Code only where it has anything for me, as in the sidebar (ADR 0215 §12).
-  const code = offersCode(useOverview(org.id).data?.code, useSidebarItems(org.id).data);
-  const navigate = useNavigate();
-  const invite = useInviteDialog();
-  const newAgent = useNewAgent();
-  const theme = useTheme();
   const [creatingChannel, setCreatingChannel] = useState(false);
   const [open, setOpen] = useState(false);
-  // The wiki only when the palette is open (no request on every page).
-  const wiki = useWikiTree(org.id, open);
-  const recents = useRecents(org.id, open);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,6 +57,37 @@ export function CommandMenu() {
       window.removeEventListener("agentes:palette", onOpen);
     };
   }, []);
+
+  return (
+    <>
+      {creatingChannel && <NewChannelDialog open={creatingChannel} onOpenChange={setCreatingChannel} />}
+      {open && <CommandMenuOpen onOpenChange={setOpen} setCreatingChannel={setCreatingChannel} />}
+    </>
+  );
+}
+
+/** Mounted only while ⌘K is open so unread/channel/directory updates never rebuild palette items while closed. */
+function CommandMenuOpen({
+  onOpenChange,
+  setCreatingChannel,
+}: {
+  onOpenChange: (open: boolean) => void;
+  setCreatingChannel: (open: boolean) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { org, me } = useOrg();
+  const dir = useDirectory(org.id);
+  const channels = useChannels(org.id);
+  const server = useAuthConfig().data;
+  // Code only where it has anything for me, as in the sidebar (ADR 0215 §12).
+  const code = offersCode(useOverview(org.id).data?.code, useSidebarItems(org.id).data);
+  const navigate = useNavigate();
+  const invite = useInviteDialog();
+  const newAgent = useNewAgent();
+  const appStore = useAppStore();
+  const theme = useTheme();
+  const wiki = useWikiTree(org.id, true);
+  const recents = useRecents(org.id, true);
 
   const goTo = t("palette.goTo");
   const items = useMemo<PaletteItem[]>(() => {
@@ -132,7 +150,6 @@ export function CommandMenu() {
       { key: "home", to: "/org/$orgId/home", icon: "home", label: t("shell.home") },
       { key: "dashboards", to: "/org/$orgId/dashboards", icon: "chart", label: t("dashboards.title") },
       { key: "waiting", to: "/org/$orgId/notifications", icon: "inbox", label: t("shell.waiting") },
-      { key: "proposals", to: "/org/$orgId/proposals", icon: "bulb", label: t("shell.proposals") },
       { key: "issues", to: "/org/$orgId/issues", icon: "issues", label: t("shell.issues") },
       { key: "routines", to: "/org/$orgId/routines", icon: "routines", label: t("shell.routines") },
       { key: "task-manager", to: "/org/$orgId/task-manager", icon: "stageProgress", label: t("taskManager.title") },
@@ -178,6 +195,48 @@ export function CommandMenu() {
         mark: <Icon name="plus" size={16} />,
         onSelect: () => void navigate({ to: "/org/$orgId/wiki", params: { orgId }, search: { new: "" } }),
       });
+    // Before the agents' options: a section's name an agent's tab shares ("Aplicativos") finds the section first.
+    const settingsGroup = t("palette.settingsGroup");
+    for (const s of SETTINGS_SECTIONS) {
+      if (!s.allowed(org, server)) continue;
+      // Every section, by the name its settings list shows (a personal workspace's About you, ADR 0159), found by its
+      // usual name too, and by what it holds ("time zone", "key").
+      const label = t(settingsSectionNameKey(org, s.id));
+      const usual = t(`settings.section.${s.id}`);
+      list.push({
+        key: `s:${s.id}`,
+        group: settingsGroup,
+        label,
+        keywords: [
+          s.id,
+          label === usual ? "" : usual,
+          t("palette.settingsKeywords"),
+          t(`settings.sectionText.${s.id}`, { defaultValue: "" }),
+          s.id === "usage" ? t("palette.keysKeywords") : "",
+          s.id === "account" ? t("palette.accountKeywords") : "",
+          s.id === "vault" ? t("palette.vaultKeywords") : "",
+        ].join(" "),
+        mark: s.id === "account" ? <MyFace size="xs" /> : <Icon name={s.icon} size={16} />,
+        onSelect: () => void navigate({ to: "/org/$orgId/settings/$section", params: { orgId, section: s.id } }),
+      });
+    }
+    // The theme, changed right here (the one not in use now).
+    const themes: [ThemePreference, string][] = [
+      ["system", t("shell.themeSystem")],
+      ["light", t("shell.themeLight")],
+      ["dark", t("shell.themeDark")],
+    ];
+    for (const [value, name] of themes) {
+      if (value === theme.preference) continue;
+      list.push({
+        key: `th:${value}`,
+        group: settingsGroup,
+        label: t("palette.themeOption", { theme: name }),
+        keywords: [t("palette.themeKeywords"), t("palette.settingsKeywords")].join(" "),
+        mark: <Icon name="bulb" size={16} />,
+        onSelect: () => theme.setPreference(value),
+      });
+    }
     // Each agent's own options, only for a typed query ("ada model", "instructions").
     const agentsGroup = t("palette.agents");
     // A personal workspace's bar has fewer tabs (ADR 0159); "advanced" is where its sections land, not a place to name.
@@ -246,47 +305,6 @@ export function CommandMenu() {
         });
       }
     }
-    const settingsGroup = t("palette.settingsGroup");
-    for (const s of SETTINGS_SECTIONS) {
-      if (!s.allowed(org, server)) continue;
-      // Every section, by the name its settings list shows (a personal workspace's About you, ADR 0159), found by its
-      // usual name too, and by what it holds ("time zone", "key").
-      const label = t(settingsSectionNameKey(org, s.id));
-      const usual = t(`settings.section.${s.id}`);
-      list.push({
-        key: `s:${s.id}`,
-        group: settingsGroup,
-        label,
-        keywords: [
-          s.id,
-          label === usual ? "" : usual,
-          t("palette.settingsKeywords"),
-          t(`settings.sectionText.${s.id}`, { defaultValue: "" }),
-          s.id === "usage" ? t("palette.keysKeywords") : "",
-          s.id === "account" ? t("palette.accountKeywords") : "",
-          s.id === "vault" ? t("palette.vaultKeywords") : "",
-        ].join(" "),
-        mark: s.id === "account" ? <MyFace size="xs" /> : <Icon name={s.icon} size={16} />,
-        onSelect: () => void navigate({ to: "/org/$orgId/settings/$section", params: { orgId, section: s.id } }),
-      });
-    }
-    // The theme, changed right here (the one not in use now).
-    const themes: [ThemePreference, string][] = [
-      ["system", t("shell.themeSystem")],
-      ["light", t("shell.themeLight")],
-      ["dark", t("shell.themeDark")],
-    ];
-    for (const [value, name] of themes) {
-      if (value === theme.preference) continue;
-      list.push({
-        key: `th:${value}`,
-        group: settingsGroup,
-        label: t("palette.themeOption", { theme: name }),
-        keywords: [t("palette.themeKeywords"), t("palette.settingsKeywords")].join(" "),
-        mark: <Icon name="bulb" size={16} />,
-        onSelect: () => theme.setPreference(value),
-      });
-    }
     // Things to make: a channel, an agent.
     if (can(org, "create_channels"))
       list.push({
@@ -307,6 +325,16 @@ export function CommandMenu() {
         // One dialog for every way in (ADR 0164); outside the shell, the full form.
         onSelect: () =>
           newAgent ? newAgent.open() : void navigate({ to: "/org/$orgId/agents/new", params: { orgId } }),
+      });
+    // The app store over the page (ADR 0016 addendum of 2026-12-13): an app to find and connect.
+    if (appStore)
+      list.push({
+        key: "do:apps",
+        group: t("palette.actions"),
+        label: t("appStore.title"),
+        keywords: t("palette.appsKeywords"),
+        mark: <Icon name="apps" size={16} />,
+        onSelect: () => appStore(),
       });
     // Things to do, not places: the workspace's invite dialog (ADR 0090).
     if (invite && can(org, "invite_people"))
@@ -353,7 +381,9 @@ export function CommandMenu() {
     i18n.language,
     invite,
     newAgent,
+    appStore,
     theme,
+    setCreatingChannel,
   ]);
 
   // "Pedir a um agente": the agents I can talk to, with what was typed.
@@ -384,18 +414,15 @@ export function CommandMenu() {
   );
 
   return (
-    <>
-      <NewChannelDialog open={creatingChannel} onOpenChange={setCreatingChannel} />
-      <CommandPalette
-        open={open}
-        onOpenChange={setOpen}
-        items={items}
-        extra={extra}
-        label={t("palette.open")}
-        placeholder={t("palette.placeholder")}
-        listLabel={t("palette.results")}
-        emptyText={(q) => t("palette.empty", { q })}
-      />
-    </>
+    <CommandPalette
+      open
+      onOpenChange={onOpenChange}
+      items={items}
+      extra={extra}
+      label={t("palette.open")}
+      placeholder={t("palette.placeholder")}
+      listLabel={t("palette.results")}
+      emptyText={(q) => t("palette.empty", { q })}
+    />
   );
 }
