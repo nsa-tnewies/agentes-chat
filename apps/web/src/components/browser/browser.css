@@ -438,14 +438,16 @@ html:not([data-pointer]) .brw-key:focus-visible {
   color: var(--ink);
   font-weight: 600;
 }
+.brw-captcha__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
 
 /* ---------- the agent's browser in its card ---------- */
 .brw-ac {
   position: relative;
-  max-width: var(--msg-card-w);
-  border-radius: 18px;
-  background: var(--raised);
-  box-shadow: var(--e1), var(--top);
   overflow: hidden;
   animation: brw-grow-in 0.24s var(--out);
 }
@@ -599,7 +601,8 @@ html:not([data-pointer]) .brw-ac__tt:focus-visible {
 /* Concentric with the card: its 18 less the stage's 10. */
 .brw-ac__page {
   position: relative;
-  border-radius: 8px;
+  /* Concentric with the card (`--msg-card-r`) round the stage's 10px padding. */
+  border-radius: calc(var(--msg-card-r) - 10px);
   overflow: hidden;
   box-shadow: var(--e2);
   background: var(--site-paper);
@@ -830,6 +833,14 @@ html:not([data-pointer]) .brw-ac__stage[tabindex]:focus-visible {
 /* Handing back: "Deixar um recado" beside the row's title, quieter than its buttons. */
 .brw-ac__add {
   font-size: 13px;
+}
+/* The title and the note's link one group, on one baseline, wrapping together before the buttons go under them. */
+.brw-ac__say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
 }
 /* The note takes the title's place, and a line of its own where the row is narrow: the buttons stay together, ending
    the title's line or starting their own under it (`.ac-tailrow`). */
@@ -1483,9 +1494,12 @@ html:not([data-pointer]) .brw-trail__ext:focus-visible {
 /* The page always in view; the frame's top says where it is and what it does now (its steps on hover);
    Assumir, Parar and full screen show over the page on hover. In control, the frame turns graphite. */
 .brw-ac.brw-mf {
+  /* The message cards' width and corners (`.ac-msgcard`), its own colour: the frame's gradient, no hairline. Without
+     the width the page filled a wide window's column, the screen in it taller than the window. */
   max-width: var(--msg-card-w);
   padding: 0 5px 5px;
-  border-radius: 18px 18px 18px 6px;
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
   overflow: visible;
   box-shadow: none;
   background: linear-gradient(135deg, var(--mf-a), var(--mf-b));
@@ -1569,14 +1583,14 @@ html:not([data-pointer]) .brw-mf__now:focus-visible {
   background: var(--raised);
 }
 .brw-mf > .brw-mf__top + * {
-  border-top-left-radius: 13px;
-  border-top-right-radius: 13px;
+  border-top-left-radius: calc(var(--msg-card-r) - 5px);
+  border-top-right-radius: calc(var(--msg-card-r) - 5px);
   overflow: hidden;
 }
-/* Concentric with the frame (its radius minus the 5px inset): round bottom right, the cut corner bottom left. */
+/* Concentric with the frame (its radius minus the 5px inset), at both bottom corners. */
 .brw-mf > :last-child:not(.brw-mf__top) {
-  border-bottom-left-radius: 2px;
-  border-bottom-right-radius: 13px;
+  border-bottom-left-radius: calc(var(--msg-card-r) - 5px);
+  border-bottom-right-radius: calc(var(--msg-card-r) - 5px);
   overflow: hidden;
 }
 .brw-mf .brw-ac__stage {
@@ -1734,10 +1748,10 @@ html:not([data-pointer]) .brw-mf__now:focus-visible .brw-mf__hist {
 
 /* After the run: the frame closed into its top, a light band of the agent's color that opens to the steps. */
 /* The same size as the tools block under it ("Ver o que ele fez": .ac-tools), so the two bars line up. */
-.brw-ac.brw-trail.brw-mf-end,
-.brw-ac.brw-trail.brw-mf-end.is-open {
+.brw-ac.brw-trail.brw-mf-end {
   max-width: var(--msg-card-w);
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
+  border-radius: var(--msg-card-r);
+  border-start-start-radius: var(--msg-card-cut);
   background: color-mix(in srgb, var(--mf-a) 14%, var(--raised));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--mf-a) 25%, transparent);
 }
@@ -1793,7 +1807,7 @@ html:not([data-pointer]) .brw-mf-end__row:focus-visible {
 .brw-ac.brw-mf-end .brw-mf-end__log {
   margin: 0 5px 5px;
   border-top: 0;
-  border-radius: calc(var(--radius-item) - 5px) calc(var(--radius-item) - 5px) calc(var(--radius-item) - 5px) 2px;
+  border-radius: var(--radius-xs) var(--radius-xs) calc(var(--msg-card-r) - 5px) calc(var(--msg-card-r) - 5px);
   background: var(--raised);
 }
 

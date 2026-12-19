@@ -51,6 +51,25 @@ export const plainWords = (s: string) =>
     .trim();
 
 /**
+ * `text` without the lines that only say again what a card shows: a line that is one of `shown` (a question, its
+ * choices) as `plainWords` compares them, or that holds the first of them (the question) whole, as whole words (a
+ * question "Ok?" never takes a line saying "look").
+ */
+export function withoutShown(text: string, shown: readonly string[]): string {
+  const said = shown.map(plainWords).filter(Boolean);
+  const question = said[0] ? ` ${said[0]} ` : "";
+  return text
+    .split("\n")
+    .filter((line) => {
+      const words = plainWords(line);
+      return !words || !(said.includes(words) || (question && ` ${words} `.includes(question)));
+    })
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
  * A name as its spellings compare, for a first name said or typed another way: `plainWords`, a word's final "h"
  * dropped and doubled letters as one ("Deborah" and "Débora", "Anna" and "Ana" read the same).
  */
@@ -67,6 +86,15 @@ export const genderLine = (name: string) =>
   isFeminineName(name)
     ? `In languages with grammatical gender you are feminine ("a ${name}", "ela", "pronta").`
     : `In languages with grammatical gender you are masculine ("o ${name}", "ele", "pronto").`;
+
+/** "13 min ago", "2 h ago", "3 days ago". */
+export function ago(at: Date, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - at.getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
 
 /** "in 3 h", "in 2 days": how soon `at` comes, for the English the agents read. */
 export function fromNow(at: Date, now = Date.now()) {

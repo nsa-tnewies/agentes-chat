@@ -15,6 +15,7 @@ import { aheadPhase } from "@agenteschat/client/lib/approval-kind";
 import {
   type ApprovalChangeKind,
   type ApprovalWarning,
+  approvalDetail,
   approvalPlace,
   approvalWarning,
   whereOnCard,
@@ -30,7 +31,6 @@ import { fromServer, itemName } from "@agenteschat/client/lib/connected";
 import { nextLabel } from "@agenteschat/client/lib/format";
 import { connectorName } from "@agenteschat/client/lib/scopes";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
-import { actionTone } from "@agenteschat/ui/agent/engine";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -47,7 +47,7 @@ import { ConnectorIcon, IconTile } from "../connectors/ConnectorIcon";
 import { hasOwnMark } from "../connectors/logic";
 import { AgentFace } from "../shared/Face";
 import { useColors, useDirectory, useOrgId } from "../shared/hooks";
-import { agentLook, genderOf } from "../shared/logic";
+import { genderOf } from "../shared/logic";
 import { successHaptic } from "../shared/parts";
 import { ApprovalDecision } from "./ApprovalDecision";
 import { approvalRisk, approvalTable, approveAlwaysToast } from "./logic";
@@ -179,6 +179,33 @@ export function useApproveNow(a: Approval, onApproved?: () => void) {
 }
 
 /**
+ * "Aprovar sempre: <request>" on the ⋯ of a card of several (ADR 0273, addendum of 2026-12-16), as the web's: approves
+ * that request for good, then `also`, the card's others of its kind (`approveAlwaysKinds`), and says where to undo it.
+ * The card's other kinds keep waiting. `onApproved` with every id it approved, for the card's place.
+ */
+export function useApproveAlwaysWith(onApproved?: (ids: string[]) => void) {
+  const { t } = useTranslation();
+  const orgId = useOrgId();
+  const dir = useDirectory();
+  const toast = useToast();
+  const decide = useDecideApproval(orgId);
+  const others = useDecideApprovals(orgId);
+  const failed = () => toast({ title: t("mobile.app.failed"), icon: "x" });
+  const run = (a: Approval, also: string[]) => {
+    const name = dir.agentById.get(a.agentId)?.name ?? "";
+    // Not `mutate`'s own onSuccess: the decided event can take the card's foot away before the reply, and that
+    // callback would then never send `also`.
+    decide.mutateAsync({ id: a.id, decision: "approve", always: true }).then(() => {
+      successHaptic();
+      if (also.length > 0) others.mutate({ ids: also, decision: "approve" }, { onError: failed });
+      onApproved?.([a.id, ...also]);
+      toast({ ...approveAlwaysToast(t, name, alwaysRoutineName(t, a)), agentId: a.agentId });
+    }, failed);
+  };
+  return { run, pending: decide.isPending || others.isPending };
+}
+
+/**
  * "Recusar" from a card or the request's sheet: the system's alert asks once, with the reason as an optional
  * field and Recusar in red; Cancelar leaves everything as it was (no mode of the sheet). Where the platform's
  * alerts take no text (Android), the request's sheet opens on its refusing step instead. A firm tap when it goes
@@ -293,6 +320,10 @@ export function ApprovalMark({
 export function useApprovalWhere(a: Approval, title = ""): { card: string | null; marked: boolean; target: string } {
   const { t } = useTranslation();
   const source = useApprovalSource(a);
+  if (a.tool === "request_public_link") {
+    const detail = approvalDetail(a, { t, title });
+    return { card: detail, marked: false, target: detail };
+  }
   if (a.email) {
     const from = t("mobile.approval.fromMailbox", { from: a.email.from || a.email.mailbox });
     return { card: null, marked: false, target: from };
@@ -301,21 +332,21 @@ export function useApprovalWhere(a: Approval, title = ""): { card: string | null
   return { ...whereOnCard(place, title, source), target: place ?? source.name };
 }
 
-/** Each warning's mark: a revert's undo, what leaves the arrow out, the rest a flag. */
+/** Each warning's mark: a revert's undo, an arrow out, a computer for code, the rest a flag. */
 const WARNING_ICON: Record<ApprovalWarning, IconName> = {
   production: "flag",
   leaves: "out",
   noUndo: "flag",
   revert: "undo",
   unsent: "archive",
+  computer: "laptop",
 };
 
 /**
- * A request's one warning (`approvalWarning`, ADR 0273): its mark and its words, in amber for what can't be taken back
- * or goes to production, quiet otherwise; nothing when it has none. What leaves a personal workspace (ADR 0159) goes to
- * someone else, not out of a company. `large`: on the request's screen, a step up from the card's.
+ * A request's warning (`approvalWarning`, ADR 0273) on its sheet, its mark before it; never on the card in chat.
+ * What leaves a personal workspace (ADR 0159) goes to someone else.
  */
-export function ApprovalWarningLine({ approval: a, large = false }: { approval: Approval; large?: boolean }) {
+export function ApprovalWarningLine({ approval: a }: { approval: Approval }) {
   const { t } = useTranslation();
   const c = useColors();
   const personal = isPersonal(useOrg().org);
@@ -323,13 +354,13 @@ export function ApprovalWarningLine({ approval: a, large = false }: { approval: 
   if (!found) return null;
   const key = found.warning === "leaves" && personal ? "leavesPersonal" : found.warning;
   const color = found.tone === "warn" ? c.amberInk : c.muted;
-  const variant = large ? "subhead" : "footnote";
+  const words = t(`approval.warning.${key}`);
   return (
     // Its mark on the words' first line, also when they wrap.
     <View style={styles.warning}>
-      <LineIcon variant={variant} name={WARNING_ICON[found.warning]} size={large ? 16 : 15} color={color} />
-      <Text variant={variant} style={[styles.grow, { color }]}>
-        {t(`approval.warning.${key}`)}
+      <LineIcon variant="subhead" name={WARNING_ICON[found.warning]} size={16} color={color} />
+      <Text variant="subhead" style={[styles.grow, { color }]}>
+        {words}
       </Text>
     </View>
   );
@@ -644,7 +675,7 @@ export function HeldLine({ approval: a, waitsOn }: { approval: Approval; waitsOn
 /**
  * "Aprovar todos" / "Recusar todos" per agent over what waits on you, as the web's inbox: one row for each agent with
  * two or more requests you may decide (`approveAllByAgent`), deciding exactly those. Held when any is high risk. The
- * request cards' decision (`tint`): Approve in the agent's color, then Refuse as its words, each as wide as its words.
+ * decision of a request's screen: Approve, the kit's ink, and Refuse beside it, each as wide as its words.
  */
 export function ApproveAllByAgent() {
   const { t } = useTranslation();
@@ -692,7 +723,6 @@ export function ApproveAllByAgent() {
               onApprove={() => go(g.ids, "approve")}
               onRefuse={() => go(g.ids, "refuse")}
               disabled={decide.isPending}
-              tint={actionTone(agentLook(dir.agentById.get(g.agentId)).color)}
             />
           </View>
         );

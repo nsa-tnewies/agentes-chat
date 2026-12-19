@@ -16,6 +16,7 @@ import {
   GROK_WINDOWS_PROTOCOL,
   isBrainEffort,
   isBrainSpeed,
+  isContextTokens,
   OPENCODE_ACP_PROTOCOL,
   OPENCODE_PROTOCOL,
   type OwnPlanUsage,
@@ -38,11 +39,12 @@ import {
 } from "@agenteschat/db";
 import {
   AUTO_MODEL,
-  type ContextLimit,
   catalogModelOf,
   contextWindowOf,
   isAutoModel,
   isContextLimit,
+  isImageModel,
+  looksLikeImageModel,
   MODEL_CATALOG,
   makerOfModel,
   modelProvider,
@@ -70,13 +72,7 @@ import {
   speedFits,
 } from "@agenteschat/providers/plans";
 import { type Agent, getAgent, rememberAgentSetup, setupOfAgent } from "./agents";
-import {
-  accountAudienceAllows,
-  accountPermissionsOf,
-  accountPersonOf,
-  accountServes,
-  accountsServing,
-} from "./ai-accounts/serves";
+import { accountServes, accountsServing } from "./ai-accounts/serves";
 import {
   type AgentAudience,
   answersOthers,
@@ -93,7 +89,7 @@ import { BRAIN_NAMES, type BrainKind, brainRunsOn, type ComputerBrainKind, isCom
 import { caches } from "./cache";
 import { fetchesCli } from "./cli-fetch";
 import { defaultCredentials, modelInfoFor, providerKeyOf } from "./credentials";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
+import { ConflictError, ForbiddenError, isForeignKeyViolation, NotFoundError, ValidationError } from "./errors";
 import {
   accountDisplayName,
   accountNameColumns,
@@ -490,6 +486,15 @@ export function normalizeBrainModel(
   if (kind === "model") {
     throw new ValidationError("The API brain uses the agent's model", "brain.invalid_model");
   }
+  // Image models never think (ADR 0197): a run on one fails its first turn every time. Before the stored check, so a
+  // save that repeats one doesn't keep it.
+  if (isImageModel(v) || looksLikeImageModel(v) || /nano-?banana/i.test(v)) {
+    throw new ValidationError(
+      `${v} is an image model: an agent thinks with a chat model and makes pictures with generate_image (the workspace's image AI) or its CLI's own image tool. Leave its model on auto.`,
+      "brain.invalid_model",
+      { brain: kind, model: v },
+    );
+  }
   // The apps send the model with every save, and a plan's list may have dropped it since: repeating it is no new choice.
   if (v === stored) return v;
   // "Automático": each run picks the tier (`auto-model.ts`).
@@ -789,8 +794,8 @@ export interface AgentBrainView {
   effort: BrainEffortSetting | null;
   /** How fast it answers in conversations (ADR 0149): kept whatever it thinks with, applied only where it fits. */
   speed: BrainSpeed;
-  /** The most context it reads, in tokens (`CONTEXT_LIMITS`, any brain); null = its model's window. */
-  contextTokens: ContextLimit | null;
+  /** Include a previously stored non-preset limit so it can be seen and cleared. New choices use CONTEXT_LIMITS. */
+  contextTokens: number | null;
   /**
    * The accounts on its computer it may think with, both kinds ([] without a computer): its owner's, every one that
    * serves the whole workspace (ADR 0059 §3), and the one it thinks with; emails only of the caller's own.
@@ -831,6 +836,11 @@ export interface AgentBrainView {
    * it chosen even when it isn't the default; null with none (the server's own key may serve) or on a plan.
    */
   keyId?: string | null;
+  /**
+   * On the API: the agent's stored model (`auto`, a catalog id, or `custom:<credentialId>:<model>`), so the picker
+   * shows it chosen when reopened; null on a plan or for the right hand's personal view.
+   */
+  apiModel?: string | null;
 }
 
 /** The account part of the brain view. */
@@ -991,6 +1001,7 @@ function view(
     brain,
     model: brain === "model" ? null : agent.brainModel,
     effectiveModel: brain === "model" ? null : (agent.brainModel ?? defaultBrainModel(brain)),
+    apiModel: brain === "model" ? agent.model : null,
     fallback: false,
     extraUsage: paysExtraUsage(agent, userId),
     computer: machine
@@ -1003,7 +1014,7 @@ function view(
     accountPinned: agent.brainAccountPinned,
     effort: isBrainEffortSetting(agent.brainEffort) ? agent.brainEffort : null,
     speed: isBrainSpeed(agent.brainSpeed) ? agent.brainSpeed : "standard",
-    contextTokens: isContextLimit(agent.contextTokens) ? agent.contextTokens : null,
+    contextTokens: isContextTokens(agent.contextTokens) ? agent.contextTokens : null,
     ...listed,
     // The right hand keeps its audience: the switch says whether other people's DMs think with the plan. Any other
     // agent answers only its owner when it does itself, or when its plan's "Atender todos" does.
@@ -1025,15 +1036,6 @@ function view(
     autonomy: agentMissionApproval(agent),
     ...(isRightHand(agent) ? { scope: "workspace" as const } : {}),
   };
-}
-
-/** Postgres `foreign_key_violation`, as the driver raises it or wrapped by Drizzle (`cause`). */
-function isForeignKeyViolation(error: unknown): boolean {
-  for (let e: unknown = error, depth = 0; e && typeof e === "object" && depth < 3; depth++) {
-    if ((e as { code?: unknown }).code === "23503") return true;
-    e = (e as { cause?: unknown }).cause;
-  }
-  return false;
 }
 
 /**
@@ -1145,6 +1147,7 @@ async function personalView(db: Database, userId: string, orgId: string, agent: 
   ]);
   return {
     ...view(mine, machine, [], accounts, userId),
+    apiModel: null,
     scope: "mine",
     workspaceAi: fallback,
     // It serves the caller alone: their own computer's sign-in too, as for any agent they own.
@@ -2204,9 +2207,8 @@ export interface AgentBrainSummary {
   /** An API brain on Automático: the maker its models come from (`agentBrainLines`), whose logo the app shows. */
   maker?: string;
   /**
-   * Its plan's "Atender todos" leaves the viewer out (`replyAllowsSql`), so the apps say so before they send: whose
-   * plan it is (null: nobody's), and whether the viewer may open it to everyone (`canReplyAll`: the plan's owner or an
-   * administrator; only then its `accountId`).
+   * Never set: a plan whose "Atender todos" leaves the viewer out no longer keeps them from writing, since their run
+   * thinks on their own plan or asks the plan's owner (`insertPlanAsk`). Kept in the shape the apps read.
    */
   planOwnerOnly?: { ownerUserId: string | null; canOpen: boolean; accountId?: string };
 }
@@ -2283,15 +2285,6 @@ export async function agentBrainSummaries(
             ...accountNameColumns,
             usage: schema.machineAccounts.usage,
             createdBy: schema.machineAccounts.createdBy,
-            manageMode: schema.machineAccounts.manageMode,
-            manageUserIds: schema.machineAccounts.manageUserIds,
-            manageRoleIds: schema.machineAccounts.manageRoleIds,
-            useMode: schema.machineAccounts.useMode,
-            useUserIds: schema.machineAccounts.useUserIds,
-            useRoleIds: schema.machineAccounts.useRoleIds,
-            replyMode: schema.machineAccounts.replyMode,
-            replyUserIds: schema.machineAccounts.replyUserIds,
-            replyRoleIds: schema.machineAccounts.replyRoleIds,
           })
           .from(schema.machineAccounts)
           .where(and(eq(schema.machineAccounts.orgId, orgId), inArray(schema.machineAccounts.id, accountIds)))
@@ -2300,7 +2293,6 @@ export async function agentBrainSummaries(
   const live = new Map(machines.filter((m) => !m.deletedAt).map((m) => [m.id, m]));
   const accountById = new Map(accounts.map((r) => [r.id, r]));
   const reads = membership !== null && !readRefusal(membership.standing);
-  const person = membership ? accountPersonOf(viewerId, membership) : null;
   for (const given of agents) {
     const a = { ...given, ownerRoleId: given.ownerRoleId ?? null };
     const kind = brainOf(a.brain);
@@ -2327,13 +2319,6 @@ export async function agentBrainSummaries(
           usage: usageFor(row.usage ?? undefined, row.createdBy === viewerId),
         }
       : own;
-    const keptOut =
-      row &&
-      person &&
-      !isRightHand(a) &&
-      !ownsAgent(a, viewerId, person.roleIds) &&
-      !accountAudienceAllows(accountPermissionsOf(row).reply, person);
-    const canOpen = Boolean(person && (row?.createdBy === viewerId || person.admin));
     out.set(a.id, {
       kind,
       model: brainModelLabel(kind, a.brainModel, provider, machine),
@@ -2345,9 +2330,6 @@ export async function agentBrainSummaries(
       !isRightHand(a) &&
       speedFits({ kind, provider: row?.provider, model: a.brainModel })
         ? { speed: "fast" as const }
-        : {}),
-      ...(keptOut
-        ? { planOwnerOnly: { ownerUserId: row.createdBy, canOpen, ...(canOpen ? { accountId: row.id } : {}) } }
         : {}),
     });
   }

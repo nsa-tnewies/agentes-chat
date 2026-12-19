@@ -110,3 +110,47 @@ Connecting a service took three steps (how to sign in and for whom, what it does
 - **Disconnecting** names the agents that lose it, their faces first. Their grants still go with the connection (`dropConnection`): connecting again gives every agent the first connection's grants, not the ones they had.
 
 The phone follows the same rules on its own screens (ADR 0035).
+
+## Addendum (2026-12-13): one name, Apps; the app store is a dialog
+
+The same thing had three names on screen: "Conectores" in the sidebar and the agent's page, "Conectores e MCPs" in Settings, "loja" and "serviço" in the catalog. People read them as three places. The product now says one word per thing, in every language and on every app:
+
+- **An app** is what a workspace connects: a service (Gmail, GitHub, Notion), a server by its address (MCP), a mailbox, a database, a plugin. The verb stays "conectar". "Conector" leaves the product's words, except where they describe Claude's or ChatGPT's own screens, which call it that. The code keeps `connector` (tables, routes, keys): a rename there would move every migration and client for no reader's gain.
+- **Aplicativos** (Apps) is the Settings section with what is connected, `settings/connectors`, formerly "Conectores e MCPs". Help pages and every `Settings › Apps` path say its name. Wherever it is a place to go (Settings' list, the command menu, the workspace menu, the phone's Settings) it wears the store's icon, three apps and a plus: one icon for apps.
+- **Loja de apps** (the app store) is where an app is found and connected: a dialog over whatever page is open, never a page of its own. A team's sidebar has it as an icon in its tool column (three apps and a plus), always right above More (⋯), where no choice of tools moves it; a personal workspace's sidebar (ADR 0159), which has no such column, has a row for it right below the inbox. "Adicionar app", the agent's page, the welcome, routines' templates and the command menu open it too. Inside, "Gerenciar aplicativos" leads to Settings › Apps. The dialog is a provider over the workspace (`AppStoreProvider`, `apps/web/src/components/app-store-context.tsx`), opened by `useAppStore()` or by a link with `?apps=store` (`&app=` a service, `&address=` a server), which also brings someone back to it from a service's sign-in page (`?apps=back`, `appStoreReturn`): the provider reads the marker and removes it. `/connectors` stays as an address that forwards there.
+- **The phone** has the same two: Aplicativos (`/connectors`, what is connected, with a row to the store) and the Loja de apps (`/connectors/store`, the catalog with its search, featured apps and shelves, and "Gerenciar aplicativos" unless it was opened from Aplicativos). The iPhone's places menu lists the store right after the inbox (`SHEET_SECTIONS`' `store`), with its icon (`square.grid.2x2`, the kit's `apps` on iOS), Android lands on it pushed over the tabs (`sectionLanding`), and You › Work has its row.
+
+In Portuguese "Aplicativos" is also the Mac's Applications folder: the words check for one system's phrases (`packages/i18n/test/setups.ts`) reads the folder only where it is dragged to or named a folder.
+
+## Addendum (2026-12-17): the store's search suggests and ranks
+
+The store's search was its own row across the whole dialog, over the categories and the page, and it matched only the
+exact letters typed, anywhere in a service's English text: "automacao" found nothing for "Automação", "gihtub" nothing,
+"banco de dados" nothing for a database, "twitter" nothing for X, and every match came in the catalog's order.
+
+- **Where it is.** On top of the list of categories, as wide as that list (the kit's `DialogSections` takes a `search`;
+  on a phone the search is over the sections, which slide under it). The dialog's head has only its title, Manage apps
+  and its ×.
+- **It suggests as it is typed** (the kit's `SearchSuggest`, a combobox with `aria-activedescendant`, the focus kept in
+  the field): under the field, the six services that match best (the mark, the name with the typed part heavier, its
+  category or its state at the end), then up to two categories, each group under its heading when both show, and a last
+  row "See all N results". Down and Up move through the rows; Enter takes the row in focus, a service opening its page
+  and a category its shelf (the search left); Enter with no row in focus, or the last row, shows every result as the
+  page, best first, under how many there are and for what. Typing alone leaves the page as it was. A typed server
+  address is offered first as connecting by it; nothing found says so, with connecting by address under it. A service
+  coming soon is shown but can't be taken. Esc closes the suggestions, then leaves the search, then the store.
+- **One ranking for the web and the phone** (`rankStore` in `packages/client/src/lib/store-search.ts`). A service is
+  read as its name, the names it goes by (its key, the brands' short and old names in `storeAliases`: gh, gcal, twitter,
+  zap, crm, postgres, seo…, which no language translates), its category, what it does, and lighter words (what agents
+  can do there, its tools, its English description), all in the person's language. Accents and case are folded, the
+  words count in any order, a plural or a longer form counts, a slip of the keys counts in a name of four letters or
+  more (two in one of eight or more) and in a long word of what it does, words that only join others ("de", "for") are
+  left out unless it is the one still being typed, and a long query may miss a word or two. A word is found at the
+  start of another, inside one only from four letters ("git" is not in "DigitalOcean"), and a brand's name run
+  together by either part ("pay" finds AbacatePay). The name weighs most, then the other names, the category, what it
+  does and the lighter words; what opens comes before what is coming soon, unless its whole name is what was typed, as
+  on the store's shelves, and the catalog's order breaks ties. Chinese, Japanese and Korean words are found inside a
+  run. Mailboxes, the database and plugins (`pluginSearchDoc`) are read the same way.
+
+The phone's store ranks its search with the same function, services and plugins in one list; its search stays the
+system's field, so it has no suggestions under it: its results are the page as soon as something is typed.

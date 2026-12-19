@@ -1,8 +1,11 @@
-import { isMediaKind, useAiStatus, useApi, useCodeSession } from "@agenteschat/client";
+import { isMediaKind, type Message, useAiStatus, useApi, useCodeSession } from "@agenteschat/client";
+import { dockRequestsOf } from "@agenteschat/client/lib/chat-look";
 import { workIsOver } from "@agenteschat/client/lib/long-work";
 import { pinsIn } from "@agenteschat/client/lib/pins";
 import { CodeConversation } from "@agenteschat/client/lib/work-context";
 import type { LegendListRef } from "@legendapp/list/react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import {
   type ComponentRef,
@@ -24,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { markChatOpening, markChatOpeningAfter, noteChatScreen, PERF_BENCH } from "@/lib/perf-bench";
 import { holdOpenConversation } from "@/lib/push";
 import { hydrateSavedChat } from "@/lib/snapshot";
+import { useOrg } from "@/providers/org";
 import { usePush } from "@/providers/push";
 import { useToast } from "@/ui";
 import { COMPOSER_FIELD, createComposerFloat } from "@/ui/Composer";
@@ -34,6 +38,7 @@ import { AgentSetupIntro } from "../agents/setup/SetupCard";
 import { OpenHandoffProvider } from "../browser/open";
 import { useCallStrip } from "../calls/entry";
 import { CodePlanCard } from "../coding/PlanCard";
+import { messageTalkFile, openFileTalkOf } from "../live-files/talk/hooks";
 import { MissionCardView } from "../missions/cards";
 import { isOpenMission } from "../missions/logic";
 import { RightHandIntro } from "../right-hand/Intro";
@@ -72,11 +77,11 @@ import { useChatSend } from "./screen/useChatSend";
 import { useConversationActions } from "./screen/useConversationActions";
 import { useFollowEnd } from "./screen/useFollowEnd";
 import { useKeepPlace } from "./screen/useKeepPlace";
-import { nameDropOf, TOP_EDGE_REACH } from "./screen/who-logic";
+import { headerFade, LIST_TOP_GAP, nameDropOf } from "./screen/who-logic";
 import { HereReturns, type WorkLine } from "./screen/work-line";
 import { afterLayout } from "./scroll";
-import { createSelecting } from "./selecting";
 import { ThreadLanding, useMarkThreadOpen } from "./thread-open";
+import { withOpacity } from "./turn";
 
 /** How far from its end a list that follows it may rest (rounding) before it is taken there. */
 const END_SLACK = 2;
@@ -216,7 +221,9 @@ function Chat({
   const when = useWhen();
   // The requests waiting here and which messages are on screen: the line above the composer says when one
   // waits out of view (waiting beats working).
-  const [asks] = useState(() => new AskStore());
+  // They dock over the composer (`AskDock`), none ever out of view, unless the person keeps them in their messages.
+  const dockOn = dockRequestsOf(useOrg().org?.chatPrefs);
+  const asks = useMemo(() => new AskStore(dockOn), [dockOn]);
   const awayAsk = useAwayAsk(asks);
 
   const data = useChatData({ channelId, threadId, orgId, meId, api, dir });
@@ -358,6 +365,7 @@ function Chat({
     unseen,
     waitingFirst,
     waitingHere,
+    approvalsAway,
     markTouched,
   } = follow;
   const { freeze, leavePlace, placeNow, stickers, takeOver } = useKeepPlace({ sheet, follow });
@@ -376,7 +384,7 @@ function Chat({
     longFromField,
     mentionCard,
     onRecording,
-    onReply,
+    onReply: quoteReply,
     onResend,
     onRetry,
     onDiscard,
@@ -414,6 +422,16 @@ function Chat({
     leavePlace,
     data,
   });
+  // "Responder" on a message whose talk is its file's comments opens them, never a quote beside them (ADR 0199).
+  const qc = useQueryClient();
+  const onReply = useCallback(
+    (m: Message) => {
+      const file = isThread ? null : messageTalkFile(qc, orgId, m);
+      if (!file) return quoteReply(m);
+      openFileTalkOf(api, qc, orgId, file).catch(() => toast({ title: t("mobile.app.failed"), icon: "x" }));
+    },
+    [isThread, qc, orgId, api, quoteReply, toast, t],
+  );
   // A call on in this DM or voice channel (ADR 0297): over the composer, who is in it and Join.
   const callStrip = useCallStrip(
     channelId,
@@ -434,8 +452,6 @@ function Chat({
     dir,
     data,
   });
-  // "Select text": the one message whose words are open to select, in place (`SelectingWords`, `SelectingBar`).
-  const [selecting] = useState(createSelecting);
   const {
     canMission,
     canReply,
@@ -443,8 +459,8 @@ function Chat({
     goToPin,
     jumpToMessage,
     onHoldPill,
-    onLongPress,
     onMission,
+    onMoreReactions,
     onQuote,
     onRemind,
     onSelectText,
@@ -459,6 +475,7 @@ function Chat({
     rowsRef,
     searchPlace,
     seeConsult,
+    seekQuietly,
     setAround,
     setSeek,
   } = useConversationActions({
@@ -477,14 +494,21 @@ function Chat({
     subtitle,
     personDm,
     leavePlace,
-    onReply,
-    selecting,
+    quoteText,
     openNewMission,
     openRemind,
     follow,
     data,
   });
   if (PERF_BENCH) markChatOpening("actions");
+  // "Ler" on the day's greeting: the first message the agents left since the last visit, gone to as a pin's is.
+  const readFrom = useCallback(
+    (messageId: string) => {
+      setAround(null);
+      setSeek(messageId);
+    },
+    [setAround, setSeek],
+  );
 
   const placeholder = isThread
     ? rootTask
@@ -567,14 +591,14 @@ function Chat({
       onSelectText,
       onMission,
       onRemind,
-      onLongPress,
+      onMoreReactions,
       onRetry,
       onDiscard,
       onQuote,
       onResend,
       onOfferDone,
     }),
-    [onReply, onSelectText, onMission, onRemind, onLongPress, onRetry, onDiscard, onQuote, onResend, onOfferDone],
+    [onReply, onSelectText, onMission, onRemind, onMoreReactions, onRetry, onDiscard, onQuote, onResend, onOfferDone],
   );
 
   // Pushes about this conversation stay quiet while it is on screen (no banner, no buzz), and so does the island.
@@ -587,8 +611,13 @@ function Chat({
   // "Falar com o Theo" from two agents' conversation: "@theo " in this field, once this screen is in view again.
   const composerRequest = useComposerRequest(channelId);
   const prefill = focused ? composerRequest : null;
+  // Reply from an album or the picture viewer: its quote over the field, as the message's own Responder.
+  const replyRef = useRef(onReply);
+  replyRef.current = onReply;
   useEffect(() => {
-    if (prefill) takeComposerRequest(prefill.at);
+    if (!prefill) return;
+    takeComposerRequest(prefill.at);
+    if (prefill.reply) replyRef.current(prefill.reply);
   }, [prefill]);
 
   // The composer floats over the list's bottom and rides the keyboard (KeyboardStickyView, on the keyboard library's
@@ -649,14 +678,9 @@ function Chat({
   const barHeight = useContext(HeaderHeightContext) ?? 0;
   // On iOS's own bar a DM's and a channel's name hangs under the bar (`NamePill`): the conversation starts below it.
   const nameDrop =
-    Platform.OS === "ios" && !pane && !isThread && (dm || channel)
-      ? nameDropOf(insets.top, barHeight, !dm && !group)
-      : 0;
+    Platform.OS === "ios" && !pane && !isThread && (dm || channel) ? nameDropOf(insets.top, barHeight, !dm) : 0;
   const headerHeight = peeking ? 0 : barHeight + nameDrop;
-  // iOS: the soft edge under the header (`EdgeBlur`), down to `TOP_EDGE_REACH` under it; its wash stays strong behind
-  // the status bar, so a message passing there never reads between the clock and the indicators.
-  const topBand = headerHeight + TOP_EDGE_REACH;
-  const topHold = headerHeight > 0 ? insets.top / topBand : 0;
+  const { band: topBand, hold: topHold } = headerFade(headerHeight, insets.top, isThread);
   // Android: the bar's own band, exactly its height, the same over a background, a pinned card or the conversation.
   const barBand = OPAQUE_BAR ? (
     <View pointerEvents="none" style={[styles.topFade, { height: headerHeight, backgroundColor: c.chrome }]} />
@@ -737,7 +761,7 @@ function Chat({
   const hasPin = pinned !== null || codePlan !== null;
   band.current = { top: hasPin ? 0 : headerHeight, lift };
   const listPad = useMemo(
-    () => (hasPin ? styles.listPad : [styles.listPad, { paddingTop: headerHeight + 8 }]),
+    () => (hasPin ? styles.listPad : [styles.listPad, { paddingTop: headerHeight + LIST_TOP_GAP }]),
     [hasPin, headerHeight],
   );
 
@@ -764,19 +788,15 @@ function Chat({
     lift,
     showList: listShows,
     rowsRef,
-    setAround,
-    setSeek,
+    seekQuietly,
     rowData,
     follow,
     data,
   });
   const openPinsHere = useLatest(openPins);
   const goToPinHere = useLatest(goToPin);
-  // iOS: the conversation dissolves under the floating header, as it does under the box: it passes under the bar's
-  // glass blurred more and more toward the top (`EdgeBlur`), so the glass shows its colors and no message is cut there
-  // by a band of the page's color. Over a background it fades into the background itself, never into a band of the
-  // page's color. Under the list's floating day, which stays sharp over it: drawn by the list while it shows, here
-  // while the list is away or its shape stands in for it (the skeleton draws over the list).
+  // The list draws this under its floating day. A thread keeps the page or wallpaper solid behind both
+  // lines of its title, including when Reduce Transparency disables the native blur.
   const skeleton = loading || (showList && !placed && !cachedSlide);
   const edgeInList = !loading && listUp && !skeleton;
   // A typing update leaves the native blur and wallpaper alone.
@@ -784,7 +804,9 @@ function Chat({
     () =>
       OPAQUE_BAR ? null : walled && wallSize ? (
         <>
-          <EdgeBlur edge="top" color={c.bg} hold={topHold} wash={false} style={{ top: 0, height: topBand }} />
+          {isThread ? null : (
+            <EdgeBlur edge="top" color={c.bg} hold={topHold} wash={false} style={{ top: 0, height: topBand }} />
+          )}
           <WallpaperBand
             wallpaper={backdrop.wallpaper}
             strength={backdrop.strength}
@@ -794,16 +816,25 @@ function Chat({
             solid={topHold}
           />
         </>
+      ) : isThread ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[c.bg, c.bg, withOpacity(c.bg, 0)]}
+          locations={[0, topHold, 1]}
+          style={[styles.topFade, { height: topBand }]}
+        />
       ) : (
         <EdgeBlur edge="top" color={c.bg} hold={topHold} style={{ top: 0, height: topBand }} />
       ),
-    [walled, wallSize, topHold, topBand, c.bg, backdrop.wallpaper, backdrop.strength],
+    [walled, wallSize, isThread, topHold, topBand, c.bg, backdrop.wallpaper, backdrop.strength],
   );
   // Over the conversation, under the header: the soft edge (`topEdge`) while the list doesn't draw it. Not under a
   // pinned bar or card: the list already starts below them, and a header-tall edge there was a dark band over the first
   // messages (the pinned bar's own hairline is the edge). On Android the bar is opaque instead: its own band, exactly
   // its height, over a background too, and no edge under it.
   const underBar = hasPin ? null : OPAQUE_BAR ? barBand : edgeInList ? null : topEdge;
+  // A channel greets its members once the list stands: a newcomer under the bar, the first of a day on the composer.
+  const greets = channel && !dm && !isThread && member && showList && settled ? channel : null;
 
   if (PERF_BENCH) markChatOpening("hooks");
 
@@ -958,7 +989,6 @@ function Chat({
                     stoppedRuns={stoppedRuns}
                     stopsMoved={stopsMoved}
                     openedMessages={openedMessages}
-                    selecting={selecting}
                     workLine={workLine}
                     timePull={timePull}
                     timePan={timePan}
@@ -1054,14 +1084,14 @@ function Chat({
               </DockRoom>
             ) : null}
             {underBar}
-            {channel && !dm && !isThread && member && showList && settled ? (
-              // The channel greets you under the bar, as the web's: a newcomer's #general, or the first channel of a day.
-              // It drops in, over the list, after the push.
+            {greets ? (
+              // A newcomer's #general greets them under the bar, as the web's: it drops in, over the list, after the
+              // push. The first channel of a day greets on the composer (`greeting`, in the dock).
               <ChannelGreeting
+                place="bar"
                 channelId={channelId}
-                channelName={channel.name}
+                channelName={greets.name}
                 messages={top.data}
-                agentIds={channelAgents}
                 top={headerHeight + 8}
                 touched={touched}
               />
@@ -1083,8 +1113,6 @@ function Chat({
                 toEnd={toEnd}
                 floatRest={floatRest}
                 composerFloat={composerFloat}
-                selecting={selecting}
-                onQuoteText={quoteText}
                 composerRef={composerRef}
                 onComposerBoxLayout={onComposerBoxLayout}
                 bottomPad={bottomPad}
@@ -1092,12 +1120,26 @@ function Chat({
                 wallSize={wallSize}
                 backdrop={backdrop}
                 keyboardAt={keyboardAt}
+                greeting={
+                  greets ? (
+                    <ChannelGreeting
+                      place="dock"
+                      channelId={channelId}
+                      channelName={greets.name}
+                      messages={top.data}
+                      touched={touched}
+                      onRead={readFrom}
+                    />
+                  ) : null
+                }
                 banner={banner}
                 org={org}
                 notices={notices}
                 member={member}
                 awayAsk={awayAsk}
                 seeAsk={seeAsk}
+                asking={shownMessages}
+                approvalsAway={approvalsAway}
                 runs={runs}
                 lineBase={lineBase}
                 consultData={consultData}

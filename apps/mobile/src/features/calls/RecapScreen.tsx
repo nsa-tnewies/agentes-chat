@@ -1,15 +1,16 @@
+import { recapStateOf, transcriptCsv, transcriptFileName, transcriptText } from "@agenteschat/client/lib/call-card";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { EmptyState, GroupedHeader, Segmented, SkeletonList, Text } from "@/ui";
+import { ScrollView, Share, StyleSheet, View } from "react-native";
+import { Button, EmptyState, GroupedHeader, ItemRows, Segmented, SkeletonList, Text, useTheme } from "@/ui";
 import { SCREEN_X, SPACE } from "@/ui/rhythm";
-import { Face } from "../shared/Face";
+import { shareMadeText } from "../files/source";
 import { LoadFailed } from "../shared/FirstUse";
 import { useDirectory } from "../shared/hooks";
 import { PushedHeader } from "../shared/parts";
 import { callClock, callMinutes, identityOf, transcriptParagraphs } from "./logic";
 import { useTranscript } from "./queries";
-import { ownerName, recapOpened } from "./RecapCard";
+import { ActionItemRow, RecapFaces, recapOpened } from "./RecapCard";
 
 type Tab = "recap" | "transcript";
 
@@ -19,9 +20,11 @@ type Tab = "recap" | "transcript";
  */
 export function RecapScreen({ callId }: { callId: string }) {
   const { t, i18n } = useTranslation();
+  const { colors } = useTheme();
   const dir = useDirectory();
   const card = recapOpened(callId);
-  const [tab, setTab] = useState<Tab>("recap");
+  // A recap that couldn't be written opens on what was said.
+  const [tab, setTab] = useState<Tab>(card && recapStateOf(card) === "failed" ? "transcript" : "recap");
   const transcript = useTranscript(callId, tab === "transcript");
   if (!card)
     return (
@@ -30,6 +33,20 @@ export function RecapScreen({ callId }: { callId: string }) {
         <EmptyState icon="call" title={t("mobile.phoneCall.recap.missing")} />
       </>
     );
+  const title = card.title || t("mobile.phoneCall.recap.title");
+  const turns = transcriptParagraphs(transcript.data?.items ?? []);
+  const nameOf = (speaker: string) => {
+    const who = identityOf(speaker);
+    return who ? dir.nameOf({ type: who.kind, id: who.id }) : "";
+  };
+  // The transcript to keep, made here from what the tab shows: text through the share sheet, or a CSV file.
+  const shareText = () => void Share.share({ title, message: transcriptText(title, turns, nameOf) }).catch(() => {});
+  const shareCsv = () =>
+    void shareMadeText(
+      transcriptFileName(title, card.startedAt, "csv"),
+      `\uFEFF${transcriptCsv([t("callRecap.csvTime"), t("callRecap.csvSpeaker"), t("callRecap.csvText")], turns, nameOf)}`,
+      "text/csv",
+    ).catch(() => {});
   const when = card.startedAt
     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(
         new Date(card.startedAt),
@@ -37,18 +54,14 @@ export function RecapScreen({ callId }: { callId: string }) {
     : "";
   return (
     <>
-      <PushedHeader title={card.title || t("mobile.phoneCall.recap.title")} />
+      <PushedHeader title={title} />
       <ScrollView contentContainerStyle={styles.page}>
         <Text variant="footnote" tone="muted">
           {[when, t("mobile.phoneCall.recap.minutes", { count: callMinutes(card.durationMs) })]
             .filter(Boolean)
             .join(" · ")}
         </Text>
-        <View style={styles.faces}>
-          {card.participants.map((p) => (
-            <Face key={`${p.kind}:${p.id}`} who={{ type: p.kind, id: p.id }} size={28} live={false} />
-          ))}
-        </View>
+        <RecapFaces card={card} ground={colors.bg} size={28} max={card.participants.length} />
         <Segmented
           items={[
             { key: "recap", label: t("mobile.phoneCall.recap.tabRecap") },
@@ -63,53 +76,43 @@ export function RecapScreen({ callId }: { callId: string }) {
             {card.actionItems.length > 0 ? (
               <View style={styles.block}>
                 <GroupedHeader>{t("mobile.phoneCall.recap.actionItems")}</GroupedHeader>
-                {card.actionItems.map((item) => (
-                  <View key={item.id} style={styles.item}>
-                    {item.owner ? (
-                      <Face who={{ type: item.owner.kind, id: item.owner.id }} size={24} live={false} />
-                    ) : null}
-                    <View style={styles.itemWords}>
-                      <Text variant="body">{item.text}</Text>
-                      <Text variant="footnote" tone="muted">
-                        {[
-                          ownerName(t, dir.nameOf, card, item),
-                          item.due ? t("mobile.phoneCall.recap.due", { date: item.due }) : null,
-                          item.taskNumber !== null
-                            ? t("mobile.phoneCall.recap.task", { number: item.taskNumber })
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
+                <ItemRows>
+                  {card.actionItems.map((item) => (
+                    <ActionItemRow key={item.id} card={card} item={item} big />
+                  ))}
+                </ItemRows>
               </View>
             ) : null}
             {card.decisions.length > 0 ? (
               <View style={styles.block}>
                 <GroupedHeader>{t("mobile.phoneCall.recap.decisions")}</GroupedHeader>
-                {card.decisions.map((d, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the recap's decisions, fixed once posted
-                  <Text key={i} variant="body">
-                    {d}
-                  </Text>
-                ))}
+                <ItemRows>
+                  {card.decisions.map((d, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the recap's decisions, fixed once posted
+                    <Text key={i} variant="subhead">
+                      {d}
+                    </Text>
+                  ))}
+                </ItemRows>
               </View>
             ) : null}
             {card.sections.length > 0 ? (
               <View style={styles.block}>
                 <GroupedHeader>{t("mobile.phoneCall.recap.summary")}</GroupedHeader>
-                {card.sections.map((s, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the recap's sections, fixed once posted
-                  <View key={i} style={styles.section}>
-                    <Text variant="title">
-                      {s.title}
-                      {s.atMs !== null ? <Text variant="footnote" tone="muted">{`  ${callClock(s.atMs)}`}</Text> : null}
-                    </Text>
-                    <Text variant="body">{s.text}</Text>
-                  </View>
-                ))}
+                <ItemRows>
+                  {card.sections.map((s, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the recap's sections, fixed once posted
+                    <View key={i} style={styles.section}>
+                      <Text variant="title">
+                        {s.title}
+                        {s.atMs !== null ? (
+                          <Text variant="footnote" tone="muted">{`  ${callClock(s.atMs)}`}</Text>
+                        ) : null}
+                      </Text>
+                      <Text variant="subhead">{s.text}</Text>
+                    </View>
+                  ))}
+                </ItemRows>
               </View>
             ) : null}
           </>
@@ -120,18 +123,33 @@ export function RecapScreen({ callId }: { callId: string }) {
         ) : (transcript.data?.items.length ?? 0) === 0 ? (
           <EmptyState icon="captions" title={t("mobile.phoneCall.recap.noTranscript")} size="inline" />
         ) : (
-          transcriptParagraphs(transcript.data?.items ?? []).map((p) => {
-            const who = identityOf(p.speaker);
-            return (
+          <>
+            <View style={styles.shares}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="share"
+                label={t("mobile.phoneCall.recap.shareText")}
+                onPress={shareText}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="share"
+                label={t("mobile.phoneCall.recap.shareCsv")}
+                onPress={shareCsv}
+              />
+            </View>
+            {turns.map((p) => (
               <View key={`${p.speaker}:${p.startMs}`} style={styles.paragraph}>
                 <Text variant="label">
-                  {who ? dir.nameOf({ type: who.kind, id: who.id }) : ""}
+                  {nameOf(p.speaker)}
                   <Text variant="footnote" tone="muted">{`  ${callClock(p.startMs)}`}</Text>
                 </Text>
                 <Text variant="body">{p.text}</Text>
               </View>
-            );
-          })
+            ))}
+          </>
         )}
       </ScrollView>
     </>
@@ -140,10 +158,8 @@ export function RecapScreen({ callId }: { callId: string }) {
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: SCREEN_X, paddingVertical: SPACE[4], gap: SPACE[4] },
-  faces: { flexDirection: "row", flexWrap: "wrap", gap: SPACE[1] },
-  block: { gap: SPACE[3] },
-  item: { flexDirection: "row", gap: SPACE[3], alignItems: "flex-start" },
-  itemWords: { flex: 1, minWidth: 0, gap: SPACE[1] },
+  block: { gap: SPACE[2] },
   section: { gap: SPACE[1] },
   paragraph: { gap: SPACE[1] },
+  shares: { flexDirection: "row", flexWrap: "wrap", gap: SPACE[2] },
 });

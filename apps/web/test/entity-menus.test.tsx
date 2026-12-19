@@ -174,7 +174,7 @@ const withDms = () => {
 };
 
 describe("an agent", () => {
-  test("Shift+F10 on its row: talk, profile, favorite, copy @, edit (owner or admin), link, id", async () => {
+  test("Shift+F10 on its row: talk, profile, favorite, copy @, edit (owner or admin), link, archive, delete, id", async () => {
     await go(undefined, withDms());
     const row = within(nav()).getByRole("link", { name: /^Ada/ });
     row.focus();
@@ -188,10 +188,56 @@ describe("an agent", () => {
       "Marcar como não lida",
       "Editar agente",
       "Copiar link",
+      "Arquivar agente",
+      "Apagar agente",
       "Copiar ID",
     ]);
     await pick("Copiar @ada");
     expect(copied.at(-1)).toBe("@ada");
+  });
+
+  test("Arquivar agente: asks first, then out of the sidebar at once, off its open conversation, and Desfazer brings it back there", async () => {
+    const state = withDms();
+    const { router } = await go(`dm/agent/${ADA_ID}`, state);
+    await rightClick(within(nav()).getByRole("link", { name: /^Ada/ }));
+    await pick("Arquivar agente");
+    await settle(6);
+    // Nothing archived from the menu itself: its dialog says what depends on the agent first.
+    expect(state.calls.some((c) => c.method === "agents.archive")).toBe(false);
+    const dialog = screen().getByRole("dialog", { name: "Arquivar a Ada?" });
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Arquivar" })));
+    await settle(6);
+    expect(state.calls.find((c) => c.method === "agents.archive")?.args).toEqual([
+      ORG_ID,
+      ADA_ID,
+      { routines: null, tasks: null, channels: null },
+    ]);
+    expect(within(nav()).queryByRole("link", { name: /^Ada/ })).toBeNull();
+    expect(router.state.location.pathname).not.toContain(ADA_ID);
+    expect(document.body.textContent).toContain("A Ada foi arquivada.");
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: "Desfazer" })));
+    await settle(6);
+    expect(state.calls.find((c) => c.method === "agents.unarchive")?.args).toEqual([ORG_ID, ADA_ID]);
+    expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/dm/agent/${ADA_ID}`);
+  });
+
+  test("Apagar agente: the name typed to confirm, as on its page; the right hand has neither", async () => {
+    const state = withDms();
+    await go(undefined, state);
+    await rightClick(within(nav()).getByRole("link", { name: /^Ada/ }));
+    await pick("Apagar agente");
+    const dialog = screen().getByRole("dialog", { name: "Apagar a Ada de vez?" });
+    const confirm = within(dialog).getByRole("button", { name: "Apagar" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await act(async () =>
+      fireEvent.change(within(dialog).getByRole("textbox", { name: "Digite Ada para confirmar" }), {
+        target: { value: "Ada" },
+      }),
+    );
+    await act(async () => fireEvent.click(confirm));
+    await settle(6);
+    expect(state.calls.find((c) => c.method === "agents.purge")?.args).toEqual([ORG_ID, ADA_ID]);
+    expect(within(nav()).queryByRole("link", { name: /^Ada/ })).toBeNull();
   });
 
   test("the menu key opens it too; Editar agente goes to its settings", async () => {
@@ -246,7 +292,7 @@ describe("lists of things", () => {
     const card = document.querySelector(".drive-card");
     if (!card) throw new Error("no Drive card");
     await rightClick(card);
-    expect(items().slice(0, 4)).toEqual(["Abrir", "Baixar", "Compartilhar", "Copiar link"]);
+    expect(items().slice(0, 4)).toEqual(["Abrir", "Baixar", "Compartilhar", "Copiar link interno"]);
   });
 
   test("a routine: run, pause, then its … (edit, runs, duplicate, delete); the … lists the same", async () => {
@@ -326,6 +372,25 @@ describe("dragging in the sidebar", () => {
     expect(images).toHaveLength(1);
     expect(images[0]?.classList.contains("sidebar__section-head")).toBe(true);
     expect(images[0]?.textContent).toContain("Conversas em grupo");
+    await act(async () => fireEvent.dragEnd(grip, { dataTransfer }));
+  });
+
+  test("the agents' ghost is never the header of a sector listed inside them", async () => {
+    const state = seedState();
+    const org = state.me?.organizations[0];
+    if (org) {
+      org.mode = "personal";
+      org.chatPrefs = { agentList: "sections" };
+    }
+    state.agentGroups = [{ id: "g-1", name: "Produto", agentIds: [ADA_ID] }];
+    await go(`c/${ENG_ID}`, state);
+    const images: Element[] = [];
+    const dataTransfer = { setData: () => {}, setDragImage: (el: Element) => void images.push(el) };
+    const block = nav().querySelector('[data-section="agents"]') as HTMLElement;
+    expect(block.querySelector('[data-section="sector"]')).not.toBeNull();
+    const grip = block.querySelector(":scope > .sidebar__grip") as HTMLElement;
+    await act(async () => fireEvent.dragStart(grip, { dataTransfer }));
+    expect(images.some((el) => el.textContent?.includes("Produto"))).toBe(false);
     await act(async () => fireEvent.dragEnd(grip, { dataTransfer }));
   });
 

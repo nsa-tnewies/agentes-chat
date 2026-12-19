@@ -222,6 +222,7 @@
     "view": {
       "title": "Pokaż rozmowy",
       "sections": "Sekcje",
+      "sectors": "Działy",
       "dms": "Wiadomości bezpośrednie",
       "channels": "Kanały"
     },
@@ -267,10 +268,8 @@
     "unreadLabel_many": "{{count}} nieprzeczytanych",
     "unreadLabel_other": "{{count}} nieprzeczytanej",
     "newChannel": "Nowy kanał",
-    "newChannelHint": "Dla zespołu albo tematu",
     "channelPlaceholder": "Nazwa kanału, np. marketing",
     "createChannel": "Utwórz kanał",
-    "newChannelHintPersonal": "Na jeden temat, z kilkoma agentami",
     "channelPlaceholderPersonal": "Nazwa, np. podróż",
     "createChannelPersonal": "Utwórz rozmowę grupową",
     "waitIn": "w {{where}}",
@@ -311,13 +310,9 @@
     "to": "Do:",
     "people": "Osoby",
     "search": "Osoba lub agent",
-    "agentHint": "Nazwa i czym się zajmuje",
     "create": "Utwórz",
-    "taskHint": "Z osobą odpowiedzialną i terminem",
     "routineHint": "Agent zrobi to sam, według harmonogramu",
     "wikiPage": "Strona wiki",
-    "wikiHint": "Do czytania dla zespołu i agentów",
-    "wikiHintPersonal": "Do czytania dla twoich agentów",
     "inviteHint": "Przez e-mail lub link",
     "agent": {
       "question": "Czym będzie się zajmować?"
@@ -389,7 +384,6 @@
     "repliesWord_other": "odpowiedzi",
     "dayAt": "{{day}} {{time}}",
     "thread": "Wątek",
-    "closed": "zamknięty",
     "options": "Opcje",
     "profile": "Profil",
     "here_one": "{{count}} tutaj",
@@ -407,6 +401,9 @@
     "headerAgent": "{{who}}. Otwórz profil",
     "headerChannel": "{{who}}. Opcje",
     "headerMembers": "{{who}}. Zobacz, kto tu jest",
+    "inPortrait": "Na zdjęciu grupy",
+    "otherParticipants": "Pozostali uczestnicy ({{count}})",
+    "seeParticipants": "Zobacz wszystkich uczestników ({{count}})",
     "switchHint": "Przytrzymaj, aby przełączyć rozmowę",
     "switchTitle": "Przełącz rozmowę",
     "switchSearch": "Szukaj rozmów",
@@ -484,6 +481,22 @@
     "uploadFailed": "Nie udało się wysłać pliku.",
     "doubleTapHint": "Stuknij dwa razy = 👍",
     "react": "Zareaguj",
+    "hold": {
+      "more": "Więcej",
+      "moreReactions": "Więcej reakcji",
+      "seePhotos_one": "Zobacz {{count}} zdjęcie",
+      "seePhotos_few": "Zobacz {{count}} zdjęcia",
+      "seePhotos_many": "Zobacz {{count}} zdjęć",
+      "seePhotos_other": "Zobacz {{count}} zdjęcia",
+      "seeVideos_one": "Zobacz {{count}} film",
+      "seeVideos_few": "Zobacz {{count}} filmy",
+      "seeVideos_many": "Zobacz {{count}} filmów",
+      "seeVideos_other": "Zobacz {{count}} filmu",
+      "seeAll_one": "Zobacz {{count}}",
+      "seeAll_few": "Zobacz wszystkie {{count}}",
+      "seeAll_many": "Zobacz wszystkie {{count}}",
+      "seeAll_other": "Zobacz wszystkie {{count}}"
+    },
     "attach": {
       "remove": "Usuń {{name}}",
       "waiting": "{{name}}, czeka na wysłanie",
@@ -862,7 +875,6 @@
     "thinksWith": "Myśli za pomocą {{label}}"
   },
   "team": {
-    "entry": "Schemat organizacyjny i kanały",
     "sectorLead": "{{name}} prowadzi",
     "sectorBackup": "{{name}} zastępuje"
   },
@@ -1022,6 +1034,10 @@
       "routine_paused_few": "Rutyny wstrzymane",
       "routine_paused_many": "Rutyny wstrzymane",
       "routine_paused_other": "Rutyny wstrzymane",
+      "routine_script_one": "Rutyna stała się nawykiem",
+      "routine_script_few": "Rutyny stały się nawykami",
+      "routine_script_many": "Rutyny stały się nawykami",
+      "routine_script_other": "Rutyny stały się nawykami",
       "routine_stalled_one": "Rutyna czeka na komputer",
       "routine_stalled_few": "Rutyny czekają na komputer",
       "routine_stalled_many": "Rutyny czekają na komputer",
@@ -1245,7 +1261,7 @@
       "invites": "zaproś, zaproszenie, link",
       "roles": "uprawnienia, role",
       "usage": "koszty, wydatki, plan, tokeny, budżet, wykresy użycia AI, zużycie, modele",
-      "connectors": "integracje, MCP, usługi",
+      "connectors": "integracje, MCP, usługi, konektory, sklep z aplikacjami",
       "skills": "umiejętności",
       "vault": "hasła, hasło, klucze, loginy, sekrety, vault, cofre, password, login, key, senha",
       "access": "uprawnienia, dostęp agentów",
@@ -1253,7 +1269,8 @@
       "computers": "urządzenia, maszyny, komputer, telefon",
       "storage": "pliki, S3, przechowywanie",
       "import": "eksport, import, migracja",
-      "audit": "dziennik, historia"
+      "audit": "dziennik, historia",
+      "captcha": "captcha, weryfikacja, przeglądarka, HTTPS, limit"
     }
   },
   "homeLayout": {
@@ -1262,9 +1279,6 @@
     "field": "Pole rozmowy: {{name}}",
     "fieldHint": "Pisz pod tytułem do: {{name}}",
     "parts": "Co jest widoczne",
-    "widgetsHint": "Widżety twoich agentów",
-    "always": "Zawsze",
-    "hint": "Przeciągnij uchwyt, aby zmienić kolejność. Dotyczy tego telefonu.",
     "reset": "Przywróć domyślne",
     "move": "Przenieś: {{name}}",
     "hide": "Ukryj w Czatach",
@@ -1309,7 +1323,7 @@
     "issuesWithMe_few": "{{count}} z tobą",
     "issuesWithMe_many": "{{count}} z tobą",
     "issuesWithMe_other": "{{count}} z tobą",
-    "connectors": "Konektory i MCP",
+    "connectors": "Aplikacje",
     "preferences": "Preferencje",
     "yourAgents": "Twoi agenci",
     "newAgent": "Nowy",
@@ -1402,10 +1416,6 @@
   },
   "delete": {
     "introGrace": "Masz 7 dni, żeby zmienić zdanie.",
-    "goes": {
-      "account": "Twoje konto, dostęp i sesje znikną.",
-      "phones": "Ten telefon i pozostałe przestaną dostawać alerty."
-    },
     "addPasswordFirst": "Najpierw dodaj hasło do konta na stronie, a potem wpisz je tutaj.",
     "addPasswordWeb": "Dodaj hasło na stronie",
     "onThisComputer": "Usuń to w aplikacji agentes.chat na komputerze, na którym działa ten serwer.",
@@ -1434,6 +1444,7 @@
     "sendCopy": "Wyślij kopię",
     "savePhotos": "Zapisz w Zdjęciach",
     "drive": "Zobacz w Drive",
+    "showInChat": "Pokaż w rozmowie",
     "saved": "Zapisano w Zdjęciach",
     "photosDenied": "Brak dostępu do Zdjęć",
     "photosDeniedSub": "Zezwól na niego w Ustawieniach, żeby zapisywać zdjęcia.",
@@ -1447,6 +1458,27 @@
     "next": "Następne zdjęcie",
     "noPreviewTitle": "Brak podglądu",
     "noPreview": "Ten plik nie otwiera się w aplikacji. Wyślij go do innej aplikacji, żeby go otworzyć.",
+    "album": {
+      "photos_one": "{{count}} zdjęcie",
+      "photos_few": "{{count}} zdjęcia",
+      "photos_many": "{{count}} zdjęć",
+      "photos_other": "{{count}} zdjęcia",
+      "videos_one": "{{count}} film",
+      "videos_few": "{{count}} filmy",
+      "videos_many": "{{count}} filmów",
+      "videos_other": "{{count}} filmu",
+      "both": "{{photos}}, {{videos}}",
+      "videoOf": "Film {{index}} z {{count}}",
+      "saveAll_one": "Zapisz w Zdjęciach",
+      "saveAll_few": "Zapisz wszystkie {{count}} w Zdjęciach",
+      "saveAll_many": "Zapisz wszystkie {{count}} w Zdjęciach",
+      "saveAll_other": "Zapisz wszystkie {{count}} w Zdjęciach",
+      "saving": "Zapisywanie w Zdjęciach…",
+      "savedAll_one": "Zapisano w Zdjęciach",
+      "savedAll_few": "Zapisano {{count}} w Zdjęciach",
+      "savedAll_many": "Zapisano {{count}} w Zdjęciach",
+      "savedAll_other": "Zapisano {{count}} w Zdjęciach"
+    },
     "video": {
       "play": "Odtwórz",
       "pause": "Wstrzymaj",
@@ -1547,7 +1579,6 @@
       "description": "Opis (opcjonalnie)",
       "who": "Kto to robi",
       "agentStarts": "Agent zacznie, gdy tylko utworzysz zadanie.",
-      "details": "Szczegóły",
       "due": "Termin",
       "dueChoice": {
         "none": "Brak",
@@ -1598,20 +1629,11 @@
     "title": "Pamięć",
     "search": "Szukaj wspomnień",
     "all": "Wszystko",
-    "sky": "Konstelacja",
     "recent": "Świeżo nauczone",
     "mostUsed": "Najczęściej używane",
     "noMatch": "Brak wspomnień z tą frazą.",
     "gone": "To wspomnienie już nie istnieje.",
     "of": "Pamięć: {{name}}",
-    "line_one": "{{name}} · użyte {{count}} raz",
-    "line_few": "{{name}} · użyte {{count}} razy",
-    "line_many": "{{name}} · użyte {{count}} razy",
-    "line_other": "{{name}} · użyte {{count}} razy",
-    "agentLine_one": "{{count}} wspomnienie",
-    "agentLine_few": "{{count}} wspomnienia",
-    "agentLine_many": "{{count}} wspomnień",
-    "agentLine_other": "{{count}} wspomnienia",
     "uses_one": "Użyte {{count}} raz",
     "uses_few": "Użyte {{count}} razy",
     "uses_many": "Użyte {{count}} razy",
@@ -1639,7 +1661,6 @@
     "undoneByYou": "Cofnięte przez ciebie"
   },
   "wiki": {
-    "map": "Mapa stron",
     "graph": "Powiązania",
     "links_one": "{{count}} powiązanie",
     "links_few": "{{count}} powiązania",
@@ -1915,10 +1936,6 @@
         "setup": "Konfiguracja przestrzeni roboczej",
         "desktop": "Ekran komputera"
       },
-      "asksYou": "Merge i publikacja wymagają twojego zatwierdzenia, chyba że agent nigdy nie pyta.",
-      "asksOwner": "Merge i publikacja wymagają zatwierdzenia, które daje {{name}}, chyba że agent nigdy nie pyta.",
-      "asksOwnerRole": "Merge i publikacja wymagają zatwierdzenia przez osobę z rolą {{role}}, chyba że agent nigdy nie pyta.",
-      "asksAdmins": "Merge i publikacja wymagają zatwierdzenia przez administratora, chyba że agent nigdy nie pyta.",
       "empty": "Na razie tylko rozmowa."
     }
   },
@@ -1928,10 +1945,6 @@
     "back": "{{computer}} znowu działa",
     "whoOne": "{{name}} na niego czeka",
     "whoMany": "{{names}} na niego czekają",
-    "tasks_one": "{{count}} zadanie",
-    "tasks_few": "{{count}} zadania",
-    "tasks_many": "{{count}} zadań",
-    "tasks_other": "{{count}} zadania",
     "switch": "Zmień komputer",
     "dismiss": "Zamknij powiadomienie",
     "rowWaiting": "Czeka na {{computer}}",
@@ -1953,8 +1966,6 @@
     },
     "sheet": {
       "title": "Zmień komputer",
-      "descOne": "Wybierz, gdzie od teraz pracuje {{names}}.",
-      "descMany": "Wybierz, gdzie od teraz pracują {{names}}.",
       "where": "Dokąd",
       "who": "Kto się przenosi",
       "hint": "Zadania, które już zmieniły pliki na {{computer}}, czekają na niego.",
@@ -2101,7 +2112,6 @@
   },
   "computer": {
     "pick": "Wybierz komputer",
-    "pickHelp": "Wybierz jeden z włączonych komputerów.",
     "noScreenHelp": "Zezwól na ekran lub przeglądarkę w Dostępie.",
     "openAccess": "Otwórz Dostęp"
   },
@@ -2170,12 +2180,6 @@
         "ownerOf": "Tylko {{name}}",
         "everyone": "Wszyscy w przestrzeni roboczej",
         "people": "Tylko wybrane osoby lub role"
-      },
-      "modeText": {
-        "owner": "Ty i agenci, którzy pracują dla ciebie.",
-        "ownerOf": "{{name}} i agenci, którzy pracują dla tej osoby.",
-        "everyone": "Mogą go używać agenci każdej osoby w przestrzeni roboczej.",
-        "people": "Wybierz osoby i role, których agenci mogą go używać."
       },
       "people": "Osoby i role",
       "pickSomeone": "Wybierz co najmniej jedną osobę lub rolę.",
@@ -2301,7 +2305,6 @@
       "step5Hint": "Aplikacja, którą {{host}} instaluje, żeby agenci mogli stukać i pisać na tym iPhonie. Pojawi się na tej liście po instalacji.",
       "step5Text": "Ustawienia › Ogólne › VPN i zarządzanie urządzeniem. Stuknij nazwę dewelopera, a potem Zaufaj.",
       "waiting": "Czekam, aż {{host}} go wykryje",
-      "footer": "Resztę zrobi twój Mac, a gdy jest włączony, odnawia pomocnika testowego co 7 dni.",
       "tooOld": "Ten iPhone ma iOS {{version}}, a agenci potrzebują iOS 17 lub nowszego. Zaktualizuj go, jeśli się da, albo użyj nowszego iPhone'a.",
       "xcodeOld": "Ten iPhone ma iOS {{version}}, nowszy niż zna Xcode na {{host}}. Zainstaluj tam Xcode {{major}}, a potem uruchom xcrun devicectl manage ddis update w Terminalu.",
       "teamMissing": "Xcode jest zalogowany, ale nie pokazuje jeszcze zespołu. W Xcode utwórz dowolną aplikację iOS, wybierz swój zespół w Signing & Capabilities i uruchom ją raz na tym iPhonie.",
@@ -2365,19 +2368,18 @@
     }
   },
   "connectors": {
-    "title": "Konektory",
+    "title": "Aplikacje",
     "nonePicked": "Jeszcze nikogo nie wybrano",
     "search": "Szukaj albo wklej adres",
     "connected": "Połączone",
     "seeAll": "Zobacz wszystkie",
-    "noResults": "Brak usługi o tej nazwie. Spróbuj jej adresu.",
+    "noResults": "Brak aplikacji o tej nazwie. Spróbuj jej adresu.",
     "soon": "Wkrótce",
-    "adminsOnly": "Usługi łączy tylko administrator {{org}}. Poproś któregoś z nich.",
+    "adminsOnly": "Aplikacje łączy tylko administrator {{org}}. Poproś któregoś z nich.",
     "adminsOnlyPersonal": "Aplikacje łączy tylko osoba, która prowadzi tę przestrzeń roboczą. Poproś ją.",
     "asks": "{{text}} · prosi o twoje zatwierdzenie",
     "connect": "Połącz",
     "keyLabel": "Klucz {{name}}",
-    "keyHelp": "Przechowywany w formie zaszyfrowanej. Ani ty, ani agenci już go nie zobaczycie.",
     "keyShort": "Klucz wygląda na za krótki.",
     "paste": "Wklej",
     "addressLabel": "Adres",
@@ -2387,7 +2389,7 @@
     "failed": "Nie udało się połączyć. Spróbuj ponownie.",
     "refused": "Brak autoryzacji w {{name}}. Nic nie zostało połączone.",
     "connectedTitle": "Połączono z {{name}}",
-    "connectedDone": "Usługa połączona.",
+    "connectedDone": "Aplikacja połączona.",
     "levelFailed": "Nie udało się zmienić dostępu do {{name}}. Spróbuj ponownie.",
     "everyoneFailed": "Nie udało się zmienić dostępu dla wszystkich. Spróbuj ponownie.",
     "disconnectFailed": "Nie udało się odłączyć {{name}}. Spróbuj ponownie.",
@@ -2413,31 +2415,10 @@
       "missing": "Tej usługi nie ma już w katalogu.",
       "connected": "Połączono",
       "open": "Otwórz połączenie",
-      "category": "Kategoria",
-      "tools": "Narzędzia",
-      "toolsAsk_one": "{{count}} wymaga zatwierdzenia",
-      "toolsAsk_few": "{{count}} wymagają zatwierdzenia",
-      "toolsAsk_many": "{{count}} wymaga zatwierdzenia",
-      "toolsAsk_other": "{{count}} wymaga zatwierdzenia",
-      "toolsAskNone": "żadne nie wymaga zatwierdzenia",
-      "toolsLater": "Widoczne po połączeniu",
-      "who": "Kto łączy",
-      "whoAdmins": "Administratorzy {{org}}",
-      "whoRuns": "Kto zarządza workspace",
-      "whoYou": "Ty, dla siebie",
-      "signIn": "Logowanie przez",
-      "how": {
-        "signIn": "Twoje konto",
-        "key": "Klucz",
-        "either": "Konto lub klucz"
-      },
       "canTitle": "Co agenci z tym robią",
-      "address": "Adres",
-      "addressNote": "Agenci używają tego adresu z połączonym kontem. Każdy dostaje tylko to, na co pozwolisz.",
-      "host": "Łączy się z",
-      "more": "Więcej w kategorii {{category}}"
+      "address": "Adres"
     },
-    "fromAgent": "Połącz usługę",
+    "fromAgent": "Połącz aplikację",
     "githubApp": {
       "createInBrowser": "Utwórz w przeglądarce"
     },
@@ -2465,7 +2446,6 @@
     "ask": {
       "called": "{{name}} zaprasza cię do {{org}}.",
       "calledNoName": "To zaproszenie do {{org}}.",
-      "approves": "Ktoś z {{org}} zatwierdzi twoje dołączenie.",
       "youTitle": "Brakuje już tylko ciebie.",
       "emailConfirmed": "E-mail potwierdzony",
       "haveAccount": "Mam konto",
@@ -2529,8 +2509,6 @@
     "shareMessage": "Dołącz do {{org}} w agentes.chat: {{url}}",
     "failed": "Nie udało się zapisać. Spróbuj ponownie.",
     "purposeLead": "Cześć, {{first}}. Możesz to później zmienić.",
-    "nameFrom": "Nazwa pochodzi z twojego adresu e-mail, {{domain}}.",
-    "nameSeen": "Nazwę i logo widzi cały zespół.",
     "logoFailed": "Nie udało się wgrać logo. Możesz je zmienić w Ustawieniach.",
     "orPick": "Albo wybierz zadanie",
     "askTitle": "Zapytaj {{app}}",
@@ -2575,10 +2553,6 @@
     "keyRow": "Klucz",
     "keyRowSub": "Płacisz za użycie, bezpośrednio dostawcy",
     "stepOf": "{{step}} z {{total}}",
-    "forAgent": "Dla {{name}}. Konto zostaje na {{computer}}.",
-    "forAgent_female": "Dla {{name}}. Konto zostaje na {{computer}}.",
-    "forAgentKey": "{{name}} będzie z niego myśleć. Płacisz za użycie, bezpośrednio dostawcy.",
-    "forAgentKey_female": "{{name}} będzie z niego myśleć. Płacisz za użycie, bezpośrednio dostawcy.",
     "useOn": "Użyj dla {{name}}",
     "useOn_female": "Użyj dla {{name}}"
   },
@@ -2593,7 +2567,6 @@
   },
   "settings": {
     "edit": "Edytuj przestrzeń roboczą",
-    "editSub": "Nazwa, logo, strefa czasowa i to, co wiedzą agenci",
     "group": {
       "org": "Przestrzeń robocza",
       "people": "Osoby"
@@ -2602,7 +2575,7 @@
       "members": "Członkowie",
       "roles": "Role",
       "access": "Dostęp agentów",
-      "connectors": "Konektory"
+      "connectors": "Aplikacje"
     },
     "mediaAgents": "Agenci, którzy je wysyłają",
     "ofOnline": "{{online}} z {{count}} online",
@@ -2759,7 +2732,6 @@
     "whoCan": "Kto może",
     "someRoles": "Tylko niektóre role",
     "losing": "Tracą to: {{names}}.",
-    "nobodyLoses": "Nikt nic nie traci.",
     "everyoneGets": "Wszyscy to dostają.",
     "ownersAlways": "Właściciele mogą zawsze.",
     "noOtherRoles": "Nie ma jeszcze innych ról.",
@@ -2788,9 +2760,7 @@
       "noMatch": "Żaden kanał nie pasuje do „{{q}}”.",
       "ungrouped": "Kanały",
       "whoSees": "Kto widzi",
-      "allSub": "Każdy w przestrzeni roboczej widzi go i może dołączyć.",
       "invited": "Tylko dodane osoby",
-      "invitedSub": "Widzą go tylko osoby, które dodasz. Kto jest, zostaje.",
       "unsee": "Kto jest, zostaje. Przestają widzieć: {{names}}."
     },
     "agents": {
@@ -2829,14 +2799,10 @@
     "newItem": "Nowy element",
     "search": "Szukaj w Vault",
     "noResults": "Nic nie pasuje do „{{q}}”.",
-    "personalText": "Widzisz je tylko ty. Twoi agenci używają ich tylko wtedy, gdy o to poprosisz.",
-    "teamText": "Loginy, klucze i kontakty zespołu. To ty wybierasz, kto widzi każdy z nich i którzy agenci go używają.",
-    "teamReadText": "Udostępnione ci przez osoby, które zarządzają kluczami przestrzeni roboczej.",
     "missing": "Brak",
     "usedAt": "użyto {{when}}",
     "neverUsed": "jeszcze nieużywany",
     "kindTitle": "Co zapisać",
-    "teamAudience": "Widzą to wszyscy w przestrzeni roboczej. Po zapisaniu możesz to zawęzić.",
     "savedToVault": "Zapisano w Vault",
     "tab": {
       "team": "Zespół",
@@ -2860,11 +2826,9 @@
       "contact": "Imię i nazwisko, firma, e-mail, telefon i adres, które agenci wpisują w formularzach."
     },
     "import": {
-      "title": "Import z komputera",
-      "text": "Z przeglądarki lub menedżera haseł, w wersji webowej."
+      "title": "Import z komputera"
     },
     "connections": {
-      "text": "Połącz menedżer haseł, a twoi agenci będą używać przechowywanych w nim loginów. Nic nie jest kopiowane: hasło jest odczytywane dopiero wtedy, gdy jest potrzebne.",
       "connected": "Połączone",
       "add": "Połącz",
       "none": "Tutaj nie można połączyć żadnego menedżera haseł.",
@@ -2874,13 +2838,9 @@
       "title": "Połącz {{name}}",
       "reconnectTitle": "Połącz ponownie {{name}}",
       "action": "Połącz",
-      "text": "Twoi agenci będą używać loginów, które {{name}} dla nich przechowuje, nie widząc haseł.",
       "steps": "Jak połączyć",
       "guide": "Otwórz przewodnik {{name}}",
       "fields": "Dane",
-      "private": "Te dane są przechowywane w postaci zaszyfrowanej i nigdy nie są ponownie pokazywane.",
-      "teamHelp": "Jego elementy widzą wszyscy w przestrzeni roboczej i każdy agent może ich używać. Możesz to potem zmienić.",
-      "personalHelp": "Tylko ty widzisz jego elementy, a twoi agenci używają ich, gdy o to poprosisz.",
       "checking": "Sprawdzanie w {{name}}…",
       "connected": "Połączono z {{name}}",
       "reconnected": "Ponownie połączono z {{name}}",
@@ -2900,7 +2860,6 @@
       "syncDone": "Zsynchronizowano",
       "reconnect": "Połącz ponownie",
       "change": "Zmień dane logowania",
-      "readOnly": "Loginy z {{name}} zmieniasz w {{name}}. Tutaj wybierasz, kto ich używa.",
       "disconnect": "Rozłącz",
       "disconnectTitle": "Rozłączyć {{name}}?",
       "disconnectText_one": "Jego element zniknie z Vault, a agenci przestaną go używać. W {{name}} nic się nie zmieni.",
@@ -2916,10 +2875,8 @@
       "unreadable": "Nie można tu odczytać danych tego kontaktu. Osoba, która nim zarządza, może wpisać je ponownie i zapisać.",
       "externalText": "Pochodzi z {{name}}. Zmień tam nazwę, adres, nazwę użytkownika lub hasło.",
       "noValue": "Nie zapisano jeszcze żadnej wartości.",
-      "sealedHelp": "Ze względów bezpieczeństwa to, co tu zapisano, nie jest już pokazywane.",
       "changePassword": "Zmień hasło",
       "changeValue": "Zmień wartość",
-      "changeHelp": "Agenci używają nowej wartości, gdy ją zapiszesz.",
       "hidden": "Ukryte",
       "saved": "Zapisano",
       "delete": "Usuń",
@@ -2989,8 +2946,6 @@
     "access": {
       "title": "Kto ma dostęp",
       "defaultTitle": "Dostęp domyślny",
-      "defaultText": "Jego elementy stosują się do tego, dopóki ktoś nie zmieni dostępu któregoś z nich.",
-      "teamText": "Wybierz, kto to widzi i którzy agenci używają tego dla tych osób.",
       "people": "Osoby",
       "persons": "Wybrane osoby",
       "roles": "Role",
@@ -3004,7 +2959,6 @@
       "everyoneOut": "Nie",
       "levelIn": "Ma dostęp",
       "levelOut": "Brak dostępu",
-      "everyoneHelp": "Stuknij Wszyscy w przestrzeni roboczej, aby zamiast tego wybrać role i osoby.",
       "managersHelp": "Osoby, które zarządzają kluczami przestrzeni roboczej, zawsze widzą elementy zespołu.",
       "managersOnly": "Tylko zarządzający kluczami",
       "inRole": "osoby z rolą {{role}}",
@@ -3047,8 +3001,7 @@
       "routine": "rutyna {{name}}"
     },
     "uses": {
-      "title": "Ostatnie użycia",
-      "none": "Jeszcze nieużywany."
+      "title": "Ostatnie użycia"
     },
     "card": {
       "save": "Zapisz w Vault",
@@ -3069,14 +3022,12 @@
     "bySelfUntil": "Ustawione przez: {{name}} · {{when}}"
   },
   "dashboards": {
-    "homeRow": "Tylko ty",
     "create": "Utwórz",
     "routineTarget": "jego widżet",
     "pin": {
       "which": "Który wykres"
     },
     "organize": {
-      "hint": "Przytrzymaj widżet, by go przeciągnąć, albo użyj strzałek. Gotowe zapisuje kolejność.",
       "holdHint": "Przytrzymaj i przeciągnij, żeby go przenieść.",
       "up": "Przenieś wyżej",
       "down": "Przenieś niżej",
@@ -3089,16 +3040,23 @@
     "pinned": "Przypięto na górze",
     "unpinned": "Odpięto",
     "widget": {
-      "caresFor": "{{name}} się nim zajmuje",
       "refreshing": "{{name}} go aktualizuje.",
       "scheduleSaved": "Teraz aktualizuje się {{schedule}}",
       "alertSaved": "Zapisano alert",
       "removed": "Usunięto widżet. Jego rutyna się zatrzymała.",
       "routine": "Jego rutyna",
-      "onBoard": "Gdzie jest",
       "title": "Tytuł",
       "titlePlaceholder": "Krótka nazwa widżetu",
-      "titleSaved": "Zapisano tytuł"
+      "titleSaved": "Zapisano tytuł",
+      "screenAdd": "Dodaj do ekranu początkowego",
+      "screenTitle": "Widżet na ekranie początkowym",
+      "screenPrivacy": "Ten widżet pojawi się w galerii widżetów telefonu. Każdy, kto widzi ekran początkowy, może odczytać jego dane.",
+      "screenAllow": "Zezwól na ten widżet",
+      "screenStop": "Ukryj dane",
+      "screenIos": "Przytrzymaj puste miejsce na ekranie początkowym. Stuknij Edytuj, a następnie Dodaj widżet, lub stuknij +. Wyszukaj agentes i dodaj widżet.",
+      "screenChoose": "Aby wybrać zawartość, przytrzymaj widżet i stuknij Edytuj widżet.",
+      "screenLatest": "Ten iPhone wyświetla ostatni zatwierdzony widżet.",
+      "screenAndroid": "Przytrzymaj puste miejsce na ekranie głównym. Wybierz Widżety, wyszukaj agentes i wybierz widżet."
     },
     "example": {
       "stats1": "Odwiedzający",
@@ -3282,10 +3240,10 @@
     },
     "access": {
       "title": "Wybierz, czego może używać każdy agent",
-      "text": "Połącz usługę i ustaw tutaj dostęp każdego agenta.",
+      "text": "Połącz aplikację i ustaw tutaj dostęp każdego agenta.",
       "viewerTitle": "Tutaj pojawia się dostęp każdego agenta",
-      "viewerText": "Osoba zarządzająca konektorami połączy pierwszą usługę.",
-      "action": "Połącz usługę"
+      "viewerText": "Osoba zarządzająca aplikacjami połączy pierwszą aplikację.",
+      "action": "Połącz aplikację"
     },
     "board": {
       "title": "Zobacz to, co ważne, na jednym panelu",
@@ -3301,9 +3259,9 @@
     },
     "connectors": {
       "title": "Daj agentom narzędzia",
-      "text": "Połącz usługę, a zaczną w niej czytać i działać.",
+      "text": "Połącz aplikację, a zaczną w niej czytać i działać.",
       "viewerTitle": "Tutaj pojawiają się narzędzia agentów",
-      "viewerText": "Osoba zarządzająca konektorami połączy usługi poniżej."
+      "viewerText": "Aplikacje łączy osoba, która nimi zarządza, a one pojawią się tutaj."
     },
     "audit": {
       "title": "Nic do sprawdzenia",
@@ -3687,17 +3645,18 @@
     "leave": "Opuść",
     "captionsOn": "Pokaż napisy",
     "captionsOff": "Ukryj napisy",
-    "inviteAgent": "Zaproś agenta",
-    "inviteTitle": "Zaproś agenta do rozmowy",
+    "inviteAgent": "Zaproś",
+    "inviteTitle": "Zaproś do rozmowy",
     "you": "Ty",
     "speaking": "{{name}} mówi",
     "chip": {
-      "listening": "Słucha",
       "thinking": "Myśli",
-      "speaking": "Mówi",
+      "working": "Pracuje",
       "ringing": "Dzwoni",
-      "joining": "{{name}} zaraz dołączy"
+      "joining": "{{name}} zaraz dołączy",
+      "sharing": "Udostępnia ekran"
     },
+    "watchScreen": "Zobacz ekran: {{name}}",
     "connecting": "Łączenie",
     "reconnecting": "Ponowne łączenie",
     "micBlocked": "Twój mikrofon jest zablokowany, więc nikt cię nie słyszy. Zezwól na niego w Ustawieniach.",
@@ -3712,12 +3671,15 @@
     "ringing": "Dzwoni do ciebie",
     "ringingIn": "Rozmowa w {{place}}",
     "decline": "Odrzuć",
-    "reply": "Wiadomość",
     "answer": "Odbierz",
     "endedTitle": "Rozmowa zakończona",
+    "endedRemoved": "Usunięto cię z rozmowy.",
     "endedIdle": "Rozmowa zakończyła się po dłuższej ciszy.",
     "endedLength": "Trwała {{time}}.",
     "endedOther": "Wszyscy opuścili rozmowę.",
+    "movedTitle": "Na innym urządzeniu",
+    "movedText": "Dołączono do tej rozmowy na innym urządzeniu.",
+    "joinHere": "Dołącz tutaj",
     "failedTitle": "Nie udało się połączyć",
     "failedText": "Sprawdź połączenie i zadzwoń ponownie.",
     "close": "Zamknij",
@@ -3735,6 +3697,10 @@
       "minutes_few": "{{count}} minuty",
       "minutes_many": "{{count}} minut",
       "minutes_other": "{{count}} minuty",
+      "seconds_one": "{{count}} sekunda",
+      "seconds_few": "{{count}} sekundy",
+      "seconds_many": "{{count}} sekund",
+      "seconds_other": "{{count}} sekundy",
       "actionItems": "Kolejne kroki",
       "decisions": "Decyzje",
       "summary": "Podsumowanie",
@@ -3749,8 +3715,44 @@
       "open": "Otwórz podsumowanie",
       "tabRecap": "Podsumowanie",
       "tabTranscript": "Transkrypcja",
+      "shareText": "Udostępnij jako tekst",
+      "shareCsv": "Udostępnij jako CSV",
       "noTranscript": "Ta rozmowa nie ma transkrypcji",
-      "missing": "Otwórz podsumowanie z jego wiadomości na czacie"
+      "missing": "Otwórz podsumowanie z jego wiadomości na czacie",
+      "writing": "Piszę podsumowanie",
+      "failed": "Nie udało się napisać podsumowania",
+      "readTranscript": "Przeczytaj transkrypcję"
+    },
+    "recording": {
+      "record": "Nagrywaj",
+      "stop": "Zatrzymaj nagrywanie",
+      "starting": "Uruchamianie nagrywania",
+      "mark": "Nagrywanie",
+      "markSaid": "Nagrywanie, {{time}}",
+      "confirmTitle": "Nagrać tę rozmowę?",
+      "confirmText": "Wszyscy w rozmowie dostaną powiadomienie i zobaczą, że trwa nagrywanie. Wideo zostanie zapisane w tej konwersacji.",
+      "toast": {
+        "youStarted": "Rozpoczęto nagrywanie",
+        "started": "{{name}} rozpoczyna nagrywanie",
+        "youStopped": "Zatrzymano nagrywanie",
+        "stopped": "{{name}} zatrzymuje nagrywanie",
+        "stoppedOther": "Nagrywanie zostało zatrzymane",
+        "callEnded": "Nagrywanie zostało zatrzymane: rozmowa się zakończyła",
+        "limit": "Nagrywanie zostało zatrzymane po osiągnięciu limitu 3 godzin",
+        "noStart": "Nagrywanie się nie rozpoczęło. Spróbuj ponownie za minutę.",
+        "recorder": "Nagrywanie zostało zatrzymane: rejestrator zawiódł. Uruchom je ponownie, aby dalej nagrywać.",
+        "disk": "Nagrywanie zostało zatrzymane: na serwerze nagrań zabrakło miejsca. Spróbuj później.",
+        "beingRecorded": "Ta rozmowa jest nagrywana"
+      },
+      "cardTitle": "Nagranie rozmowy",
+      "saving": "Zapisywanie nagrania",
+      "download": "Pobierz",
+      "failed": {
+        "recorder": "Rejestrator się zatrzymał, więc ta rozmowa nie ma wideo.",
+        "upload": "Nie udało się zapisać wideo w Drive.",
+        "disk": "Na serwerze nagrań zabrakło miejsca, więc ta rozmowa nie ma wideo.",
+        "storage": "Magazyn plików workspace’u odrzucił wideo. Administrator może to sprawdzić w Ustawienia › Magazyn."
+      }
     },
     "voice": {
       "title": "Głos i rozmowy",

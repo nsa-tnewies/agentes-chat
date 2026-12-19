@@ -1,5 +1,5 @@
 import { type Message, useIssue } from "@agenteschat/client";
-import { type HandedTask, handedTasksOf, type IssueWorkRef, issueTakenOf } from "@agenteschat/client/lib/issues";
+import { type HandedTask, type IssueWorkRef, issueTakenOf } from "@agenteschat/client/lib/issues";
 import { viewRefsOf } from "@agenteschat/client/lib/surface-view";
 import { breaksAfterSlashes } from "@agenteschat/client/lib/text";
 import { memo } from "react";
@@ -16,7 +16,8 @@ import { useColors, useOrgId, useWhen } from "../shared/hooks";
 import { useSurface } from "../shared/parts";
 import { usePresenceOf } from "../status/hooks";
 import { useWatchableComputer } from "./DmComputerButton";
-import { useCardTop, useMessageCardFrame, useQuietInset } from "./look";
+import { eventRowFrame } from "./logic";
+import { useCardTop, useMessageCardFrame } from "./look";
 import { useRowDirectory, useRowMeId } from "./row-data";
 
 /**
@@ -72,12 +73,11 @@ export const IssueTakenLine = memo(function IssueTakenLine({ message, gap }: { m
   const { t } = useTranslation();
   const dir = useRowDirectory();
   const when = useWhen();
-  const inset = useQuietInset();
   const taken = issueTakenOf(message.meta);
   if (!taken) return null;
   const name = dir.nameOf(message.author);
   return (
-    <View style={[styles.line, { paddingLeft: inset, marginTop: gap }]}>
+    <View style={eventRowFrame(gap)}>
       <EventPill mark="issue" time={when.time(message.createdAt)}>
         {t("chat.issueWork.taken", { name })}{" "}
         <Text
@@ -97,10 +97,10 @@ export const IssueTakenLine = memo(function IssueTakenLine({ message, gap }: { m
 
 /**
  * The tasks the right hand handed on in this reply (ADR 0137 §13), as on the web: one row each, "#42 Campanha de
- * Natal", its agent and its live state. A tap opens the task's conversation, where the work happens.
+ * Natal", its agent and its live state. A tap opens the task's conversation, where the work happens. `tasks`: the
+ * reply's, but those a hand-off card here follows (`chippedTasksOf`).
  */
-export function HandedTaskChips({ message }: { message: Message }) {
-  const tasks = handedTasksOf(message.meta);
+export function HandedTaskChips({ tasks }: { tasks: readonly HandedTask[] }) {
   if (tasks.length === 0) return null;
   return (
     <View style={styles.chips}>
@@ -245,7 +245,4 @@ const styles = StyleSheet.create({
   grow: { flex: 1, flexShrink: 1 },
   foot: { flexDirection: "row", alignItems: "center", gap: 4 },
   bold: { fontWeight: "600" },
-  // An event pill at the messages' words, left aligned; the list sets its top.
-  line: { paddingRight: 16 },
-  // The pill's words' size (its sentence sets it; a nested text keeps the variant's own otherwise).
 });

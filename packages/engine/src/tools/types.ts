@@ -1,7 +1,9 @@
 import type { Database, schema } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
+import type { RunAuthority } from "../authority";
 import type { CodeSessionContext } from "../code-sessions";
 import type { OutcomeKind } from "../context/outcomes";
+import type { ScriptDelivery } from "../routine-scripts/guards";
 import type { JsonSchema } from "./json-schema";
 
 type ApprovalRow = typeof schema.approvals.$inferSelect;
@@ -18,6 +20,12 @@ export interface AheadRequest {
 
 /** `scheduled`: the agent never asks (ADR 0173), so nobody approves it: what the agent reads instead of waiting. */
 export type AheadOutcome = { ok: true; approval: ApprovalRow; scheduled?: string } | { ok: false; message: string };
+
+/**
+ * The most of a read's output a routine's script gets (`ToolContext.byScript`, ADR 0317): code reads a whole JSON
+ * answer where a model reads an excerpt. The sandbox's own `ANSWER_CHARS`, which it holds to again.
+ */
+export const SCRIPT_RESULT_CHARS = 256_000;
 
 /** Who is calling a tool: always an agent inside a run. */
 export interface ToolContext {
@@ -47,6 +55,12 @@ export interface ToolContext {
    */
   bridge?: { machineId: string; taskId?: string };
   /**
+   * The run waits on a card its computer brain's call posted this turn (`BridgeIdentity.askOnly`): a call that needs an
+   * approval joins that card, and the notebook, memory and follow-up tools still run (`keepsPlan` in gateway.ts); any
+   * other (a question or a secret's ask included) is refused, never run.
+   */
+  askOnly?: boolean;
+  /**
    * Tools on demand (ADR 0043): the tool groups this run loaded (`Transcript.toolGroups`); the others sit
    * behind `find_tools` / `use_tool`. Undefined or null: every tool is listed as is.
    */
@@ -56,6 +70,18 @@ export interface ToolContext {
    * do is the run policy's (`run-policy.ts`), read from who is behind the run, never from this flag.
    */
   background?: boolean;
+  /** Only the executor sets this on a verified scheduled update. It never comes from tool arguments. */
+  widgetReplay?: { fingerprint: string; updatedAt: Date; alerting: boolean };
+  /**
+   * Only the executor sets this, for the report of a routine's proven script (ADR 0317 §2), never from a call's input:
+   * `hand_off` posts it without its resourcefulness hold, which judges a model's turn, not code.
+   */
+  scriptDelivery?: ScriptDelivery;
+  /**
+   * Only a routine's script host sets this (ADR 0317), never a call's input: code reads the answer, not a model. A
+   * read may answer whole, up to `SCRIPT_RESULT_CHARS` (`web_fetch`: the page's whole text, without its `Page:` line).
+   */
+  byScript?: true;
   /**
    * The call runs because a person approved it (`executeApproved`): the computer runs its command even
    * when its command policy would hold it. Never set from a call's input.
@@ -77,6 +103,8 @@ export interface ToolContext {
    * of the program on a computer. A server the operator listed is told (`callerStatement`, ADR 0181).
    */
   thinksWith?: string;
+  /** Selected by the executor for plain text summaries when the workspace only has a custom endpoint. */
+  summaryFallback?: string;
   /**
    * Set by the gateway and the executor, never from a call's input: the run's thread holds a confidential result
    * (ADR 0190), so what it posts goes under the message that asked it (`replyThreadOf`).
@@ -104,10 +132,15 @@ export interface ToolOutput {
   /** Ground truth this call produced (tests passed, PR merged…), recorded by the gateway. */
   outcome?: { kind: OutcomeKind; subject?: string; summary?: string; details?: Record<string, unknown> };
   /**
-   * Built-in `ask_user` and `ask_location` only: suspend the run until a person answers this question (its `why` is
+   * Built-in `ask_user`, `ask_location` and skill audience choices: suspend the run until a person answers (its `why` is
    * the gateway's). `kind: "location"`: the person shares their location instead (ADR 0277).
    */
-  waitForAnswer?: { text: string; choices: string[] | null; requestedForUserId: string | null; kind?: "location" };
+  waitForAnswer?: {
+    text: string;
+    choices: string[] | null;
+    requestedForUserId: string | null;
+    kind?: "location" | "skill";
+  };
   /** `request_secret` only: suspend the run until the person answers this request (ADR 0027). */
   waitForSecret?: { requestId: string };
   /** `schedule_action` only: suspend the run until a person decides this approval (`prepareAhead` made it). */
@@ -271,13 +304,17 @@ export interface ToolDefinition {
   /**
    * Our own tools only (`request_approval`, ADR 0126; a person's own mailbox, ADR 0038, or connection): who decides
    * this call's approval instead of the agent's owner and admins; `requestedBy` is the person behind the run. A message
-   * refuses the call (a role that isn't there); null approvers: the usual rule.
+   * refuses the call (a role that isn't there); null approvers: the usual rule. A server-resolved snapshot,
+   * when present, is bound to this action's hash and available to its approval card and execution.
    */
   approvers?(
     input: Record<string, unknown>,
     ctx: ToolContext,
     requestedBy: string | null,
-  ): Promise<{ ok: true; approvers: schema.ApprovalApprovers | null } | { ok: false; message: string }>;
+  ): Promise<
+    | { ok: true; approvers: schema.ApprovalApprovers | null; snapshot?: Record<string, unknown> }
+    | { ok: false; message: string }
+  >;
   /**
    * Rules about this call's arguments (which folders, recipients, daily cap…),
    * run by the gateway after the scope check and schema validation, before
@@ -297,8 +334,18 @@ export type CallCheck =
   | { ok: true; data?: Record<string, unknown> }
   | { ok: false; message: string; data?: Record<string, unknown> };
 
+/**
+ * What the Tool Gateway read of the run for this listing or call, handed to every source: a source that needs it
+ * reads it here instead of the database. `authority`: who is behind the run (`runAuthorityById`), the same promise the
+ * gateway awaits, so a source waits on nothing more.
+ */
+export interface ListedFor {
+  authority: Promise<RunAuthority | null>;
+}
+
 /** Supplies tools for a run. The gateway filters them by the agent's scopes. */
 export interface ToolSource {
   readonly name: string;
-  tools(ctx: ToolContext): Promise<ToolDefinition[]>;
+  /** `run`: unset only where the gateway reads no authority (an approved action's call). */
+  tools(ctx: ToolContext, run?: ListedFor): Promise<ToolDefinition[]>;
 }

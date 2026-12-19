@@ -107,6 +107,15 @@ export function softTones(color: AgentColorName, surface: string): string[] {
   ];
 }
 
+/**
+ * An agent's call tile with its camera off: the soft version, quieter still, so its face reads in front of it. Each
+ * step is near its neighbour (a faint dither) and the deepest is about half way into the color.
+ */
+export function callTones(color: AgentColorName, surface: string): string[] {
+  const [top] = gradientOf(color);
+  return [0, 0.06, 0.12, 0.2, 0.3, 0.42, 0.55].map((k) => (k ? mix(surface, top, k) : surface));
+}
+
 /** Eyes are white on every agent, everywhere (the agent engine). */
 export const EYE = EYE_COLOR;
 
@@ -188,6 +197,8 @@ export interface SkyFrame {
   tones: number[];
   /** Held still (reduced motion, or nobody looking): what it draws from a clock of its own draws one fixed moment. */
   still: boolean;
+  /** The pointer in this sky's pixels, and the seconds since it last moved (Infinity before it ever does). */
+  pointer?: { x: number; y: number; idle: number };
 }
 
 /** Whether a pixel agent at (x, y), `k` sky pixels per sprite pixel, comes within `pad` sky pixels of any box. */

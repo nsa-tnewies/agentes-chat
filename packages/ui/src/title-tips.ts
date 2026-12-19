@@ -2,7 +2,7 @@ import { hoverPointer, movesByKeys, trackInput } from "./device";
 import { EDGE_ROOM, placeTip, TIP_GAP } from "./floating";
 
 /** How long a mouse or a pen rests on an element before its tip opens. */
-export const TITLE_TIP_OPEN_MS = 500;
+export const TITLE_TIP_OPEN_MS = 150;
 /** After the pointer leaves a shown tip, how long the next element's tip opens with no wait. */
 export const TITLE_TIP_GRACE_MS = 300;
 /** The tip's id: what a described element's `aria-describedby` names while it shows. */
@@ -27,6 +27,16 @@ const FIELDS = "input, textarea, select, [contenteditable]";
 const WHOLE = "[data-tip-whole]";
 
 /**
+ * How much taller than its box words may be and still be whole: a glyph's overhang, such as a descender past a tight
+ * line (the sidebar's 15.5px workspace name on its 18px line, by 3px), never a line of its own. Half a line.
+ */
+function overhang(part: HTMLElement): number {
+  const style = getComputedStyle(part);
+  const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+  return Math.max(2, Number.isFinite(line) ? line / 2 : 0);
+}
+
+/**
  * The words of `el` that its box cuts (wider or taller than shown, a screen reader's clipped name too), whole and in
  * order, each once. Not those of a source inside it (a row's button says its own), nor those not laid out at all.
  */
@@ -35,7 +45,8 @@ function cutWords(el: HTMLElement, selector: string): string[] {
   for (const part of el.querySelectorAll<HTMLElement>(selector)) {
     if (part.parentElement?.closest(SOURCES) !== el || part.getClientRects().length === 0) continue;
     // Taller only by a glyph's overhang is whole; a shorter form of its words in its place (`data-tip-cut`) is cut.
-    const over = part.scrollWidth > part.clientWidth || part.scrollHeight > part.clientHeight + 2;
+    const taller = part.scrollHeight - part.clientHeight;
+    const over = part.scrollWidth > part.clientWidth || (taller > 2 && taller > overhang(part));
     if (!over && !part.hasAttribute("data-tip-cut")) continue;
     const words = (part.getAttribute("data-tip-whole") || part.textContent || "").trim();
     if (words && !out.some((w) => w.includes(words))) out.push(words);
@@ -111,6 +122,10 @@ export function installTitleTips(doc: Document = document): () => void {
 
   let anchor: HTMLElement | null = null;
   let text = "";
+  /** True when `anchor` was held on hover without measuring `cutWords` yet (computed right before showing). */
+  let lazyCut = false;
+  /** Target hovered while waiting `TITLE_TIP_OPEN_MS` when no `[title]` needed immediate native suppression. */
+  let pendingTarget: Element | null = null;
   /** The anchor's `title` as the page wrote it: the tip's text adds its cut words, which never go back on it. */
   let own = "";
   let by: "pointer" | "keys" = "pointer";
@@ -179,8 +194,14 @@ export function installTitleTips(doc: Document = document): () => void {
   const observe = () => {
     watch.disconnect();
     if (anchor && held.title) watch.observe(anchor, { attributes: true, attributeFilter: ["title"] });
-    // A shown tip goes with its element when the page removes it under a resting pointer.
-    if (shown) watch.observe(doc.body, { childList: true, subtree: true });
+    // A shown tip goes with its element when the page removes it (or any ancestor) under a resting pointer.
+    // Observing each ancestor's direct childList (never `subtree: true` on body) catches removal immediately
+    // without firing on unrelated mutations (streaming messages, sidebar updates, typing).
+    if (shown && anchor) {
+      for (let p: Node | null = anchor.parentNode; p && p !== doc; p = p.parentNode) {
+        watch.observe(p, { childList: true });
+      }
+    }
   };
 
   const hold = (el: HTMLElement, words: string, how: "pointer" | "keys") => {
@@ -214,6 +235,14 @@ export function installTitleTips(doc: Document = document): () => void {
 
   const show = (now: boolean) => {
     if (!anchor?.isConnected) return;
+    if (lazyCut) {
+      lazyCut = false;
+      text = held.title ? titled(anchor, own) : text;
+      if (!text) {
+        leave(false);
+        return;
+      }
+    }
     tip.textContent = text;
     tip.classList.toggle("ac-tip--now", now);
     doc.body.append(tip);
@@ -255,6 +284,8 @@ export function installTitleTips(doc: Document = document): () => void {
   };
 
   const leave = (grace: boolean) => {
+    pendingTarget = null;
+    lazyCut = false;
     hide(grace);
     watch.disconnect();
     if (anchor) {
@@ -276,23 +307,89 @@ export function installTitleTips(doc: Document = document): () => void {
     return null;
   };
 
+  /** Zero-layout lookup for `[title]` or icon-only `[aria-label]` sources so native tooltips stay suppressed without measuring `cutWords`. */
+  const findFast = (start: Element): { el: HTMLElement; words: string; lazy: boolean } | null => {
+    for (let el = start.closest(SOURCES); el; el = el.parentElement?.closest(SOURCES) ?? null) {
+      if (!(el instanceof HTMLElement) || el.tagName === "IFRAME") continue;
+      if (el === anchor) return { el, words: text, lazy: lazyCut };
+      const title = el.getAttribute("title");
+      if (title !== null) {
+        if (el.hasAttribute("pattern")) return null;
+        if (!title.trim() && !el.querySelector(WHOLE)) return null;
+        return { el, words: title.trim(), lazy: true };
+      }
+      if (
+        el.matches(ICON_ONLY) &&
+        !el.hasAttribute("data-no-tip") &&
+        !el.hasAttribute("aria-describedby") &&
+        el.getAttribute("aria-expanded") !== "true" &&
+        !el.textContent?.trim()
+      ) {
+        const label = el.getAttribute("aria-label");
+        if (label) return { el, words: label, lazy: false };
+      }
+    }
+    return null;
+  };
+
   const onOver = (e: PointerEvent) => {
     if (!hoverPointer(e.pointerType) || e.buttons) return;
     pointer = { x: e.clientX, y: e.clientY };
-    const found = find(e.target);
-    if (found && found.el === anchor) return;
-    if (!found) {
+    const target = e.target;
+    if (!(target instanceof Element)) {
       if (by === "pointer") leave(true);
       return;
     }
+    // Staying inside the currently held anchor: no work needed.
+    if (anchor?.contains(target) && target.closest(SOURCES) === anchor) return;
     const now = shown || warm;
+    // When a tip is already open or in grace period, resolve immediately so moving across toolbar icons stays instant.
+    if (now) {
+      const found = find(target);
+      if (found && found.el === anchor) return;
+      if (!found) {
+        if (by === "pointer") leave(true);
+        return;
+      }
+      leave(false);
+      hold(found.el, found.words, "pointer");
+      show(true);
+      return;
+    }
+    // Cold hover sweep: avoid all `cutWords()` layout reads (`getClientRects`/`scrollWidth`) until the 500ms timer fires!
+    if (pendingTarget && pendingTarget === target) return;
+    const source = target.closest(SOURCES);
+    if (!source) {
+      if (by === "pointer") leave(true);
+      return;
+    }
+    const fast = findFast(target);
+    if (fast && fast.el === anchor) return;
     leave(false);
-    hold(found.el, found.words, "pointer");
-    if (now) show(true);
-    else wait = setTimeout(() => show(false), TITLE_TIP_OPEN_MS);
+    if (fast) {
+      lazyCut = fast.lazy;
+      hold(fast.el, fast.words, "pointer");
+      wait = setTimeout(() => show(false), TITLE_TIP_OPEN_MS);
+      return;
+    }
+    pendingTarget = target;
+    wait = setTimeout(() => {
+      const el = pendingTarget;
+      pendingTarget = null;
+      if (!el?.isConnected) return;
+      const found = find(el);
+      if (!found) return;
+      hold(found.el, found.words, "pointer");
+      show(false);
+    }, TITLE_TIP_OPEN_MS);
   };
   const onOut = (e: PointerEvent) => {
-    if (!anchor || by !== "pointer" || !hoverPointer(e.pointerType)) return;
+    if (by !== "pointer" || !hoverPointer(e.pointerType)) return;
+    if (pendingTarget && (!(e.relatedTarget instanceof Node) || !pendingTarget.contains(e.relatedTarget))) {
+      pendingTarget = null;
+      clearTimeout(wait);
+    }
+    if (!anchor) return;
     if (!(e.relatedTarget instanceof Node) || !anchor.contains(e.relatedTarget)) leave(true);
   };
   const onMove = (e: PointerEvent) => {

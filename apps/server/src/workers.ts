@@ -77,7 +77,9 @@ import {
   refreshNativeTokens,
   refreshPlanModels,
   releaseJobs,
+  runDueWikiGitSyncs,
   type SiteIcons,
+  sweepBrowserDevices,
   sweepEndedInboxes,
   sweepExpiredVoice,
   sweepFeedbackFiles,
@@ -86,6 +88,7 @@ import {
   sweepSupportRequests,
   sweepWidgetDrafts,
   type VoiceDeps,
+  type WikiGitSyncDeps,
   wakeSnoozedNotifications,
   workerLive,
 } from "@agenteschat/engine";
@@ -158,6 +161,8 @@ export interface WorkerDeps {
   mail?: { deps: MailDeps; pollSeconds: number };
   /** Connectors of our own (ADR 0170): Telegram bots without a webhook are polled. */
   connectors?: ConnectorDeps;
+  /** Connected Git repositories for wiki Markdown sync. */
+  wikiGitSync?: WikiGitSyncDeps;
   /** The server's GitHub App: polled when GitHub's webhook doesn't reach the server (ADR 0156 addendum of 2026-12-02). */
   github?: GitHubPollDeps;
   /** The agent browser's live view (ADR 0040): expired handoffs are told to its viewers. */
@@ -283,8 +288,11 @@ export const WORKER_INTERVALS_MS = {
   feedbackFiles: 6 * 3600_000,
   /** Wiki pages in the trash past 30 days are removed with their history. */
   wikiPurge: 6 * 3600_000,
+  /** Connected Git repositories checked against their configured wiki sync cadence. */
+  wikiGitSync: 60_000,
   /** Pictures of agents' browsers that no longer show (ADR 0040 §22). */
   agentPictures: 3600_000,
+  browserDevices: 60_000,
   /** How often watched IMAP folders are looked at (each is checked every `MAIL_POLL_SECONDS`). */
   mailPoll: 30_000,
   /** Telegram bots on a server the internet doesn't reach: `getUpdates` (ADR 0170 §5). */
@@ -654,11 +662,20 @@ export function startWorkers(deps: WorkerDeps) {
   }
 
   every("agentPictures", WORKER_INTERVALS_MS.agentPictures, async () => void (await pruneAgentPictures(db)));
+  every("browserDevices", WORKER_INTERVALS_MS.browserDevices, () => sweepBrowserDevices(db));
 
   every("wikiPurge", WORKER_INTERVALS_MS.wikiPurge, async () => {
     const purged = await purgeDeletedWikiPages(db);
     if (purged > 0) log.info("wiki pages past the trash purged", { pages: purged });
   });
+
+  const wikiGitSync = deps.wikiGitSync;
+  if (wikiGitSync) {
+    every("wikiGitSync", WORKER_INTERVALS_MS.wikiGitSync, async () => {
+      const synced = await runDueWikiGitSyncs(wikiGitSync);
+      if (synced > 0) log.info("wiki Git repositories synchronized", { workspaces: synced });
+    });
+  }
 
   every("widgetDrafts", WORKER_INTERVALS_MS.widgetDrafts, async () => {
     const swept = await sweepWidgetDrafts({ db, pubsub: deps.pubsub });

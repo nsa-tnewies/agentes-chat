@@ -93,6 +93,22 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "VOICE_SERVICE_URL, VOICE_SERVICE_TOKEN and VOICE_BRIDGE_TOKEN go together: set all three or none",
     ]);
   }
+  const replySet = [
+    config.VOICE_REPLY_URL,
+    config.VOICE_REPLY_API_KEY,
+    config.VOICE_REPLY_MODEL,
+    config.VOICE_REPLY_PRICES,
+  ].filter(Boolean);
+  if (replySet.length > 0 && replySet.length < 4) {
+    throw new ConfigError([
+      "VOICE_REPLY_URL, VOICE_REPLY_API_KEY, VOICE_REPLY_MODEL and VOICE_REPLY_PRICES go together: set all four or none",
+    ]);
+  }
+  if (config.VOICE_REPLY_STYLE && replySet.length === 0) {
+    throw new ConfigError([
+      "VOICE_REPLY_STYLE needs VOICE_REPLY_URL, VOICE_REPLY_API_KEY, VOICE_REPLY_MODEL and VOICE_REPLY_PRICES",
+    ]);
+  }
   // Each token opens one door: equal to another, the voice service could walk through that one too.
   for (const other of [
     "OPERATOR_API_TOKEN",

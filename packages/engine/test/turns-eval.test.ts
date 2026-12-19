@@ -141,9 +141,19 @@ const size = (r: ModelRequest) =>
  * sempre" is and isn't offered adds about 180 (about 54,340 on the Cloud); reading back before building on something
  * not shown above (its line in "# How you work") adds about 200 (about 54,540 on the Cloud); steps in another product
  * read from its current docs and given click by click (its line in "# How you work") adds 185 (54,729 on the Cloud);
- * the ceiling leaves a little room above them.
+ * only independent approvals asked together, a dependent one after its decision (`ASK_APPROVALS_TOGETHER`), adds about
+ * 200 (54,937 on the Cloud); a memory's `link` on `remember` and `update_memory` (link, don't copy) adds 290 (55,227
+ * on the Cloud with both); what was made going with the reply as itself (its line in "# How you work"), taste work's
+ * concepts going on with the recommended one (`ASK_CHOICES_LINE`, `ask_choices`' `recommended` and `go_on`), and how a
+ * change was checked and pictures of what people see (`SAY_HOW_CHECKED`, `SHOW_VISUAL_CHANGES`) add 799 (56,084 on the
+ * Cloud); concepts only for work left open, drafts first when a redo would waste hours, and `ask_choices` saying where
+ * `go_on` doesn't end the turn add 143 (56,227 on the Cloud); the browser kept for pages that need one (web search and
+ * `web_fetch` first, files through the file tools) and planning asks ending at the plan add 559 (56,786 on the Cloud);
+ * `ask_user` saying a text to approve goes in the question or whole before the call adds 230 (57,016 on the Cloud); the
+ * colleague line letting a reply read at a glance (its points as bold sentences, never labels, things of a kind in a
+ * list, what to type in code) adds 248 (57,264 on the Cloud); the ceiling leaves a little room above them.
  */
-const OI_CEILING_CHARS = 54_830;
+const OI_CEILING_CHARS = 57_400;
 
 test("a DM 'oi' stays under the size ceiling", async () => {
   const [request] = await play(TURNS.find((t) => t.id === "greet-dm") as ScriptedTurn);

@@ -137,8 +137,10 @@ export const APP_PAGES = {
   right_hand: "Your own settings (name, AI, budget, who may use you)",
   import: "Importing agents",
   approvals: "Approvals, waiting and decided",
-  proposals: "Proposed changes to agents and the workspace context, waiting and decided (a tab of Approvals)",
+  proposals: "The Agent improvements filter in the inbox (what changed, why and how to undo it)",
   routines: "Routines",
+  sectors:
+    "Team › Departments (setores): every department with its agents and channels; create, rename, merge or delete one",
   drive: "Drive (files)",
   wiki: "Wiki",
   issues: "Issues",
@@ -560,7 +562,7 @@ export function createSetupToolSource(deps: {
       },
     ]);
     return {
-      content: `Made at once, as they asked: ${agentNamed(agent)}.${made.ai === "none" ? " It has no AI to think with yet." : ""} ${inApp ? "Undo is under your reply. Say it is made, in one line." : undoOnSurface()}`,
+      content: `Made at once, as they asked: ${agentNamed(agent)}.${made.ai === "none" ? " It has no AI to think with yet." : ""} ${inApp ? "Its card shows it made. Say it is made, in one line." : undoOnSurface()}`,
       data: { agentProposal: { messageId }, agentId: agent.id },
     };
   };
@@ -1121,7 +1123,7 @@ export function createSetupToolSource(deps: {
             const near = where ? [] : catalogNear(app, deps.catalog);
             return {
               content: where
-                ? `This isn't connected with a card: a person who manages connectors does it in ${place("connectors_browse")}, under ${where}. Tell the person exactly this.`
+                ? `This isn't connected with a card: a person who manages connectors does it in ${place("app_store")}, under ${where}. Tell the person exactly this.`
                 : near.length
                   ? `"${app}" isn't in the catalog by that name. Closest: ${near.join(", ")}. If the person meant one of them, call again with it as \`app\` (when more than one could be it, ask which in one short line). Otherwise ask for its MCP server's https address and pass it as \`url\`.`
                   : `"${app}" isn't in the catalog. Ask the person for its MCP server's https address and pass it as \`url\`.`,

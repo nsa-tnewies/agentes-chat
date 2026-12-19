@@ -819,6 +819,7 @@ export function chatRoutes(deps: AppDeps) {
             judge: deps.extras?.context?.judge,
             talker: deps.extras?.talker,
             gifs: adapters.gifs,
+            packageFiles: deps.extras?.artifacts,
           },
           user.id,
           orgId,

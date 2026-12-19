@@ -102,7 +102,8 @@ export async function surfaceQuestionOf(
         .from(calendarProposals)
         .where(and(eq(calendarProposals.orgId, orgId), eq(calendarProposals.id, asked.id)));
       if (p?.status !== "pending" || p.requesterUserId !== userId) return null;
-      // The button confirms and invites: the chat shows all the app's card does, the end and who is invited.
+      // The chat shows all the app's card does, the end and who is invited. The button says it invites only when the
+      // proposal names someone besides who asked, who makes the event and is never invited to it (`createCalendarEvent`).
       const when = formatSlot(p.startAt, p.endAt, await zoneOf(db, orgId, userId), locale);
       const invited = p.participants;
       const ids = (type: string) => invited.filter((a) => a.type === type).map((a) => a.id);
@@ -121,13 +122,14 @@ export async function surfaceQuestionOf(
           : [],
       ]);
       const names = invited.flatMap((a) => [...people, ...bots].find((r) => r.id === a.id)?.name ?? []);
+      const invitesOthers = invited.some((a) => !(a.type === "person" && a.id === userId));
       const detail = names.length
         ? serverText(locale, "calendar.proposalDetail", { when, people: formatList(locale, names) })
         : when;
       return {
         title: `${serverText(locale, "chat.body.calendar_proposal", { title: p.title })}\n${detail}`,
         options: [
-          { id: "confirm", title: serverText(locale, "calendar.confirm") },
+          { id: "confirm", title: serverText(locale, invitesOthers ? "calendar.confirm" : "calendar.confirmAlone") },
           { id: "dismiss", title: serverText(locale, "calendar.otherTime") },
         ],
       };
@@ -139,7 +141,12 @@ export async function surfaceQuestionOf(
       const [only, ...more] = card.content.questions;
       if (!only || more.length > 0) return null;
       if ((await getChoices(artifactDeps, userId, orgId, asked.id)).answer) return null;
-      return { title: only.question, options: indexed(only.options.map((o) => o.label)) };
+      // A button holds a label alone: the agent's mark goes under the question, as the app's card shows it.
+      const marked = only.options.find((o) => o.recommended);
+      const mark = marked
+        ? `\n${serverText(locale, card.content.goOn ? "choices.goingWith" : "choices.recommended")}: ${marked.label}`
+        : "";
+      return { title: `${only.question}${mark}`, options: indexed(only.options.map((o) => o.label)) };
     }
     // A vote of several options takes them in one call, which one tap can't make: it goes as words and its card.
     if (card.content.kind === "poll" && !card.content.multiple) {

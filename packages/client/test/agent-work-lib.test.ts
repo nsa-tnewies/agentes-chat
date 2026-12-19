@@ -22,12 +22,13 @@ import {
   threadWorkState,
   threadWorkWord,
   workDetail,
+  workForConversation,
   workLine,
   workTime,
 } from "../src/lib/agent-work";
 import { consultPair, pairItemOf } from "../src/lib/consult-group";
 import { formatTime } from "../src/lib/format";
-import { agentFaceWord, agentPresenceShown } from "../src/lib/presence";
+import { agentFaceOf, agentFaceWord, agentPresenceShown } from "../src/lib/presence";
 import { applyConsultEvent, type ConsultsState } from "../src/realtime/consults";
 
 const NOW = Date.parse("2026-10-14T13:44:00Z");
@@ -161,6 +162,17 @@ describe("an agent's face", () => {
     expect(agentFaceWord(t, "waiting")).toBe("Esperando você");
     expect(agentFaceWord(en, "online")).toBe("Available");
   });
+
+  test("in a call it is there: never offline for want of this person's AI, out or idle; held still reads offline", () => {
+    expect(agentFaceOf(status({ presence: "away" }), "no_ai")).toEqual({ presence: "offline", noAi: true });
+    expect(agentFaceOf(status({ presence: "away" }), "no_ai", false, true)).toEqual({
+      presence: "online",
+      noAi: false,
+    });
+    expect(agentFaceOf(status({ presence: "out" }), "ready", false, true).presence).toBe("online");
+    expect(agentFaceOf(status({ presence: "busy", working: true }), "ready", false, true).presence).toBe("working");
+    expect(agentFaceOf(status({ presence: "offline" }), "ready", false, true).presence).toBe("offline");
+  });
 });
 
 describe("a thread's chip", () => {
@@ -175,6 +187,19 @@ describe("a thread's chip", () => {
 });
 
 describe("a return (ADR 0037 addendum of 2026-11-13)", () => {
+  test("only a return in this conversation's main timeline belongs in its preview", () => {
+    const later = work({ state: "later", threadId: null });
+    expect(workForConversation(later, later.channelId)).toBe(later);
+    expect(workForConversation(later, "dm")).toBeNull();
+    expect(workForConversation({ ...later, threadId: "t" }, later.channelId)).toBeNull();
+    expect(workForConversation({ ...later, channelId: null }, null)).toBeNull();
+    expect(workForConversation(later, undefined)).toBeNull();
+    for (const state of ["working", "you", "approval"] as const) {
+      const busy = work({ state });
+      expect(workForConversation(busy, "dm")).toBe(busy);
+    }
+  });
+
   const at = (min: number) => new Date(NOW + min * 60_000).toISOString();
   const soon = at(33);
   const late = at(23 * 60);

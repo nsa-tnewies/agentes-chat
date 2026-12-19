@@ -15,7 +15,7 @@ import {
   placeConsults,
 } from "@agenteschat/client/lib/consult-group";
 import { consultationsOf } from "@agenteschat/client/lib/consultations";
-import { taskConversationOf } from "@agenteschat/client/lib/issues";
+import { handedTasksOf, linedTasksOf, taskConversationOf } from "@agenteschat/client/lib/issues";
 import { handedReportsShown } from "@agenteschat/client/lib/long-work";
 import { supersededBrainNotices } from "@agenteschat/client/lib/machine-outages";
 import { talkFolds } from "@agenteschat/client/lib/talk-line";
@@ -24,10 +24,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { useTranslation } from "react-i18next";
 import { markRowId, receiptMessageId } from "../agent-receipts";
 import { buildRows, inTimeOrder, keepSameRows, sameItems } from "../logic";
-import { timesOnPull } from "../look";
 import type { Unseen } from "../scroll";
 import { movedOnKey, stoppedRunsKey, stoppedRunsOf } from "../stopped-runs";
-import { DIVIDER_KEY, isQuietLine, type Row, withLiveRows } from "./rows";
+import { DIVIDER_KEY, type Row, visibleTurn, withLiveRows } from "./rows";
 import type { ChatData } from "./useChatData";
 
 /** No questions to other agents here (yet): the same list each time, so the memos over it keep. */
@@ -102,9 +101,8 @@ export function useChatRows({
   // #eng"). Its count, not the lists' objects: the DM and channel lists are read again with each message, and the rows
   // were all built again with them.
   const replyCount = thread.data?.replyCount;
-  // In bubbles and compact the messages show no time (a pull does): a line says when the conversation picks up again
-  // (`PAUSE_MS`).
-  const timeLines = timesOnPull(rowLook.style);
+  // Both the time dividers and which requests join the speaker's turn depend on the look.
+  const style = rowLook.style;
   // Questions agents asked other agents from here, and work they handed over: each is one card in the conversation
   // (`placeConsults`), and the consulted agents' words draw nothing of their own. An asker at work that posted nothing
   // yet shows none: the line says them, and its reply brings the card. Out of the rows themselves, so what groups
@@ -208,12 +206,12 @@ export function useChatRows({
               ]
             : [];
       const hidden = (m: Message) => superseded.has(m.id) || folded(m);
-      return withTalks(withRelays([...head, ...buildRows(replies, hidden, timeLines)]));
+      return withTalks(withRelays([...head, ...buildRows(replies, hidden, style)]));
     }
     // A thread's replies live in the thread; the channel shows its link.
     const hidden = (m: Message) => superseded.has(m.id) || Boolean(m.threadId) || folded(m);
-    return withTalks(withRelays(buildRows(list, hidden, timeLines)));
-  }, [isThread, threadId, list, replyCount, superseded, timeLines, relays, t]);
+    return withTalks(withRelays(buildRows(list, hidden, style)));
+  }, [isThread, threadId, list, replyCount, superseded, style, relays, t]);
   // What agents do here now, after the messages (a browser card where it showed): browser cards, a picture on its way,
   // turns waiting for a computer.
   const liveRows = useMemo<Row[]>(
@@ -237,6 +235,7 @@ export function useChatRows({
     const { works, elsewhere } = relaysNow;
     if (works.size === 0 && elsewhere.size === 0) return messageRows;
     const asked = groupsByRun(consultList);
+    const lined = linedTasksOf(works);
     return messageRows.map((row) => {
       // A thread's root carries every work handed into the thread, whoever wrote it.
       if (row.kind !== "message" || (!row.message.agentRunId && !works.has(row.message.id))) return row;
@@ -246,7 +245,9 @@ export function useChatRows({
         ...((agentRunId && asked.get(agentRunId)) || []).map((c) => c.id),
         ...consultationsOf(meta).map((c) => c.consultationId),
       ].filter((c) => elsewhere.has(c));
-      if (!mine && own.length === 0) return row;
+      // A task it handed whose work has its card here: that card is the task, no chip says it again.
+      const taken = handedTasksOf(meta).flatMap((task) => (lined.has(task.issueId) ? [task.issueId] : []));
+      if (!mine && own.length === 0 && taken.length === 0) return row;
       const before = mine?.[0] ? earlier.get(mine[0].id) : undefined;
       return {
         ...row,
@@ -254,6 +255,7 @@ export function useChatRows({
         ...(mine ? { works: sameItems(handedWorks ?? [], mine) } : {}),
         ...(before ? { before } : {}),
         ...(own.length > 0 ? { elsewhere: own.join(" ") } : {}),
+        ...(taken.length > 0 ? { linedTasks: taken.join(" ") } : {}),
       };
     });
   }, [messageRows, relaysNow, consultList, earlier]);
@@ -355,12 +357,7 @@ export function useShownRows({
   const shownRows = useMemo(() => {
     const at = dividerKey ? rows.findIndex((r) => r.key === dividerKey) : -1;
     const all: Row[] = at >= 0 ? [...rows.slice(0, at), { kind: "unseen", key: DIVIDER_KEY }, ...rows.slice(at)] : rows;
-    const next = all.map((r, i): Row => {
-      if (r.kind !== "message") return r;
-      const above = all[i - 1];
-      if (isQuietLine(r)) return isQuietLine(above) ? { ...r, afterLine: true } : r;
-      return r.grouped && (above?.kind !== "message" || isQuietLine(above)) ? { ...r, newTurn: true } : r;
-    });
+    const next = all.map(visibleTurn);
     shownRef.current = keepSameRows(shownRef.current, next);
     return shownRef.current;
   }, [rows, dividerKey]);

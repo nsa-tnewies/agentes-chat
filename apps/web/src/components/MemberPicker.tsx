@@ -2,7 +2,7 @@ import type { Agent } from "@agenteschat/client";
 import { ownsAgentAs } from "@agenteschat/client/lib/agent-owner";
 import { listsAgent, managesAgent } from "@agenteschat/client/lib/audience";
 import { joinsChannels } from "@agenteschat/client/lib/right-hand";
-import { Checkbox, InfoHint, SearchField, Token, TokenList } from "@agenteschat/ui";
+import { Checkbox, InfoHint, ScrollArea, SearchField, Token, TokenList } from "@agenteschat/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActorAvatar } from "@/components/AgentAvatar";
@@ -174,14 +174,13 @@ export function PeoplePicker({
         onClear={() => setQuery("")}
         clearLabel={t("filters.clearSearch")}
       />
-      {/* biome-ignore lint/a11y/useSemanticElements: a scroll region, not a fieldset */}
-      <div className="people-picker__results" role="region" aria-label={searchLabel}>
+      <ScrollArea className="people-picker__results" role="region" aria-label={searchLabel}>
         {rows.length === 0 ? (
           <p className="small muted">{emptyText(query)}</p>
         ) : (
           <MemberPickerRows rows={rows} selected={selected} onToggle={toggle} />
         )}
-      </div>
+      </ScrollArea>
     </div>
   );
 }

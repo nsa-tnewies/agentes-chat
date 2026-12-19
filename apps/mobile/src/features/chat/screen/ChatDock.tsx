@@ -1,18 +1,20 @@
+import type { Message } from "@agenteschat/client";
 import { canTalk, planKeepsOut, writesDm } from "@agenteschat/client/lib/audience";
 import type { Wallpaper } from "@agenteschat/client/lib/wallpaper";
 import { actionTone } from "@agenteschat/ui/agent/engine";
 import { LinearGradient } from "expo-linear-gradient";
-import { type ComponentProps, type ComponentRef, type ReactNode, type RefObject, useMemo } from "react";
+import { type ComponentProps, type ComponentRef, type ReactNode, type RefObject, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { KeyboardStickyView, type useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { type SharedValue } from "react-native-reanimated";
+import Animated, { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { markChatOpening, PERF_BENCH } from "@/lib/perf-bench";
 import { Button, padPastFold, Text, useFoldRoom } from "@/ui";
-import { ComposerFloat, type ComposerFloatSlot } from "@/ui/Composer";
+import { COMPOSER_FIELD, ComposerFloat, type ComposerFloatSlot } from "@/ui/Composer";
 import { EDGE_BLUR, EdgeBlur } from "@/ui/EdgeBlur";
 import { useColors } from "../../shared/hooks";
 import { agentLook } from "../../shared/logic";
+import { AskDock } from "../AskDock";
 import { type useAwayAsk, WaitingHereBar } from "../asks";
 import { ChatPeek } from "../ChatPeek";
 import { DOCK_FADE, WallpaperUnder } from "../ChatWallpaper";
@@ -23,8 +25,6 @@ import { NoAiBanner } from "../NoAiBanner";
 import type { noAiBanner } from "../no-ai-banner";
 import { AgentPlanOwnerOnly } from "../PlanOwnerOnly";
 import { AgentLocked, AgentNoDm, UnavailableLines } from "../ReachLines";
-import { SelectingBar } from "../SelectingWords";
-import type { SelectingStore } from "../selecting";
 import { TeamStalledLine } from "../TeamStalledLine";
 import { withOpacity } from "../turn";
 import type { ListPlacement } from "./ChatList";
@@ -74,8 +74,6 @@ export function ChatDock({
   toEnd,
   floatRest,
   composerFloat,
-  selecting,
-  onQuoteText,
   composerRef,
   onComposerBoxLayout,
   bottomPad,
@@ -83,12 +81,15 @@ export function ChatDock({
   wallSize,
   backdrop,
   keyboardAt,
+  greeting,
   banner,
   org,
   notices,
   member,
   awayAsk,
   seeAsk,
+  asking,
+  approvalsAway,
   runs,
   lineBase,
   consultData,
@@ -160,7 +161,16 @@ export function ChatDock({
   Pick<ChatRows, "lineBase" | "consultData"> &
   Pick<
     FollowEnd,
-    "far" | "atEnd" | "readHold" | "unseen" | "toEnd" | "seeAsk" | "waitingFirst" | "waitingHere" | "seeWaiting"
+    | "far"
+    | "atEnd"
+    | "readHold"
+    | "unseen"
+    | "toEnd"
+    | "seeAsk"
+    | "waitingFirst"
+    | "waitingHere"
+    | "approvalsAway"
+    | "seeWaiting"
   > &
   Pick<ListPlacement, "peekAgentId" | "pull"> &
   Pick<ConversationActions, "seeConsult" | "openBrowserLine" | "returnLine"> &
@@ -197,17 +207,17 @@ export function ChatDock({
     floatRest: AnimatedViewStyle;
     capsuleRest: AnimatedViewStyle;
     composerFloat: ComposerFloatSlot;
-    /** A message's words open to select ("Select text"): the bar that copies or quotes them, over the box. */
-    selecting: SelectingStore;
-    /** "Quote" on the selected passage: into the field as a quote (`useChatSend`'s `quoteText`). */
-    onQuoteText: (text: string, messageId: string) => void;
     composerRef: RefObject<ComponentRef<typeof View> | null>;
     onComposerBoxLayout: (e: LayoutChangeEvent) => void;
     bottomPad: number;
     wallSize: { width: number; height: number } | null;
     keyboardAt: ReturnType<typeof useReanimatedKeyboardAnimation>;
+    /** The day's greeting (`ChannelWelcome` on the composer): over the box, the way to the end over it. */
+    greeting?: ReactNode;
     banner: ReturnType<typeof noAiBanner>;
     awayAsk: ReturnType<typeof useAwayAsk>;
+    /** The conversation's messages, whose waiting requests the dock over the composer draws (`AskDock`). */
+    asking: readonly Message[];
     meId: string | null;
     threadId: string | null;
     channelId: string;
@@ -219,12 +229,21 @@ export function ChatDock({
   if (PERF_BENCH) markChatOpening("dock");
   const { t } = useTranslation();
   const room = useFoldRoom();
-  // With an agent, the send button in its color, as its requests' main button (`actionTone`); the ink elsewhere.
+  // With an agent, the send button in its color for actions (`actionTone`); the ink elsewhere.
   const sendTone = useMemo(() => (dmAgent ? actionTone(agentLook(dmAgent).color) : undefined), [dmAgent]);
   // Someone works here and the conversation ends with its line, docked right over the box (`ChatScreen`'s
   // `lineDocked`), the end in view: the box's soft edge starts at its top, so the line over it reads sharp. Read
   // further up, the rows passing under the box soften past its top as ever.
   const lineAtEnd = Boolean(member && showList && atEnd && (runs.length > 0 || lineBase.length > 0));
+  // What stands under the requests' dock in the box (the field, or what stands in its place), as laid out: the dock's
+  // tray runs down behind it to the box's foot (`AskDock`'s `under` and `pad`). Until then, a one-line field. A shared
+  // value, read by the tray alone: each layout of the field (a line more, the working line coming and going) never
+  // draws the whole dock again.
+  const under = useSharedValue(COMPOSER_FIELD);
+  const onUnderLayout = useCallback(
+    (e: LayoutChangeEvent) => under.set(Math.ceil(e.nativeEvent.layout.height)),
+    [under],
+  );
   return (
     <KeyboardStickyView offset={{ opened: lift }} style={styles.composerDock} pointerEvents="box-none">
       {/* Right above the composer and its working line, in the same dock: it rides the keyboard with them and
@@ -242,12 +261,14 @@ export function ChatDock({
           </Animated.View>
         </FarGate>
       ) : null}
+      {/* The day's greeting stands on the box, under the way to the end. The "@" picker, when open, comes between
+          it and the box. */}
+      {greeting}
       {/* The "@" picker, right above the box and outside it: the box's height insets the list, and the picker
           comes and goes with each key typed. */}
       {/* Its rest padding moves on the UI thread with the keyboard; the fold's room is added around it. */}
       <View pointerEvents="box-none" style={[styles.overDock, room && padPastFold(room, 0)]}>
         <Animated.View style={[styles.float, floatRest]} pointerEvents="box-none">
-          <SelectingBar store={selecting} onQuote={onQuoteText} />
           <ComposerFloat slot={composerFloat} />
         </Animated.View>
       </View>
@@ -272,7 +293,7 @@ export function ChatDock({
             conversation's last line (`WORK_FOOTER`), scrolling with it. */}
         {member && awayAsk ? (
           <LineAskBar
-            away={awayAsk}
+            away={waitingHere.length ? { ...awayAsk, more: awayAsk.more + waitingHere.length } : awayAsk}
             onSee={seeAsk}
             runs={runs}
             consults={lineBase}
@@ -281,13 +302,7 @@ export function ChatDock({
             onStop={stopRun}
           />
         ) : null}
-        {member && waitingFirst ? (
-          <WaitingHereBar
-            count={waitingHere.length}
-            agentId={waitingFirst.asker?.type === "agent" ? waitingFirst.asker.id : null}
-            onSee={seeWaiting}
-          />
-        ) : null}
+        {member && waitingFirst ? <WaitingHereBar items={waitingHere} onOpen={seeWaiting} /> : null}
         {member && !awayAsk && !waitingFirst && !showList ? (
           // As wide as the field under it, its columns the field's.
           <Animated.View style={capsuleRest}>
@@ -306,81 +321,90 @@ export function ChatDock({
         {member && !awayAsk && !waitingFirst ? (
           <LiveTypingLine typing={live.typing} meId={meId} threadId={threadId} />
         ) : null}
-        {org?.deletion ? (
-          // Being deleted, it reads as ever and takes no message, nor anyone joining (ADR 0088 §7).
-          <Text variant="footnote" tone="muted" style={styles.readOnly}>
-            {t("deleting.composer")}
-          </Text>
-        ) : member && dmAgent && !canTalk(dmAgent) ? (
-          <AgentLocked agent={dmAgent} />
-        ) : member && dmAgent && !writesDm(org, dmAgent) ? (
-          // My roles don't write to agents in DMs (ADR 0085 addendum of 2026-12-02): the history stays readable.
-          <AgentNoDm agent={dmAgent} />
-        ) : member && dmAgent && planKeepsOut(dmAgent) ? (
-          // Its audience takes me, but its plan answers only its owner: why, and the way out, before I write.
-          <AgentPlanOwnerOnly agent={dmAgent} />
-        ) : member && channel?.can?.post === false ? (
-          // The channel's exceptions keep me from sending here (ADR 0134): reading stays open.
-          <Text variant="footnote" tone="muted" style={styles.readOnly}>
-            {t("channel.perms.readOnlyComposer")}
-          </Text>
-        ) : member ? (
-          <Animated.View style={capsuleRest}>
-            <ChatComposer
-              placeholder={placeholder}
-              compactPlaceholder={t(threadId ? "mobile.chat.reply" : "messageRefs.message")}
-              onSend={sendFromField}
-              working={working}
-              // GIFs and stickers in the "+", with the photos, and beside the mic in the empty field.
-              onPlus={plusFromField}
-              plusAnchor={plusAnchor}
-              accent={sendTone}
-              media={composerMedia}
-              draftKey={threadId ? `${channelId}:${threadId}` : channelId}
-              inputNativeID={COMPOSER_INPUT_ID}
-              float={composerFloat}
-              mentionAt={refQuery}
-              insertMention={insertRef}
-              prefill={prefill ?? captionBack}
-              insert={quoteInsert}
-              focusAt={replyAt}
-              banner={composerBanner}
-              attachments={composerAttachments}
-              sendEmpty={pending.length > 0}
-              {...(canAttach ? { onLongAsFile: longFromField } : {})}
-              mention={mentionCard}
-              onType={onType}
-              onText={onText}
-              onFocusField={onFocusField}
-              orgId={orgId}
-              channelId={channelId}
-              threadId={threadId}
-              agentId={dmAgentId}
-              replyTo={quote?.id ?? null}
-              authorId={meId ?? ""}
-              voiceOn={voiceOn}
-              onVoiceSent={afterVoice}
-              prepareVoice={voiceFromField}
-              voiceAsk={voiceAsk}
-              onRecording={onRecording}
-            />
-          </Animated.View>
-        ) : (
-          <>
-            {admin ? (
-              <Text variant="footnote" tone="muted" style={styles.readOnly}>
-                {t("channel.adminReading")}
-              </Text>
-            ) : null}
-            <Button
-              variant="primary"
-              wide
-              label={t("mobile.chat.join")}
-              disabled={join.isPending}
-              onPress={() => join.mutate()}
-            />
-          </>
-        )}
+        {/* The requests waiting for me here, over the field and wider than it: from the screen's sides down behind the
+            field to the box's foot, a sheet the field stands in (`AskDock`). */}
+        {member ? (
+          <View style={styles.sheet}>
+            <AskDock messages={asking} approvals={approvalsAway} onSee={seeWaiting} under={under} pad={bottomPad} />
+          </View>
+        ) : null}
+        <View onLayout={onUnderLayout}>
+          {org?.deletion ? (
+            // Being deleted, it reads as ever and takes no message, nor anyone joining (ADR 0088 §7).
+            <Text variant="footnote" tone="muted" style={styles.readOnly}>
+              {t("deleting.composer")}
+            </Text>
+          ) : member && dmAgent && !canTalk(dmAgent) ? (
+            <AgentLocked agent={dmAgent} />
+          ) : member && dmAgent && !writesDm(org, dmAgent) ? (
+            // My roles don't write to agents in DMs (ADR 0085 addendum of 2026-12-02): the history stays readable.
+            <AgentNoDm agent={dmAgent} />
+          ) : member && dmAgent && planKeepsOut(dmAgent) ? (
+            // Its audience takes me, but its plan answers only its owner: why, and the way out, before I write.
+            <AgentPlanOwnerOnly agent={dmAgent} />
+          ) : member && channel?.can?.post === false ? (
+            // The channel's exceptions keep me from sending here (ADR 0134): reading stays open.
+            <Text variant="footnote" tone="muted" style={styles.readOnly}>
+              {t("channel.perms.readOnlyComposer")}
+            </Text>
+          ) : member ? (
+            <Animated.View style={capsuleRest}>
+              <ChatComposer
+                placeholder={placeholder}
+                compactPlaceholder={t(threadId ? "mobile.chat.reply" : "messageRefs.message")}
+                onSend={sendFromField}
+                working={working}
+                // GIFs and stickers in the "+", with the photos, and beside the mic in the empty field.
+                onPlus={plusFromField}
+                plusAnchor={plusAnchor}
+                accent={sendTone}
+                media={composerMedia}
+                draftKey={threadId ? `${channelId}:${threadId}` : channelId}
+                inputNativeID={COMPOSER_INPUT_ID}
+                float={composerFloat}
+                mentionAt={refQuery}
+                insertMention={insertRef}
+                prefill={prefill ?? captionBack}
+                insert={quoteInsert}
+                focusAt={replyAt}
+                banner={composerBanner}
+                attachments={composerAttachments}
+                sendEmpty={pending.length > 0}
+                {...(canAttach ? { onLongAsFile: longFromField } : {})}
+                mention={mentionCard}
+                onType={onType}
+                onText={onText}
+                onFocusField={onFocusField}
+                orgId={orgId}
+                channelId={channelId}
+                threadId={threadId}
+                agentId={dmAgentId}
+                replyTo={quote?.id ?? null}
+                authorId={meId ?? ""}
+                voiceOn={voiceOn}
+                onVoiceSent={afterVoice}
+                prepareVoice={voiceFromField}
+                voiceAsk={voiceAsk}
+                onRecording={onRecording}
+              />
+            </Animated.View>
+          ) : (
+            <>
+              {admin ? (
+                <Text variant="footnote" tone="muted" style={styles.readOnly}>
+                  {t("channel.adminReading")}
+                </Text>
+              ) : null}
+              <Button
+                variant="primary"
+                wide
+                label={t("mobile.chat.join")}
+                disabled={join.isPending}
+                onPress={() => join.mutate()}
+              />
+            </>
+          )}
+        </View>
       </DockBox>
     </KeyboardStickyView>
   );
@@ -466,6 +490,8 @@ const styles = StyleSheet.create({
   groundLead: { top: -EDGE_LEAD },
   fadeLead: { height: EDGE_LEAD + DOCK_FADE },
   composer: { paddingHorizontal: DOCK_SIDE, paddingTop: BOX_TOP },
+  // The requests' dock past the box's sides, to the screen's (or to the fold's, ADR 0212).
+  sheet: { marginHorizontal: -DOCK_SIDE },
   readOnly: { textAlign: "center", paddingHorizontal: 16, paddingVertical: 12 },
   composerDock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   // Over the list, at the dock's top right, centered over the capsule's last button under it (`JUMP_END`); the list

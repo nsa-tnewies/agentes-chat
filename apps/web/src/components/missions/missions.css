@@ -10,11 +10,7 @@
 /* ── Shared ─────────────────────────────────────────────────────────────── */
 .mi-card {
   position: relative;
-  max-width: var(--msg-card-w);
   padding: 16px;
-  border-radius: 20px;
-  background: var(--raised);
-  box-shadow: var(--e1), var(--top);
   animation: mi-pop 0.3s var(--spring) both;
 }
 /* Its own room outside a message: in one, the conversation's rhythm sets it (`.ac-msg .ac-msg__body > *`). */
@@ -1642,10 +1638,6 @@ html:not([data-pointer]) .mi-quiet:focus-visible {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: var(--line2);
-}
-.mi-delivery__by {
-  display: inline-flex;
-  gap: 2px;
 }
 .mi-delivery__wiki {
   display: inline-flex;

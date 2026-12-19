@@ -51,7 +51,7 @@ describe("who gets the first step", () => {
   test.each([
     ["agents/AgentsScreen.tsx", 'place="agents"', 'acts={mayCreate(org, "agent")}'],
     ["chats/Greeting.tsx", 'place="agents"', 'if (!mayCreate(org, "agent"))'],
-    ["drive/DriveScreen.tsx", 'place="drive"', 'can(useOrg().org, "upload_files")'],
+    ["drive/DriveScreen.tsx", 'place="drive"', 'const mayUpload = can(org, "upload_files")'],
     ["issues/IssuesScreen.tsx", 'place="tasks"', 'mayCreate(useOrg().org, "task")'],
     ["routines/RoutinesScreen.tsx", 'place="routines"', 'mayCreate(useOrg().org, "routine", { createsRoutines })'],
     ["wiki/WikiScreen.tsx", 'place="wiki"', 'can(org, "edit_wiki")'],
@@ -202,6 +202,10 @@ describe("a load that failed", () => {
       subtitle: null,
       variant: "primary",
     });
+    expect(source("shared/FirstUse.tsx")).toContain("title={title ?? t(failure.title)}");
+    expect(source("files/PublicLink.tsx")).toContain(
+      'knownErrorText(t, inspection.error, i18n.language) ?? t("publicLink.failed")',
+    );
     // A section of a page keeps the line: the agent's memory under its header, the team's departments.
     expect(source("agents/AgentProfileScreen.tsx")).toContain("<LoadFailed onRetry={() => void knows.refetch()} />");
     expect(source("team/TeamScreen.tsx")).toContain("<LoadFailed onRetry={() => void groups.refetch()} />");

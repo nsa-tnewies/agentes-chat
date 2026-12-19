@@ -1,12 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
+import type { FakeState } from "../../test/fake-api";
 import { notification } from "../../test/fakes/notifications";
 import { ADA_ID, ATLAS_ID, ENG_ID, NOW, ORG_ID, screen } from "../app";
 
 const meta = {
   title: "Web/Work/Inbox",
   parameters: {
-    covers: { route: "/org/$orgId/notifications", files: ["pages/NotificationsPage.tsx", "pages/ApprovalsPage.tsx"] },
+    covers: {
+      route: "/org/$orgId/notifications",
+      files: [
+        "pages/NotificationsPage.tsx",
+        "pages/InboxSummary.tsx",
+        "pages/ApprovalsPage.tsx",
+        "pages/InboxImprovements.tsx",
+      ],
+    },
   },
 } satisfies Meta;
 export default meta;
@@ -63,6 +72,38 @@ const items = () => [
 
 export const Everything: StoryObj = screen(path, { state: { notifications: items() } });
 
+export const Today: StoryObj = screen(path, {
+  state: {
+    notifications: [
+      notification({
+        id: "n-question",
+        kind: "agent_question",
+        waiting: true,
+        actors: [{ type: "agent", id: ADA_ID }],
+        source: { channelId: ENG_ID, questionId: "q-1" },
+        latest: { text: "Who should receive the launch invitation?", suggestions: ["Waitlist", "Everyone"] },
+        createdAt: ago(2),
+        updatedAt: ago(2),
+      }),
+      notification({
+        id: "n-join",
+        kind: "join_request",
+        waiting: true,
+        source: { label: "Acme" },
+        latest: { title: "Marina Luz", names: ["Marina Luz"] },
+        createdAt: ago(4),
+        updatedAt: ago(4),
+      }),
+      ...items(),
+    ],
+  },
+  play: async () => {
+    const summary = await page().findByRole("button", { name: /Today.s summary/ }, { timeout: 5000 });
+    if (!summary.hasAttribute("aria-current")) await userEvent.click(summary);
+    await expect(await page().findByRole("button", { name: "Review 3 pending items" })).toBeVisible();
+  },
+});
+
 export const Waiting: StoryObj = screen(`${path}?filter=waiting`, { state: { notifications: items() } });
 
 export const Empty: StoryObj = screen(path, { state: { notifications: [] } });
@@ -72,6 +113,55 @@ export const ApprovalOpen: StoryObj = screen(`${path}?approval=ap-deploy`, { sta
 
 /** Already decided: the card shows the outcome. */
 export const ApprovalDecided: StoryObj = screen(`${path}?approval=ap-old`, { state: { notifications: items() } });
+
+/** Both outcomes of the agent's review, even on a day with no inbox notifications. */
+function improvements(state: FakeState): FakeState {
+  state.notifications = [];
+  state.proposals = state.proposals.map((p) => {
+    const applied = p.agentId === ADA_ID;
+    return {
+      ...p,
+      status: applied ? "accepted" : "refused",
+      canDecide: false,
+      why: applied ? p.why : "Atlas suggested saving the deployment window for the whole team.",
+      evidence: applied
+        ? p.evidence
+        : [{ where: "#eng", what: "This week, deploy Monday through Thursday after 6 PM." }],
+      reviewed: true,
+      decidedAt: ago(applied ? 55 : 25 * 60),
+      decidedByAgent: applied ? { agentId: ADA_ID, name: "Ada" } : { agentId: ATLAS_ID, name: "Atlas" },
+      review: applied
+        ? "The team has asked for smaller changes several times."
+        : "The team only mentioned this schedule once.",
+      reviewLocale: "en",
+      undoable: applied,
+      applicable: !applied,
+    };
+  });
+  return state;
+}
+
+export const AgentImprovements: StoryObj = {
+  ...screen(`${path}?filter=proposals`, { state: improvements }),
+  tags: ["narrow", "mid-width", "long-text"],
+};
+
+export const NoImprovements: StoryObj = screen(`${path}?filter=proposals`, { state: { proposals: [] } });
+
+export const ImprovementsFailed: StoryObj = screen(`${path}?filter=proposals`, {
+  prepare: (api) => {
+    api.proposals.list = async () => {
+      throw new Error("offline");
+    };
+  },
+});
+
+/** An old link picks the matching agent's change even when it isn't first, with its action on a narrow screen. */
+export const FromOldImprovementsAddress: StoryObj = {
+  ...screen(`/org/${ORG_ID}/proposals?agent=${ATLAS_ID}`, { state: improvements }),
+  parameters: { layout: "fullscreen", covers: { route: "/org/$orgId/proposals" } },
+  tags: ["narrow", "long-text"],
+};
 
 /**
  * An agent that always asks, moving two files and a folder to the Drive's trash: the title says what goes, nothing

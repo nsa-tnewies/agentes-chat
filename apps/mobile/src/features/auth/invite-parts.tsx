@@ -1,12 +1,13 @@
 import { type InvitationPreview, useAuthConfig } from "@agenteschat/client";
 import { joinNames } from "@agenteschat/client/lib/format";
+import { breaksAfterAt } from "@agenteschat/client/lib/text";
 import { useNavigation } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeInUp } from "react-native-reanimated";
 import { agentLook } from "@/features/shared/logic";
 import { useSession } from "@/providers/session";
-import { AgentAvatar, type AgentMode, Button, LineIcon, Text, useTheme } from "@/ui";
+import { AgentAvatar, type AgentMode, Button, FacePile, LineIcon, Text, useTheme } from "@/ui";
 import { CENTER } from "@/ui/auth/AuthScaffold";
 import { router } from "@/ui/navigation";
 import { boldParts } from "./links";
@@ -55,17 +56,16 @@ const FACE = 22;
 /** "Ada, Theo, Lia e mais 2 já trabalham lá", their faces leading the first line. */
 export function AgentsThere({ agents, more }: { agents: InvitedAgents; more: number }) {
   const line = useAgentsLine("invite.ask.agents", agents, more);
+  const { colors } = useTheme();
   if (!line) return null;
   return (
     <View style={styles.lead}>
       <LineIcon variant="small" size={FACE}>
-        <View style={styles.faces}>
-          {agents.map((a, i) => (
-            <View key={a.id} style={i > 0 ? styles.overlap : undefined}>
-              <AgentAvatar agent={{ ...agentLook(a), id: a.id }} size={FACE} live={false} />
-            </View>
+        <FacePile size={FACE} ground={colors.bg}>
+          {agents.map((a) => (
+            <AgentAvatar key={a.id} agent={{ ...agentLook(a), id: a.id }} size={FACE} live={false} />
           ))}
-        </View>
+        </FacePile>
       </LineIcon>
       <Text variant="small" tone="muted" style={styles.grow}>
         {line}
@@ -147,7 +147,7 @@ export function LockedEmail({ email }: { email: string }) {
     <View style={[styles.locked, { backgroundColor: c.plate }]} accessible accessibilityHint={t("invite.emailHelp")}>
       <LineIcon variant="subhead" name="mail" size={15} color={c.muted} />
       <Text variant="subhead" tone="muted" style={styles.grow}>
-        {email}
+        {breaksAfterAt(email)}
       </Text>
     </View>
   );
@@ -216,8 +216,6 @@ const styles = StyleSheet.create({
   // The team side by side on the horizon, 12 apart, their feet on the sky's edge like the sign-in's agent.
   crew: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
   lead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  faces: { flexDirection: "row" },
-  overlap: { marginLeft: -6 },
   grow: { flex: 1, minWidth: 0 },
   org: { flexDirection: "row", alignItems: "center", gap: 10 },
   locked: {

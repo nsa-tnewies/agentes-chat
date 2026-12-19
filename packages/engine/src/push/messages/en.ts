@@ -29,6 +29,9 @@ export interface PushStrings {
   agentUnreachedBody: string;
   routineStalledTitle: string;
   routineStalledBody: (computer: string) => string;
+  /** Two or more routines wait for the same computer: one push says how many. */
+  routinesStalledTitle: (count: number) => string;
+  routinesStalledBody: (computer: string) => string;
   routineWaitingPlanTitle: string;
   routineWaitingPlanBody: string;
   planResetUnknownTitle: (plan: string) => string;
@@ -41,6 +44,9 @@ export interface PushStrings {
   noInternetLentOffline: (computer: string) => string;
   noInternetLentStalled: (computer: string) => string;
   noInternetOwn: (computer: string) => string;
+  /** `computer_disk_full`: the title (`c` the computer) and the way out. */
+  diskFullTitle: (computer: string) => string;
+  diskFullBody: string;
   browserHandoffTitle: (actor: string) => string;
   browserHandoffReminderTitle: (actor: string) => string;
   browserHandoffBody: string;
@@ -178,6 +184,8 @@ export const en: PushStrings = {
   agentUnreachedBody: "Only the people the agent works with can talk to it. Tap to let it.",
   routineStalledTitle: "A routine is waiting for its computer",
   routineStalledBody: (c) => `It runs when ${c} is back.`,
+  routinesStalledTitle: (n) => `${n} routines are waiting for their computer`,
+  routinesStalledBody: (c) => `They run when ${c} is back.`,
   routineWaitingPlanTitle: "A routine is waiting for its plan to reset",
   routineWaitingPlanBody: "It runs when the plan resets.",
   planResetUnknownTitle: (p) => `${p} didn't say when its limit resets`,
@@ -189,6 +197,8 @@ export const en: PushStrings = {
   noInternetLentOffline: (c) => `They use only ${c}'s internet, and it's offline.`,
   noInternetLentStalled: (c) => `They use only ${c}'s internet, and it isn't sharing it right now.`,
   noInternetOwn: (c) => `${c} has no internet. Check its connection.`,
+  diskFullTitle: (c) => `${c}'s disk is almost full`,
+  diskFullBody: "Ask an agent to clear caches and files nobody uses anymore.",
   browserHandoffTitle: (a) => `${a} needs you in the browser`,
   browserHandoffReminderTitle: (a) => `${a} still needs you in the browser`,
   browserHandoffBody: "Tap to open the screen.",

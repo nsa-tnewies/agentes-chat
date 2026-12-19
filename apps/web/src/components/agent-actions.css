@@ -24,15 +24,16 @@
   flex-direction: column;
   gap: 6px;
 }
+/* One bubble for all the changes, keeping the same room by the clock as the agent's words. */
+[data-look="bubbles"] .ag-rcs--changes {
+  max-width: var(--bubble-w);
+}
 /* The same room on both sides (its icon's glyph and its action's words 12px in) and the kit's gap after the icon. */
 .ag-rc {
   display: flex;
   align-items: flex-start;
   gap: var(--icon-gap);
   padding: 7px 12px;
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
   font-size: 14px;
   color: var(--muted);
 }
@@ -181,10 +182,6 @@ html:not([data-pointer]) .ag-rc__btn:focus-visible {
 
 /* B: several changes */
 .ag-rcg {
-  margin-top: 8px;
-  border-radius: var(--radius-item) var(--radius-item) var(--radius-item) 4px;
-  background: var(--surface-raised);
-  box-shadow: var(--card-shadow);
   overflow: hidden;
 }
 .ag-rcg__hd {
@@ -225,13 +222,6 @@ html:not([data-pointer]) .ag-rc__btn:focus-visible {
   color: var(--ink);
 }
 
-/* A change's "See the change" and Undo: under its sentence, as words that flow, never a column (rule 18). */
-.ag-rc__end {
-  display: block;
-}
-.ag-rc__end > * + * {
-  margin-inline-start: var(--space-4);
-}
 /* A webhook routine's address to copy: under the sentence, lined up with it. */
 .ag-rc__extra {
   display: flex;

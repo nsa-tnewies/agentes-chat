@@ -380,7 +380,7 @@ describe("HTTP client: drive, storage, issues, routines, calendar, custom MCP, i
       [`POST ${org}/artifacts/files`]: { status: 201, body: detail },
       [`POST ${org}/artifacts/a1/files`]: {
         status: 413,
-        body: { error: { code: "artifact.file_too_large", message: "The file is too large (max 50 MB)" } },
+        body: { error: { code: "artifact.file_too_large", message: "The file is too large (max 256 MB)" } },
       },
       [`GET ${org}/artifacts/a1/file?version=1`]: { status: 200, body: { raw: true } },
     });

@@ -87,6 +87,7 @@ export const SF_SYMBOLS: Record<IconName, { sf: SFSymbolName; fill?: SFSymbolNam
   drive: { sf: "folder", fill: "folder.fill" },
   undo: { sf: "arrow.uturn.backward" },
   issue: { sf: "smallcircle.filled.circle", fill: "smallcircle.filled.circle.fill" },
+  record: { sf: "record.circle", fill: "record.circle.fill" },
   gitPull: { sf: "arrow.triangle.pull" },
   brain: { sf: "brain", fill: "brain.fill" },
   bolt: { sf: "bolt", fill: "bolt.fill" },
@@ -115,6 +116,7 @@ export const SF_SYMBOLS: Record<IconName, { sf: SFSymbolName; fill?: SFSymbolNam
   calendar: { sf: "calendar" },
   message: { sf: "message", fill: "message.fill" },
   plug: { sf: "powerplug", fill: "powerplug.fill" },
+  apps: { sf: "square.grid.2x2", fill: "square.grid.2x2.fill" },
   audienceEveryone: { sf: "person.3", fill: "person.3.fill" },
   audienceOwner: { sf: "person.badge.key", fill: "person.badge.key.fill" },
   // Live files and their tools (ADR 0196).
@@ -149,6 +151,7 @@ export const SF_SYMBOLS: Record<IconName, { sf: SFSymbolName; fill?: SFSymbolNam
   video: { sf: "video", fill: "video.fill" },
   videoOff: { sf: "video.slash", fill: "video.slash.fill" },
   captions: { sf: "captions.bubble", fill: "captions.bubble.fill" },
+  hand: { sf: "hand.raised", fill: "hand.raised.fill" },
 };
 
 /** The symbol for an icon (its filled form when `filled` and the system has one), or null to draw our own. */

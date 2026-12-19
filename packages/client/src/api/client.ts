@@ -1,6 +1,8 @@
 import type { TrackerSend } from "@agenteschat/analytics";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import type { PlanModel } from "@agenteschat/providers/plans";
+import type { PackageCard, PackageChoices, PackageDetails } from "@agenteschat/tokens/agent-package";
+import type { DriveLinkMinutes } from "@agenteschat/tokens/files";
 import type { CallsApi } from "../calls/api";
 import type { CodeApi } from "../code/api";
 import type { DashboardsApi } from "../dashboards/api";
@@ -112,7 +114,10 @@ import type {
   ApprovalRule,
   ApprovalsLevel,
   AppsList,
+  ArchiveChoices,
   ArchivedChannel,
+  ArchiveHandover,
+  ArchiveImpact,
   Artifact,
   ArtifactAccess,
   ArtifactContent,
@@ -131,11 +136,16 @@ import type {
   BrainMachine,
   BrainScope,
   BrowserHandoff,
+  BrowserPairing,
   BrowserProfile,
   CalendarEvent,
   CalendarEventInput,
   CalendarEventPatch,
   CalendarRange,
+  CaptchaCancellation,
+  CaptchaPolicy,
+  CaptchaPolicyPatch,
+  CaptchaSettings,
   Channel,
   ChannelCard,
   ChannelInput,
@@ -180,6 +190,9 @@ import type {
   DmRead,
   DmTarget,
   DriveFolder,
+  DriveLink,
+  DriveLinkInspection,
+  DriveLinkTarget,
   EmailChange,
   EndpointCheck,
   EndpointModel,
@@ -348,6 +361,7 @@ import type {
   RoutinePatch,
   RoutineRun,
   RoutineRunCall,
+  RoutineScriptDetail,
   RowHolders,
   RuleInfo,
   Run,
@@ -430,6 +444,11 @@ import type {
   WikiBulkFailed,
   WikiBulkTarget,
   WikiFolderAudience,
+  WikiGitConflictDetail,
+  WikiGitResolution,
+  WikiGitSync,
+  WikiGitSyncInput,
+  WikiGitSyncResult,
   WikiGraph,
   WikiImportInput,
   WikiImportResult,
@@ -903,8 +922,11 @@ export interface ApiClient {
     usageReport(orgId: string, since?: string): Promise<UsageReport>;
     /** Every plan account by computer and the API per agent, this month (ADR 0063). */
     planUsage(orgId: string): Promise<OrgPlanUsage>;
-    /** Configurações › IA e uso › Uso (ADR 0296): will the AI last until it renews, and a period's use. */
-    usageOverview(orgId: string, period?: UsageOverviewPeriod): Promise<UsageOverview>;
+    /**
+     * Configurações › IA e uso › Uso (ADR 0296): will the AI last until it renews, and a period's use; `account` (a
+     * `sources` key) narrows it to one account, null or absent is every one.
+     */
+    usageOverview(orgId: string, period?: UsageOverviewPeriod, account?: string | null): Promise<UsageOverview>;
     /** Uso › Pessoas (ADR 0141): each person's use, their limit and what they do now (`view_usage`). */
     peopleUsage(orgId: string, period?: { since?: string; until?: string }): Promise<PeopleUsage>;
     /** Where the CSV of `peopleUsage` downloads from, one row per person per day. */
@@ -961,6 +983,8 @@ export interface ApiClient {
     update(orgId: string, groupId: string, patch: AgentGroupPatch): Promise<AgentGroup[]>;
     /** Its agents go back to no group. */
     remove(orgId: string, groupId: string): Promise<AgentGroup[]>;
+    /** Its agents and channels move to the end of `into`'s, and it is deleted. */
+    merge(orgId: string, groupId: string, into: string): Promise<AgentGroup[]>;
     /** Into a group at `index` among its agents (the end without one), or out of any (`groupId` null). */
     move(orgId: string, agentId: string, input: { groupId: string | null; index?: number }): Promise<AgentGroup[]>;
   };
@@ -1037,7 +1061,10 @@ export interface ApiClient {
     closeSetup(orgId: string, agentId: string): Promise<Agent>;
     /** The mailboxes saving `audience` would take from it (others gave them), taking nothing: ask before widening. */
     mailLoss(orgId: string, agentId: string, audience: AgentAudience): Promise<ForeignMailbox[]>;
-    archive(orgId: string, agentId: string): Promise<void>;
+    /** With `choices` (the archive dialog), other agents take over what depends on it; without, an older server's way. */
+    archive(orgId: string, agentId: string, choices?: ArchiveChoices): Promise<ArchiveHandover | null>;
+    /** What depends on it, for the archive dialog (who manages it). */
+    archiveImpact(orgId: string, agentId: string): Promise<ArchiveImpact>;
     /** An archived agent back in the team (who manages agents); never a deleted one. */
     unarchive(orgId: string, agentId: string): Promise<void>;
     /** Deletes it for good (ADR 0082): owners and admins, archived or not. */
@@ -1174,7 +1201,7 @@ export interface ApiClient {
     /** What this workspace brought from other apps, by source package (admins). */
     sources(orgId: string): Promise<ImportedSource[]>;
     /**
-     * One of an imported agent's files into its folder in the Drive (multipart, ≤ 50 MB). A name already in the
+     * One of an imported agent's files into its folder in the Drive (multipart, ≤ 256 MB). A name already in the
      * folder is never overwritten (`exists`); a credential store is refused (`import.secret_file`).
      */
     copyFile(orgId: string, input: ImportFileInput): Promise<ImportedFile>;
@@ -1342,7 +1369,14 @@ export interface ApiClient {
     get(orgId: string, approvalId: string): Promise<Approval>;
     /** `always`: also approve this kind for good (409 `approval.always_unavailable` where it isn't offered). */
     /** `via`: the right hand's approvals card it was decided from (the audit's "via", ADR 0137 §4). */
-    approve(orgId: string, approvalId: string, reason?: string, always?: boolean, via?: string): Promise<Approval>;
+    /** `always`: "Aprovar sempre"; `"everyone"`, on a plan ask (`answer_with_plan`): its plan answers everyone. */
+    approve(
+      orgId: string,
+      approvalId: string,
+      reason?: string,
+      always?: boolean | "everyone",
+      via?: string,
+    ): Promise<Approval>;
     refuse(orgId: string, approvalId: string, reason?: string, via?: string): Promise<Approval>;
     /** Withdraws an action approved ahead before its time: its routine's run won't do it. */
     cancel(orgId: string, approvalId: string): Promise<Approval>;
@@ -1483,6 +1517,9 @@ export interface ApiClient {
   /** Bring your own devices: computers people connect and the phones they reach, as agents' targets. */
   devices: {
     list(orgId: string): Promise<DevicesList>;
+    pairBrowser(orgId: string): Promise<BrowserPairing>;
+    updateBrowser(orgId: string, id: string, input: { name?: string; agentIds?: string[] }): Promise<void>;
+    removeBrowser(orgId: string, id: string): Promise<void>;
     updateComputer(orgId: string, machineId: string, input: ComputerDeviceInput): Promise<ComputerDevice>;
     /** Admins: people's computers may help when the workspace's is full or away, or none may. */
     setHelp(orgId: string, on: boolean): Promise<{ on: boolean }>;
@@ -1852,6 +1889,7 @@ export interface ApiClient {
         headers?: RequestHeader[];
         /** The person's own connection, which any member adds. */
         personal?: boolean;
+        initialAgentIds?: string[];
         /** Its sign-in returns through the person's desktop app (ADR 0299). */
         viaComputer?: boolean;
       },
@@ -2153,6 +2191,10 @@ export interface ApiClient {
     /** Continuar agora on a run paused near its plan's or budget's limit (`usagePause`): it goes on now. */
     continueUsage(orgId: string, id: string): Promise<Routine>;
     runs(orgId: string, id: string): Promise<RoutineRun[]>;
+    /** Its script with its code (ADR 0317), for who reads its prompt; null without one. */
+    script(orgId: string, id: string): Promise<RoutineScriptDetail | null>;
+    /** "Voltar ao agente": retires its script, and its agent does every run again. */
+    undoScript(orgId: string, id: string): Promise<Routine>;
     /** The calls a webhook routine's run carried, as kept (who manages it). */
     runCalls(orgId: string, id: string, runId: string): Promise<RoutineRunCall[]>;
     /** A phrase → rule, its description, cron and next 5 runs. */
@@ -2240,6 +2282,13 @@ export interface ApiClient {
     import(orgId: string, input: WikiImportInput): Promise<WikiImportResult>;
     /** The Markdown notes behind a GitHub link and the files they may embed, as a zip (nothing is saved). */
     githubNotes(orgId: string, url: string): Promise<Blob>;
+    gitSync(orgId: string): Promise<WikiGitSync | null>;
+    configureGitSync(orgId: string, input: WikiGitSyncInput): Promise<WikiGitSync>;
+    runGitSync(orgId: string): Promise<WikiGitSyncResult>;
+    setGitSyncEnabled(orgId: string, enabled: boolean): Promise<WikiGitSync | null>;
+    removeGitSync(orgId: string): Promise<void>;
+    gitConflict(orgId: string, conflictId: string): Promise<WikiGitConflictDetail>;
+    resolveGitConflict(orgId: string, conflictId: string, resolution: WikiGitResolution): Promise<WikiGitSync | null>;
     /** Appends a block (e.g. a chat message) with a link back to where it came from. */
     append(
       orgId: string,
@@ -2357,14 +2406,14 @@ export interface ApiClient {
       orgId: string,
       input: { title: string; channelId?: string | null; folderId?: string | null; content: ArtifactContent },
     ): Promise<ArtifactDetail>;
-    /** Uploads a file as is (multipart, ≤ 50 MB) to the Drive or to a channel; `upload` reports the share sent. */
+    /** Uploads a file as is (multipart, ≤ 256 MB) to the Drive or to a channel; `upload` reports the share sent. */
     upload(
       orgId: string,
       file: File,
       options?: { title?: string; channelId?: string | null; threadId?: string | null; folderId?: string | null },
       upload?: UploadOptions,
     ): Promise<ArtifactDetail>;
-    /** A new version of an uploaded file (multipart, ≤ 50 MB). */
+    /** A new version of an uploaded file (multipart, ≤ 256 MB). */
     uploadVersion(orgId: string, id: string, file: File, options?: { note?: string }): Promise<ArtifactDetail>;
     /** The bytes of a file version (inline previews of images and PDFs). */
     fileBlob(orgId: string, id: string, version?: number): Promise<Blob>;
@@ -2386,6 +2435,13 @@ export interface ApiClient {
     /** Puts Drive files in a folder (null: the top level). Who sees them doesn't change. */
     move(orgId: string, ids: string[], folderId: string | null): Promise<{ moved: number }>;
     /** Every Drive folder of the workspace. */
+    inspectLink(orgId: string, target: DriveLinkTarget): Promise<DriveLinkInspection>;
+    publishLink(
+      orgId: string,
+      input: DriveLinkTarget & { snapshot: string; minutes: DriveLinkMinutes },
+    ): Promise<DriveLink>;
+    changeLink(orgId: string, id: string, minutes: DriveLinkMinutes): Promise<DriveLink>;
+    revokeLink(orgId: string, id: string): Promise<{ revoked: boolean }>;
     folders(orgId: string): Promise<DriveFolder[]>;
     createFolder(orgId: string, input: { name: string; parentId?: string | null }): Promise<DriveFolder>;
     /** Rename, or move (`parentId`, null: the top level); 400 `drive.folder_into_itself`. */
@@ -2397,6 +2453,11 @@ export interface ApiClient {
     restore(orgId: string, id: string): Promise<ArtifactDetail | undefined>;
     /** Out of the trash for good, now. */
     purge(orgId: string, id: string): Promise<void>;
+  };
+  captcha: {
+    get(orgId: string): Promise<CaptchaSettings>;
+    save(orgId: string, input: CaptchaPolicyPatch): Promise<CaptchaPolicy>;
+    cancel(orgId: string, attemptId: string): Promise<CaptchaCancellation>;
   };
   storage: {
     get(orgId: string): Promise<StorageConfig>;
@@ -2502,6 +2563,17 @@ export interface ApiClient {
       /** The card's action id, when this build words it. */
       knows?: string,
     ): Promise<{ card: WorkspaceActionCard }>;
+  };
+  agentPackages?: {
+    review(orgId: string, messageId: string): Promise<PackageDetails>;
+    decide(
+      orgId: string,
+      messageId: string,
+      decision: "install" | "decline",
+      digest: string,
+      /** What the sender left out and changed in the review (ADR 0301, addendum of 2026-12-17). */
+      choices?: PackageChoices,
+    ): Promise<{ channelId: string; card: PackageCard }>;
   };
   /** "O que fez por você": what an agent did that involves the viewer (agent profile). */
   agentForYou?: {

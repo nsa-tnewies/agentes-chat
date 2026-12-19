@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import "../app-state";
 import { pushedByDefault } from "../main-stack";
 import { translator } from "./fixtures";
+
+const { teamWeekControls } = await import("../../src/features/right-hand/logic");
 
 /** The agents, AI, members and team screens: components the tests can't render, read as text. */
 const src = (path: string) => readFileSync(new URL(`../../src/features/${path}`, import.meta.url), "utf8");
@@ -207,13 +210,18 @@ describe("Connect an AI and the right hand's cards", () => {
     expect(steps).not.toContain("PAGE_IN");
   });
 
-  test("the team card's chips and the weekly card's link take a finger's 44 points", () => {
+  test("the team card's chips take a finger's 44 points", () => {
     const card = src("right-hand/TeamCard.tsx");
     expect(card).toContain('chipHit: { minHeight: 44, marginVertical: -4, justifyContent: "center" },');
     expect(card).toContain("style={styles.chipHit}");
-    expect(src("right-hand/TeamWeekCard.tsx")).toContain(
-      'when: { alignSelf: "flex-start", minHeight: 44, marginVertical: -8, justifyContent: "center" },',
-    );
+  });
+
+  test("the summary schedule keeps its own touch target when it wraps below Not now", () => {
+    for (const os of ["ios", "android"] as const) {
+      const { controls, whenContent } = teamWeekControls(os);
+      expect(controls.flexWrap).toBe("wrap");
+      expect(whenContent.minHeight).toBe(os === "ios" ? 44 : 48);
+    }
   });
 });
 
@@ -253,7 +261,6 @@ describe("the agents' pages on the phone's standards", () => {
     const team = src("team/TeamScreen.tsx");
     expect(team).toContain("<SkeletonList rows={4} />");
     expect(team).toContain('<LoadFailed onRetry={() => void team.refetch()} size="page" />');
-    expect(src("agents/ProposalsScreen.tsx")).toContain("{proposals.isPending ? <SkeletonList rows={3} /> : null}");
     expect(src("team/SectorScreen.tsx")).not.toContain("ActivityIndicator");
     const create = src("agents/NewAgentScreen.tsx");
     expect(create).toContain("{proposal.isPending ? (");
@@ -310,6 +317,10 @@ describe("the agents' pages on the phone's standards", () => {
     // The setor's "…" in Agentes is the app's action list, as every "…".
     expect(sector).toContain("chooseAction(");
     expect(sector).not.toContain("<ActionList");
+    // Juntar com outro, as on the web: the target on the pick screen, the system's alert, then the server's merge.
+    expect(sector).toContain('label={t("agentGroups.merge")}');
+    expect(sector).toContain('router.push("/option-pick")');
+    expect(sector).toContain('{ type: "merge", groupId: group.id, into }');
     // Criar agente's "Quem pensa" is the one AI choice, whose fields open in place.
     expect(src("agents/NewAgentScreen.tsx")).toContain("<AiChoiceFields");
   });

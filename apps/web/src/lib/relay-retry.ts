@@ -9,6 +9,8 @@ export interface SignInLeft {
   serverUrl: string;
   name: string;
   defId?: string;
+  /** A package retry must keep the original personal grant, even after a page reload. */
+  packageAccess?: { orgId: string; userId: string; agentIds: string[] };
 }
 
 /** Kept before leaving: if the person comes back without connecting, it may have refused our return address. */
@@ -41,7 +43,22 @@ export function takeUnfinishedSignIn(search: string, now = Date.now()): SignInLe
     const left = JSON.parse(raw) as Partial<SignInLeft> & { at?: number };
     if (typeof left.serverUrl !== "string" || typeof left.name !== "string" || typeof left.at !== "number") return null;
     if (now - left.at > FRESH_MS) return null;
-    return { serverUrl: left.serverUrl, name: left.name, ...(left.defId ? { defId: left.defId } : {}) };
+    const access = left.packageAccess;
+    if (
+      access !== undefined &&
+      (!access ||
+        !Array.isArray(access.agentIds) ||
+        !access.agentIds.length ||
+        access.agentIds.length > 20 ||
+        !access.agentIds.every((id) => typeof id === "string" && id))
+    )
+      return null;
+    return {
+      serverUrl: left.serverUrl,
+      name: left.name,
+      ...(left.defId ? { defId: left.defId } : {}),
+      ...(access ? { packageAccess: access } : {}),
+    };
   } catch {
     return null;
   }

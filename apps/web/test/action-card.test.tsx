@@ -3,10 +3,11 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import type { Agent, Message } from "@agenteschat/client";
+import type { Actor, Agent, Message } from "@agenteschat/client";
+import { ptBR } from "@agenteschat/i18n";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { setNavigateAway } from "@/lib/navigate";
-import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, meWithRole, NOW, ORG_ID, seedState } from "./fake-api";
+import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, meWithRole, NOW, ORG_ID, seedState, withChatPrefs } from "./fake-api";
 import { hintOf } from "./hint";
 import { renderApp, screen, settle } from "./render";
 
@@ -42,7 +43,7 @@ const click = async (el: HTMLElement, rounds = 6) => {
 const cardRow = (title: string) =>
   screen()
     .getAllByRole("article")
-    .find((a) => a.querySelector(".rq-open, .rq-done")?.textContent?.includes(title)) as HTMLElement;
+    .find((a) => a.querySelector(".rq-open, .rq-done, .rq")?.textContent?.includes(title)) as HTMLElement;
 const dialog = (name: string) => screen().queryByRole("dialog", { name });
 const withBrain = (state: State, agentId: string, kind: NonNullable<Agent["brain"]>["kind"]) => {
   const agent = state.agents.find((a) => a.id === agentId);
@@ -917,7 +918,10 @@ describe("an agent's card to install or update a skill", () => {
     await open(state);
     await click(within(cardRow("Instalar uma skill")).getByRole("button", { name: "Instalar" }), 8);
     const install = dialog("Instalar skill") as HTMLElement;
-    expect(install.textContent).toContain("Só quem gerencia agentes adiciona skills da equipe.");
+    const audience = within(within(install).getByRole("radiogroup", { name: "Para quem" }));
+    expect(audience.getByRole("radio", { name: "Pessoal", checked: true })).toBeTruthy();
+    expect(audience.getByRole("radio", { name: "Equipe" }).hasAttribute("disabled")).toBe(true);
+    expect(install.textContent).toContain(ptBR.skills.personal.teamLocked);
     expect(state.calls.filter((c) => c.method === "skills.import").map((c) => c.args[1])).toEqual([
       { url: link, list: true, personal: true },
     ]);
@@ -955,7 +959,11 @@ describe("an agent's card to install or update a skill", () => {
 });
 
 describe("an agent's event proposal", () => {
-  const proposalCard = (status: "pending" | "confirmed" | "dismissed", requesterUserId = "u-walter"): Message => ({
+  const proposalCard = (
+    status: "pending" | "confirmed" | "dismissed",
+    requesterUserId = "u-walter",
+    participants: Actor[] = [{ type: "person", id: "u-joao" }],
+  ): Message => ({
     id: "m-cal",
     channelId: ENG_ID,
     threadId: null,
@@ -974,7 +982,7 @@ describe("an agent's event proposal", () => {
         title: "Revisão do PR",
         start: new Date(NOW.getTime() + 86_400_000).toISOString(),
         end: new Date(NOW.getTime() + 86_400_000 + 1_800_000).toISOString(),
-        participants: [{ type: "person", id: "u-joao" }],
+        participants,
         note: null,
         status,
       },
@@ -982,7 +990,7 @@ describe("an agent's event proposal", () => {
     createdAt: NOW.toISOString(),
   });
 
-  test("a card in the conversation: Confirmar e convidar makes the event; then it says what was decided", async () => {
+  test("a request card in the conversation: Confirmar e convidar makes the event; then it says what was decided", async () => {
     const state = seedState();
     state.messages.push(proposalCard("pending"));
     const api = createFakeApi(state);
@@ -994,11 +1002,53 @@ describe("an agent's event proposal", () => {
     await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
     await settle(5);
     const row = cardRow("Revisão do PR");
-    expect(row.textContent).toContain("João");
+    // The chat's request card (ADR 0273, addendum of 2026-12-14, second round): the event on its first line, with no
+    // mark before it, when and who under it, the decision. What it is stays its name.
+    const card = row.querySelector('.rq[data-ask-kind="event"]') as HTMLElement;
+    expect(card.getAttribute("aria-label")).toContain("Revisão do PR");
+    expect(card.querySelector(".rq__top .rq__mark")).toBeNull();
+    expect(card.querySelector(".rq__top-words")?.textContent).toBe("Revisão do PR");
+    expect(card.textContent).toContain("João");
+    expect([...card.querySelectorAll(".rq__foot button")].map((b) => b.textContent)).toEqual([
+      "Confirmar e convidar",
+      "Outro horário",
+    ]);
     await click(within(row).getByRole("button", { name: "Confirmar e convidar" }));
     expect(confirmed).toEqual(["p-cal"]);
     expect(cardRow("Revisão do PR").textContent).toContain("Evento criado");
     expect(within(cardRow("Revisão do PR")).queryByRole("button", { name: "Confirmar e convidar" })).toBeNull();
+  });
+
+  test("with requests over the composer: it waits there, and its message keeps a stub that says what", async () => {
+    const state = withChatPrefs(seedState(), { dockRequests: true });
+    state.approvals = [];
+    state.messages.push(proposalCard("pending"));
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api: createFakeApi(state) });
+    await settle(5);
+    const card = document.querySelector('.rq[data-ask-kind="event"]') as HTMLElement;
+    expect(card.closest(".rq-dock")).not.toBeNull();
+    const stub = document.querySelector(".rq-stub") as HTMLElement;
+    expect(stub.closest("article")).not.toBeNull();
+    expect(stub.querySelector(".rq-stub__what")?.textContent).toBe("Revisão do PR");
+  });
+
+  test("one that invites nobody: it only confirms, its time alone under the title, and says no invitations went", async () => {
+    const state = seedState();
+    // The reader asked and makes the event: naming nobody else, it invites nobody.
+    state.messages.push(proposalCard("pending", "u-walter", []));
+    const api = createFakeApi(state);
+    api.calendar.confirmProposal = async () => ({}) as never;
+    await renderApp(`/org/${ORG_ID}/c/${ENG_ID}`, { api });
+    await settle(5);
+    const card = cardRow("Revisão do PR").querySelector('.rq[data-ask-kind="event"]') as HTMLElement;
+    expect([...card.querySelectorAll(".rq__foot button")].map((b) => b.textContent)).toEqual([
+      "Confirmar",
+      "Outro horário",
+    ]);
+    expect(card.querySelector(".rq__where")?.textContent).not.toContain("·");
+    await click(within(cardRow("Revisão do PR")).getByRole("button", { name: "Confirmar" }));
+    expect(cardRow("Revisão do PR").textContent).toContain("Evento criado.");
+    expect(cardRow("Revisão do PR").textContent).not.toContain("convites");
   });
 
   test("someone else's, for a member: it says who confirms, with no buttons", async () => {
@@ -1007,7 +1057,7 @@ describe("an agent's event proposal", () => {
     state.messages.push(proposalCard("pending", "u-joao"));
     await open(state);
     const row = cardRow("Revisão do PR");
-    expect(row.textContent).toContain("João confirma");
+    expect(row.textContent).toContain("Esperando João");
     expect(within(row).queryByRole("button", { name: "Confirmar e convidar" })).toBeNull();
   });
 });

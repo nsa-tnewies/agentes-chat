@@ -18,7 +18,7 @@
     "social": {
       "failed": "Non è stato possibile farti accedere ora. Riprova.",
       "unfinished": "L'accesso non è stato completato. Riprova o usa la tua email.",
-      "scanLead": "Su un computer dove hai già fatto l'accesso, apri Il tuo account › Apri su un altro dispositivo › Telefono."
+      "scanLead": "Su un computer dove hai già fatto l'accesso, fai clic sul tuo nome e scegli Apri su un altro dispositivo › Telefono."
     },
     "errors": {
       "network": "Nessuna connessione. Controlla internet e riprova.",
@@ -27,9 +27,8 @@
     },
     "flow": {
       "email": "Qual è la tua email?",
-      "emailLead": "Per accedere o creare il tuo account.",
-      "ownerElsewhere": "Hai installato questo server sul tuo computer? Apri lì agentes.chat, vai su Il tuo account › Apri su un altro dispositivo › Telefono e scansiona il codice.",
-      "noPasswordScan": "Su un dispositivo dove hai già fatto l'accesso, apri Il tuo account › Apri su un altro dispositivo › Telefono e scansiona il codice.",
+      "ownerElsewhere": "Hai installato questo server sul tuo computer? Lì, fai clic sul tuo nome, scegli Apri su un altro dispositivo › Telefono e scansiona il codice.",
+      "noPasswordScan": "Su un computer dove hai già fatto l'accesso, fai clic sul tuo nome, scegli Apri su un altro dispositivo › Telefono e scansiona il codice.",
       "emailUp": "Crea il tuo account",
       "emailUpLead": "Inizia con la tua email.",
       "signUp": "Come ti chiama il team?"
@@ -122,7 +121,6 @@
     },
     "ask": {
       "title": "Sappi quando un agente ha bisogno di te",
-      "text": "Ti avvisiamo quando un agente ha bisogno del tuo ok, finisce o ti chiama.",
       "on": "Attiva le notifiche",
       "later": "Non ora",
       "done": "Notifiche attive",

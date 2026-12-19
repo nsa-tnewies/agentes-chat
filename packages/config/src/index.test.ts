@@ -39,9 +39,25 @@ describe("loadConfig", () => {
     expect(config.ROUTER_MODEL).toBe("claude-haiku-5-5");
     expect(config.AGENT_MAX_HOPS).toBe(100);
     expect(config.S3_PATH_STYLE).toBe(false);
+    expect(config.CAPTCHA_BLOCKED_DOMAINS).toEqual([]);
     expect(config.MILLIONSEND_API_URL).toBe("https://api.millionsend.com");
     // Unset: the email senders use ping@ on the host of PUBLIC_URL.
     expect(config.EMAIL_FROM).toBeUndefined();
+  });
+
+  test("a public Drive host is a web origin and does not change the app's trusted origins", () => {
+    const config = loadConfig({ ...valid, DRIVE_PUBLIC_URL: "https://files.example.com/" });
+    expect(config.DRIVE_PUBLIC_URL).toBe("https://files.example.com");
+    expect(config.PUBLIC_URL).toBe("http://localhost:3000");
+    expect(config.EXTRA_TRUSTED_ORIGINS).toBeUndefined();
+    expect(loadConfig(valid).DRIVE_PUBLIC_URL).toBeUndefined();
+    for (const url of [
+      "https://example.com/app",
+      "https://name@example.com",
+      "https://example.com?x",
+      "ftp://example.com",
+    ])
+      expect(() => loadConfig({ ...valid, DRIVE_PUBLIC_URL: url })).toThrow(/DRIVE_PUBLIC_URL/);
   });
 
   test("OUTBOUND_ALLOW_HOSTS and OUTBOUND_ALLOW_CIDRS are lists of names and ranges", () => {
@@ -204,6 +220,24 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid, ...voice, OPERATOR_API_TOKEN: voice.VOICE_BRIDGE_TOKEN })).toThrow(
       /VOICE_BRIDGE_TOKEN must differ from OPERATOR_API_TOKEN/,
     );
+  });
+
+  test("calls' reply model: all four settings or none, its prices two numbers", () => {
+    const reply = {
+      VOICE_REPLY_URL: "https://api.example.com/v1",
+      VOICE_REPLY_API_KEY: "test-key-not-real",
+      VOICE_REPLY_MODEL: "small-model",
+      VOICE_REPLY_PRICES: "0.1, 0.4",
+    };
+    const on = loadConfig({ ...valid, ...reply });
+    expect(on.VOICE_REPLY_PRICES).toEqual({ input: 0.1, output: 0.4 });
+    expect(redactConfig(on).VOICE_REPLY_API_KEY).toBe("********");
+    expect(() => loadConfig({ ...valid, ...reply, VOICE_REPLY_PRICES: undefined })).toThrow(/go together/);
+    expect(() => loadConfig({ ...valid, ...reply, VOICE_REPLY_PRICES: "cheap" })).toThrow(/two prices/);
+    expect(on.VOICE_REPLY_STYLE).toBeUndefined();
+    expect(loadConfig({ ...valid, ...reply, VOICE_REPLY_STYLE: "anthropic" }).VOICE_REPLY_STYLE).toBe("anthropic");
+    expect(() => loadConfig({ ...valid, ...reply, VOICE_REPLY_STYLE: "other" })).toThrow();
+    expect(() => loadConfig({ ...valid, VOICE_REPLY_STYLE: "anthropic" })).toThrow(/VOICE_REPLY_STYLE needs/);
   });
 
   test("the chat surface bridge: its token needs a name and an address, the rest need the token, never an operator token", () => {

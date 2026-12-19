@@ -66,6 +66,10 @@ export interface PushTextInput {
   reason?: string | null;
   /** The workspace is personal (ADR 0159): the words for one person and their agents, where a team's would differ. */
   personal?: boolean;
+  /** `routine_stalled`: how many of the person's routines wait for this computer now, this one included. */
+  routines?: number | null;
+  /** `routine_stalled`: the computer's name in a device's language (`machineNameIn`), over the one in `text`. */
+  computerIn?: ((locale: PushLocale) => string) | null;
 }
 
 const clip = (s: string, max: number) => {
@@ -141,9 +145,13 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
         s.agentUnreachedTitle(actor),
         what || (input.personal ? s.agentUnreachedBodyPersonal : s.agentUnreachedBody),
       );
-    case "routine_stalled":
+    case "routine_stalled": {
       // The computer's name (what the person calls it), else the routine's.
-      return out(s.routineStalledTitle, text ? s.routineStalledBody(text) : what || s.openBody);
+      const computer = input.computerIn?.(locale).trim() || text;
+      if (input.routines && input.routines > 1)
+        return out(s.routinesStalledTitle(input.routines), computer ? s.routinesStalledBody(computer) : s.openBody);
+      return out(s.routineStalledTitle, computer ? s.routineStalledBody(computer) : what || s.openBody);
+    }
     case "routine_waiting_plan":
       // The routine's name, then when it runs (the push has no time zone to say the hour in).
       return out(s.routineWaitingPlanTitle, [what, s.routineWaitingPlanBody].filter(Boolean).join(" · "));
@@ -172,6 +180,8 @@ function renderOne(locale: PushLocale, input: PushTextInput): { title: string; b
             : s.noInternetOwn(c);
       return out(s.noInternetTitle, body);
     }
+    case "computer_disk_full":
+      return out(s.diskFullTitle(what || s.someone), s.diskFullBody);
     case "browser_handoff":
       // What the agent asked for, in its words ("Entrar no Stripe com a conta de teste"). A desktop doesn't
       // open on the phone: its body says where it does.

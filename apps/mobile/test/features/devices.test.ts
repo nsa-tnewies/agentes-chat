@@ -291,10 +291,11 @@ describe("notices, waits and facts", async () => {
   });
 
   test("connecting another computer: through its app, or one line; the app's Allow named as the app names it", () => {
-    expect(["app", "server", "computer", "phone", undefined].map(connectKindOf)).toEqual([
+    expect(["app", "server", "computer", "browser", "phone", undefined].map(connectKindOf)).toEqual([
       "app",
       "server",
       "computer",
+      "browser",
       null,
       null,
     ]);

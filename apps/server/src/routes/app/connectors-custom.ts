@@ -297,6 +297,10 @@ export function customConnectorRoutes(deps: AppDeps) {
             returnTo: z.string().max(500).optional(),
             connectionId: ReconnectId,
             personal: Personal,
+            initialAgentIds: z.array(z.uuid()).min(1).max(20).optional().openapi({
+              description:
+                "Limit first access to these agents of your own on a new personal MCP account. Signing in to an existing account preserves its access.",
+            }),
             viaComputer: ViaComputer,
             headers: z
               .array(z.object({ name: z.string(), value: z.string() }))

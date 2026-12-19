@@ -8,8 +8,10 @@ import {
   canEditMemories,
   dayWord,
   didLines,
+  freeAppsOf,
   freeSections,
   knownAboutMe,
+  lineAsked,
   memoryOrigin,
   modelRow,
   plainRole,
@@ -361,6 +363,57 @@ describe("Perfil: o que pode usar", () => {
     ]);
     expect(asks).toBe(true);
     expect(usesOf(null)).toEqual({ lines: [], asks: false });
+    // Each line carries the levels its picker offers: an app with a read tool all three.
+    expect(lines[0]?.levels).toEqual(["none", "read", "write"]);
+  });
+
+  // The workspace's apps: GitHub given, Linear and PostHog not yet (PostHog's one tool writes), the viewer's own Notion.
+  const connector = (connectionId: string, label: string, scopes: [string, string][], ownerUserId?: string) => ({
+    connectionId,
+    connector: label.toLowerCase(),
+    label,
+    custom: false,
+    state: "off",
+    ...(ownerUserId ? { ownerUserId } : {}),
+    scopes: scopes.map(([scope, state]) => ({
+      scope,
+      label: scope,
+      state,
+      tools: [{ ...tool(scope, state), connectionId }],
+    })),
+  });
+  const workspace = {
+    all: false,
+    builtins: [],
+    connectors: [
+      connector("c9", "Notion", [["notion:pages.read", "off"]], "u-me"),
+      connector("c1", "GitHub", [["github:repo.read", "granted"]]),
+      connector("c2", "Linear", [
+        ["linear:issues.read", "off"],
+        ["linear:issues.write", "off"],
+      ]),
+      connector("c3", "PostHog", [["posthog:exec", "off"]]),
+    ],
+  } as unknown as AgentAccess;
+
+  test("Add an app: the team's apps it doesn't use yet, then the viewer's own, each at its first level", () => {
+    expect(freeAppsOf(workspace).map((a) => [a.name, a.first])).toEqual([
+      ["Linear", "read"],
+      ["PostHog", "write"],
+      ["Notion", "read"],
+    ]);
+    expect(freeAppsOf(workspace)[0]).toMatchObject({ key: "connector:c2", connectionId: "c2" });
+    expect(freeAppsOf(undefined)).toEqual([]);
+  });
+
+  test("a level picked in its row shows while it saves; No access keeps the row until the save is done", () => {
+    const [github] = usesOf(workspace).lines;
+    if (!github) throw new Error("GitHub is used");
+    expect(github.level).toBe("read");
+    expect(lineAsked(github, { "connector:c1": "write" }).level).toBe("write");
+    expect(lineAsked(github, { "connector:c1": "none" })).toBe(github);
+    expect(lineAsked(github, { "connector:c2": "write" })).toBe(github);
+    expect(lineAsked(github, undefined)).toBe(github);
   });
 });
 
@@ -551,8 +604,8 @@ describe("Perfil: agora, cada coisa uma vez", () => {
       '<GroupedHeader>{t("rightHand.settings.mine")}</GroupedHeader>\n            <RightHandMine',
     );
     const t = await translator("pt-BR");
-    const tabs = [t("common.today"), t("agentPage.fields.levels"), t("agentPage.tabs.memory")];
-    expect(tabs).toEqual(["Hoje", "Acesso", "Memória"]);
+    const tabs = [t("common.today"), t("agentPage.tabs.access"), t("agentPage.tabs.memory")];
+    expect(tabs).toEqual(["Hoje", "Aplicativos", "Memória"]);
     expect(t("ask.kind.approval")).toBe("Pede sua aprovação");
     expect(t("mobile.agent.canUse")).toBe("Pode usar");
   });
@@ -653,13 +706,12 @@ describe("Perfil: the page's order and rhythm", () => {
     expect(screen).not.toContain("styles.setup");
   });
 
-  test("what it can use: each built-in area's level in the web's words behind an ⓘ, unless its line already speaks", async () => {
+  test("what it can use: each built-in area is its name and its level, a line only where it speaks (no ⓘ per row)", async () => {
     const screen = await read("agents/AgentProfileScreen.tsx");
-    expect(screen).toContain("areaLevelText(t, area, level, agentGrammar(name))");
-    expect(screen).toContain('hint: { name: t("common.about", { label: areaName(area) }), text }');
+    expect(screen).not.toContain("areaLevelText(");
     expect(screen).toContain("{...areaHelp(u.label.area, u.level)}");
-    // A level set tool by tool has no one sentence: no ⓘ.
-    expect(screen).toContain('level === "some" ? ""');
+    // The lines that do speak stay: code on its computer, a browser with no Chrome.
+    expect(screen).toContain("const note = runCodeNote(t, area, agent?.brain?.kind, level);");
   });
 
   test("its computer is always there for whoever may watch it: its shape while it loads, the computer until a picture", async () => {

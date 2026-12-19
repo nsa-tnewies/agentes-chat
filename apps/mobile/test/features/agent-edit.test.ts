@@ -24,6 +24,7 @@ import {
 import {
   cardHandle,
   cardReady,
+  howShown,
   INSTRUCTIONS_LIMIT,
   nameIdeas,
   roleOf,
@@ -159,8 +160,11 @@ describe("editing an agent", () => {
     expect(src("AgentEditScreen.tsx").match(/<RoleInput[\s\S]*?\/>/)?.[0]).toContain(
       'placeholder={t("agent.roleHelp")}',
     );
-    // The new agent's card asks what it will do in its bubble instead (ADR 0164): no role field there.
-    expect(src("NewAgentScreen.tsx")).not.toContain("<RoleInput");
+    // The new agent's card asks it too, its starting point's to begin with, hinted with a role's example (ADR 0164,
+    // addendum of 2026-12-13).
+    expect(src("NewAgentScreen.tsx").match(/<RoleInput[\s\S]*?\/>/)?.[0]).toContain(
+      'placeholder={t("newAgentCard.rolePlaceholder")}',
+    );
   });
 });
 
@@ -240,6 +244,17 @@ describe("creating an agent on the phone", () => {
     expect(cardReady({ ...card, instructions: "x".repeat(INSTRUCTIONS_LIMIT.max + 1) })).toBe(false);
   });
 
+  test("how it works: a button on the card's step until asked for, the field on a proposal and while past the limit", () => {
+    const card = { part: "card" as const, asked: false, instructions: "Confere a agenda toda manhã." };
+    // What it does, in the bubble, says the job: the instructions wait behind their button (ADR 0164).
+    expect(howShown(card)).toBe(false);
+    expect(howShown({ ...card, asked: true })).toBe(true);
+    // A proposal's one card shows all of it.
+    expect(howShown({ ...card, part: "all" })).toBe(true);
+    // Words past the limit hold Create back: in sight, so the field says why.
+    expect(howShown({ ...card, instructions: "x".repeat(INSTRUCTIONS_LIMIT.max + 1) })).toBe(true);
+  });
+
   test("a starting point is a personal starter, a team's role, from scratch or a proposal", () => {
     expect(roleOf("dev")).toBe("dev");
     expect(roleOf("clara")).toBeNull();
@@ -295,10 +310,13 @@ describe("creating an agent on the phone", () => {
     expect(screen).not.toContain("nextLevel");
     expect(screen).toContain("const chooseLevel = (title: string, current: string, choose: (level: Level) => void) =>");
     expect(screen).toContain('chooseLevel(app, level, (l) => setApp(i.id, l === "none" && !proposed ? null : l))');
-    // The look in the list: swatches checked inside, the eyes and the accessory each on a pushed screen of checked
-    // rows (ADR 0135: screens, never sheets).
+    // The look in the list: swatches checked inside, the eyes and the accessory each on a pushed screen (ADR 0135:
+    // screens, never sheets) of one large choice at a time, from the one it wears, never a list of checked rows.
     expect(screen).toContain("<LookList look={look} onChange={(value: FullLook) => changeCard({ look: value })} />");
-    expect(look).toContain("checked={o.key === value}");
+    expect(look).toContain("<PictureCarousel");
+    expect(look).toContain("all.findIndex((o) => o.key === value)");
+    expect(look).toContain('label={shown.key === value ? t("look.inUse") : t("look.use")}');
+    expect(look).not.toContain("checked={o.key === value}");
     expect(look).toContain('router.push("/agent-look");');
     expect(look).not.toContain("<Sheet");
   });

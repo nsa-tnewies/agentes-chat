@@ -3,7 +3,7 @@
 - Status: Accepted. Amended 2026-11-03 by ADR 0137 (§5): the right hand's own card changes a teammate's model, AI account, budget, owner, audience, channels, reply mode and archiving, each row decided by whoever may make that change, applied as them, out of date on its own and with Undo. Amended 2026-11-06 (§5): a change the person who asked may decide, in their own words, applies at once with Undo
 - Date: 2026-10-31
 - Extends: ADR 0017 §6 (proposals with a human gate), ADR 0081 (agents propose, a person decides), ADR 0085 (workspace roles)
-- Code: `packages/engine/src/context/proposals.ts`, `packages/engine/src/context/tools.ts` (`propose_instruction_change`), `packages/engine/src/access.ts` (`resolveApps`, `withAccessLines`, `accessInputOf`), `packages/db/src/schema/context.ts`, `apps/server/src/routes/app/memory.ts`, `packages/client/src/lib/proposals.ts`, `packages/client/src/api/queries.ts` (`useCardProposals`, `useDecideProposals`), `apps/web/src/components/ChatCards.tsx`, `apps/web/src/pages/ProposalsPage.tsx`, `apps/mobile/src/features/agents/InstructionProposalCard.tsx`
+- Code: `packages/engine/src/context/proposals.ts`, `packages/engine/src/context/tools.ts` (`propose_instruction_change`), `packages/engine/src/access.ts` (`resolveApps`, `withAccessLines`, `accessInputOf`), `packages/db/src/schema/context.ts`, `apps/server/src/routes/app/memory.ts`, `packages/client/src/lib/proposals.ts`, `packages/client/src/api/queries.ts` (`useCardProposals`, `useDecideProposals`), `apps/web/src/components/ChatCards.tsx`, `apps/web/src/pages/InboxImprovements.tsx`, `apps/mobile/src/features/agents/InstructionProposalCard.tsx`
 
 ## Context
 
@@ -199,3 +199,28 @@ it is in, on the web (`ChangeInChat`, `apps/web/src/components/ChangeLine.tsx`) 
   bubbles (a request, a receipt, a change) takes the bubble's 18px on every corner, where it joined the bubble at the
   top and cut the corner under it (`over-pages.css`); on the phone it is the conversation's one shape
   (`MESSAGE_CARD_CORNERS`), as every bubble and card there.
+
+## Amendment (2026-12-16): a change is said once, and one that asks waits with the requests
+
+**Why.** A person asked the right hand to turn on a teammate's skill. Its reply showed the change twice: the receipt the
+change left (`agent.settings_changed`) in the receipts' older look, a sliders mark and an underlined "Undo", and under
+it the change's bubble with the same sentence and the same line. With requests above the message field, a change that
+asked the person also stayed in the conversation: the one request that neither moved over the composer nor counted as
+waiting.
+
+**The rule.**
+
+- A reply says each change once. A receipt that names its change (`params.proposalId`) is left out when a card on the
+  same reply shows that change (`cardProposalIdsOf` and `shownReceipts`, `packages/client/src/lib/shown-receipts.ts`).
+  Alone, it is the change's bubble, read from the change: its sentence, its line, "See the change" and Undo
+  (`AgentActionReceipts` on the web, `Receipts` on the phone). Who may not read the change keeps the receipt's
+  sentence and nothing else. Nothing is drawn until the change is read, so a receipt never shows before its bubble.
+- The same for what another card of the reply already says: an agent or a team made with its card (`create_agent`,
+  `create_team`), and a file shared while the file's card is on the reply, leave no receipt beside it.
+- A change that asks the person is a request like the others. The bar over the composer counts it, with "See". With
+  requests above the message field it waits there in a request's frame (ADR 0273) and leaves a stub in its reply: on the
+  web `ChangeBubble` docks as a `RequestCard`; on the phone `ChangeProbe` puts it in the `AskStore` and `AskCard` draws
+  it in the dock. Once made it is its bubble again, where it was asked.
+
+**Rejected.** Keeping the receipt and dropping the bubble: a receipt can't say how a change stands, nor show it. A
+look of its own for a change in the dock: every request there has the same frame, with the change's words inside it.

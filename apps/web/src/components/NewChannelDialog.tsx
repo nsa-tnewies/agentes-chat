@@ -18,6 +18,7 @@ import {
   Input,
   Locked,
   RoleMark,
+  ScrollArea,
   Select,
   SettingRow,
   SettingRows,
@@ -178,13 +179,11 @@ function ChannelRolesDialog({
       open
       onOpenChange={(open) => !open && onClose()}
       title={t("newChannel.rolesPick")}
-      description={t("newChannel.rolesDesc")}
       closeLabel={t("common.close")}
       size="sm"
     >
       <DialogBody>
-        {/* biome-ignore lint/a11y/useSemanticElements: a scroll region, not a fieldset */}
-        <div className="people-picker__results" role="region" aria-label={t("newChannel.rolesPick")}>
+        <ScrollArea className="people-picker__results" role="region" aria-label={t("newChannel.rolesPick")}>
           {roles.length === 0 && loaded ? (
             <p className="small muted">{t("newChannel.rolesNone")}</p>
           ) : (
@@ -202,7 +201,7 @@ function ChannelRolesDialog({
               }
             />
           )}
-        </div>
+        </ScrollArea>
       </DialogBody>
       <DialogFooter>
         <Button onClick={onClose}>{t("common.cancel")}</Button>

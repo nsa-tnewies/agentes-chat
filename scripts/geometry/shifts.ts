@@ -5,6 +5,7 @@
  *
  *   bun run --filter @agenteschat/web build
  *   bun run check:shifts [--web <dist>] [--report <file>] [--shots <dir> [--frames <screen>]]
+ *   bun run check:shifts --thread-approval [--shots <dir>]   (just the DM → thread → approval round trip)
  *   bun run check:shifts --self-test   (the fixture's twins alone: no build, no server)
  *
  * Each screen opens at a desktop and a phone size, every request answered `LATENCY_MS` late (data arrives in steps, as
@@ -106,7 +107,13 @@ export const MEASURE = String.raw`(() => {
         const at = row && firstPainted.get(row);
         return at !== undefined && at !== null && at >= e.startTime - 1;
       };
-      if (e.sources && e.sources.length > 0 && e.sources.every((x) => stayed(x) || fresh(x))) continue;
+      // A day's divider that leaves for the top of its day as an older page of that day lands above, as jumps read it
+      // below: which day the sample's older messages fall on follows the clock, so its move is no shift either.
+      const divider = (x) => {
+        const el = x.node && x.node.nodeType === 3 ? x.node.parentElement : x.node;
+        return Boolean(el && el.closest('.channel__messages > .ac-divider'));
+      };
+      if (e.sources && e.sources.length > 0 && e.sources.every((x) => stayed(x) || fresh(x) || divider(x))) continue;
       const box = (r) => [r.x, r.y, r.width, r.height].map(Math.round).join(',');
       // Where the conversation's list stood then (scrolled to, how tall, what it holds first): what moved it.
       const list = document.querySelector('.channel__messages');
@@ -121,11 +128,19 @@ export const MEASURE = String.raw`(() => {
   const watch = () => new MutationObserver(() => { s.lastChange = performance.now(); }).observe(document, changing);
   if (document.documentElement) watch(); else addEventListener('DOMContentLoaded', watch);
   const gliding = (row) => row.getAnimations().some((a) => a.effect && a.effect.getKeyframes().some((k) => 'transform' in k || 'translate' in k || 'top' in k));
+  // Where the last painted frame had the rows, where this frame has them so far, and the jump this frame counted.
   let before = new Map();
+  let seen = new Map();
+  let jump = null;
   const firstPainted = new WeakMap();
-  const sample = () => {
+  // sample(true): an observer ran after this frame's sample and before its paint, so the frame is read again.
+  const sample = (again) => {
+    if (!again) {
+      before = seen;
+      jump = null;
+    }
     const now = performance.now();
-    const seen = new Map();
+    seen = new Map();
     let area = 0;
     let far = 0;
     const moved = [];
@@ -151,20 +166,41 @@ export const MEASURE = String.raw`(() => {
         moved.push(label(row) + ' ' + Math.round(top - was) + 'px');
       }
     }
-    before = seen;
+    const at = s.jumps.indexOf(jump);
+    if (at >= 0) s.jumps.splice(at, 1);
+    jump = null;
     if (moved.length && now - s.lastInput > 500) {
       const value = Math.min(1, area / (innerWidth * innerHeight)) * Math.min(1, far / Math.max(innerWidth, innerHeight));
-      s.jumps.push({ at: Math.round(now), value, sources: moved.slice(0, 4) });
+      jump = { at: Math.round(now), value, sources: moved.slice(0, 4) };
+      s.jumps.push(jump);
     }
   };
   // Each frame as it is about to paint: a ResizeObserver made during the frame runs after the app's (the pin of a list
   // to its end) and before the paint. A task's change after a paint (rows a response just added, laid out before
-  // content-visibility draws them) is only read once a frame has drawn it.
+  // content-visibility draws them) is only read once a frame has drawn it. An app's observer made later in the frame
+  // (a view mounted from a frame callback, as a query cache that notifies once a frame) runs after the sample, still
+  // before the paint: the frame is sampled again after each one.
+  let sampled = false;
+  const NativeObserver = window.ResizeObserver;
+  if (NativeObserver)
+    window.ResizeObserver = class extends NativeObserver {
+      constructor(callback) {
+        super((entries, observer) => {
+          try {
+            callback(entries, observer);
+          } finally {
+            if (sampled) sample(true);
+          }
+        });
+      }
+    };
   const frame = () => requestAnimationFrame(() => {
+    sampled = false;
     if (!document.documentElement) return frame();
-    const ro = new ResizeObserver(() => {
+    const ro = new NativeObserver(() => {
       ro.disconnect();
-      sample();
+      sample(false);
+      sampled = true;
       frame();
     });
     ro.observe(document.documentElement);
@@ -415,7 +451,7 @@ export function scoreOf(taken: Taken) {
 type Browser = Awaited<ReturnType<typeof launch>>;
 
 /** A tab with the measure installed, a slow network, and the size given. */
-async function openTab(
+export async function openTab(
   browser: Browser,
   size: (typeof SIZES)[number],
   options: { cookies?: string; origin?: string; manualAnchor?: boolean },
@@ -694,6 +730,8 @@ export const TWINS = [
   "good-shift--overflow",
   "bad-shift--fresh",
   "good-shift--fresh",
+  "bad-shift--late",
+  "good-shift--late",
   "bad-shift--stack",
   "good-shift--stack",
 ];
@@ -777,6 +815,54 @@ interface Result {
   score: ReturnType<typeof scoreOf>;
 }
 
+/** A request arrives in the open DM. Visit its thread, then review and decide it over the DM. */
+async function threadApproval(tab: Tab, size: string, dm: string, ids: Awaited<ReturnType<typeof seed>>) {
+  const shots = flagValue("--shots");
+  tab.at("approval in another thread");
+  const request = await ids.askInThread();
+  await tab.settle();
+  const link = `a.wait-review__thread[href$="/threads/${ids.threadId}?m=${request.messageId}"]`;
+  const review = `a.wait-review__open[href$="/approvals?open=${request.id}"]`;
+  const button = `[data-approve="${request.id}"]`;
+  if (
+    !(await tab.run<boolean>(`(() => {
+    const dock = document.querySelector('.rq-dock__slot:not([hidden]) > .rq--docked');
+    return dock?.textContent.includes(${JSON.stringify(request.why)}) &&
+      dock.querySelector(${JSON.stringify(button)})?.getBoundingClientRect().height > 0 &&
+      dock.querySelector('.rq-dock__controls [aria-expanded="true"]') !== null;
+  })()`))
+  )
+    throw new Error("The approval did not arrive in the composer dock with its reason and controls");
+  if (shots) await tab.shot(join(shots, `${size}-approval-dm.png`));
+  if (!(await tab.run<boolean>(`window.__shift.click(${JSON.stringify(link)}, 'Feira do livro')`)))
+    throw new Error("The open DM did not link to the thread by name and card");
+  await tab.settle();
+  if (shots) await tab.shot(join(shots, `${size}-approval-thread.png`));
+  const card = `[data-message-id="${request.messageId}"] ${button}`;
+  if (
+    !(await tab.run<boolean>(`[...document.querySelectorAll(${JSON.stringify(card)})].some(el => {
+    const { top, bottom, height } = el.getBoundingClientRect();
+    return height > 0 && top >= 0 && bottom <= innerHeight;
+  })`))
+  )
+    throw new Error("The thread did not open on the requested approval");
+  await tab.navigate(dm);
+  await tab.settle();
+  if (!(await tab.run<boolean>(`window.__shift.click(${JSON.stringify(review)}, ${JSON.stringify(request.title)})`)))
+    throw new Error("The DM did not show the action for review");
+  await tab.settle();
+  if (shots) await tab.shot(join(shots, `${size}-approval-review.png`));
+  if ((await request.status()) !== "pending" || (await tab.run<string>("location.href")) !== dm)
+    throw new Error("Reviewing a request must leave the DM open and the decision pending");
+  if (!(await tab.run<boolean>(`window.__shift.click(${JSON.stringify(`.ap-dialog ${button}`)})`)))
+    throw new Error("The review did not open on the requested approval");
+  await tab.settle();
+  if ((await request.status()) !== "approved") throw new Error("The decision did not reach the server");
+  if (shots) await tab.shot(join(shots, `${size}-approval-decided.png`));
+  if (await tab.run<boolean>(`!!document.querySelector(${JSON.stringify(`${link}, ${review}`)})`))
+    throw new Error("The request is still shown in the DM after the decision");
+}
+
 /**
  * The screens, at one size: a channel opened cold, its thread, a DM, Equipe's Mudar IA opening and changing models,
  * Add account opening from Settings › Usage, Settings › Voice and the microphone's first press, older messages
@@ -826,7 +912,9 @@ async function screens(
     },
     shots,
   );
-  await measure("dm", () => tab.navigate(`${app}/org/${ids.orgId}/dm/agent/${ids.ninaId}`), shots);
+  const dm = `${app}/org/${ids.orgId}/dm/agent/${ids.ninaId}`;
+  await measure("dm", () => tab.navigate(dm), shots);
+  await threadApproval(tab, size.name, dm, ids);
   // Equipe › every agent picked › Mudar IA: the dialog opens on its preview, then the model goes Fable 5.2 → Haiku 5.5 →
   // Automático. Account, Model and Effort keep their place and size, and nothing under them moves.
   tab.at("change-ai");
@@ -1144,6 +1232,21 @@ async function main() {
     });
     try {
       const ids = await seed(t, "http://localhost:3999");
+      if (process.argv.includes("--thread-approval")) {
+        const origin = "http://localhost:3999";
+        const dm = `${origin}/org/${ids.orgId}/dm/agent/${ids.ninaId}`;
+        for (const size of SIZES) {
+          const tab = await openTab(browser, size, { cookies: ids.cookie, origin });
+          try {
+            await tab.navigate(dm);
+            await tab.settle();
+            await tab.guard(threadApproval(tab, size.name, dm, ids));
+          } finally {
+            await tab.close();
+          }
+        }
+        return;
+      }
       const results: Result[] = [];
       const scrolls: {
         size: string;
