@@ -326,7 +326,8 @@ pub(crate) fn begin_quit(app: AppHandle) {
     leave(app, false);
 }
 
-/// Quitting, or (`again`) reopening: once, the windows go at once, the children stop, then the app exits or opens anew.
+/// Quitting, or (`again`) reopening: once, the windows go at once (on a Mac the Dock icon with them), the children
+/// stop, then the app exits or opens anew.
 fn leave(app: AppHandle, again: bool) {
     let runners = app.state::<Runners>();
     if runners.is_quitting() {
@@ -340,6 +341,7 @@ fn leave(app: AppHandle, again: bool) {
             let _ = window.hide();
         }
     }
+    background::leaving(&app);
     std::thread::spawn(move || {
         stop_children(&app);
         if again {
@@ -892,6 +894,7 @@ pub fn run() {
             local_server::local_server_backups_set,
             local_server::local_server_restore,
             local_server::local_server_erase,
+            local_server::local_server_new_folder,
             local_server::keep_running,
             local_server::open_system_settings,
             local_server::local_server_diagnostics,
@@ -934,6 +937,7 @@ pub fn run() {
             prepare::screen_access,
             prepare::screen_request,
             prepare::disk_access,
+            prepare::accessibility_access,
             prepare::network_ask,
             prepare::privacy_open,
             prepare::setup_state_get,
