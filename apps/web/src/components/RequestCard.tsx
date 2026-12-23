@@ -31,6 +31,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { centerChatItem } from "@/chat/anchor";
 import { lookOf } from "@/lib/look";
 import { inlineWords } from "@/lib/markdown";
 import { softBreaks } from "@/lib/soft-breaks";
@@ -309,6 +310,7 @@ export function RequestCard({
   muted = false,
   locked = false,
   answer,
+  receipt,
   ended: over = false,
 }: {
   id: string;
@@ -336,8 +338,7 @@ export function RequestCard({
   /** A close at the first line's end (a choice card's ×, ADR 0124: folds it for this reader, declines nothing). */
   close?: ReactNode;
   /**
-   * The agent's own words, at a message's size: what it asks (a question), or why (an approval, a secret: three lines
-   * at most). None on a card whose object says it all (one of a summary's).
+   * The agent's own words, at a message's size. A question says what it asks and a pending approval says why in full.
    */
   lead?: ReactNode;
   /**
@@ -381,6 +382,11 @@ export function RequestCard({
   /** Decided: how it ended takes the place of `actions` and `end`; `body` is then what stays to read. */
   answer?: RequestAnswer;
   /**
+   * Decided, in a conversation: the card folds to this one line, `answer`'s time after it, and a click opens it whole
+   * with a chevron at its first line's end that folds it back (an answered question: "You answered 3 questions").
+   */
+  receipt?: ReactNode;
+  /**
    * Decided with nothing to say in the footer (a card of several requests: each row says how it ended). `"dated"`:
    * each says when too, so the message's own time leaves, as it does once a card of one request ends with its time.
    */
@@ -406,6 +412,22 @@ export function RequestCard({
   // In Bolhas the request is one of the agent's bubbles, everything it holds on the bubble itself (request-card.css).
   const bubbled = look?.style === "bubbles" && !docks;
   const headless = headlessProp && !docks;
+  // Answered in a conversation, a card with a receipt shows only it until opened (this reader, this mount).
+  const receipted = Boolean(receipt && answer && inChat);
+  const [unfolded, setUnfolded] = useState(false);
+  // Opened, it folds back from a chevron where the Details one stands, its plate 8 from the card's edge.
+  const fold = receipted ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon="chevronRight"
+      iconOnly
+      className="rq__chev"
+      aria-label={t("choices.fold")}
+      aria-expanded
+      onClick={() => setUnfolded(false)}
+    />
+  ) : null;
   // The agent's name leads it in the dock, unless the kind's words already say who asks ("Atlas pergunta a você").
   const who = docks && !(asker && mine) ? (whoProp ?? agent?.name) : whoProp;
   // Answered, it glides from its last height to the new one as its waiting look fades out over it, also when the
@@ -468,14 +490,22 @@ export function RequestCard({
   const leadTitles = !heading && ASKS.has(kind) && said;
   const why =
     said && !(inChat && leadTitles) ? (
-      <p className={heading ? "rq__why" : cx("rq__lead", leadTitles && "rq__lead--title")}>{inlineWords(lead, "rq")}</p>
+      <p
+        className={
+          heading
+            ? cx("rq__why", kind === "approval" && !ended && "rq__why--whole")
+            : cx("rq__lead", leadTitles && "rq__lead--title")
+        }
+      >
+        {inlineWords(lead, "rq")}
+      </p>
     ) : null;
   // "Ver …": in a conversation a chevron at the title line's end (named by its words), elsewhere its words.
   const opens = Boolean(more && !object && (details || onOpenChange));
   const waiting = waitsOnOther && waitingFor ? leading(waitingFor, i18n.language) : null;
   // In a conversation the title and the chevron share the first line. Names never narrow the title.
   const titleWords = heading ? heading.title : leadTitles ? inlineWords(lead, "rq") : topLine ? kindWords : null;
-  const titleLine = inChat && (titleWords != null || close || opens) && (
+  const titleLine = inChat && (titleWords != null || close || fold || opens) && (
     <div className="rq__top">
       <div className="rq__top-main">
         <span className="rq__top-words">
@@ -495,10 +525,11 @@ export function RequestCard({
           )}
         </span>
       </div>
-      {(close || opens) && (
+      {(close || fold || opens) && (
         // On the first line, centred on it without making it taller, whatever the words below it (request-card.css).
         <span className="rq__ends">
           {close && <span className="rq__close ac-acts">{close}</span>}
+          {fold}
           {opens && (
             <Button
               variant="ghost"
@@ -615,6 +646,36 @@ export function RequestCard({
     ) : (
       filled
     );
+  if (receipted && !unfolded)
+    return (
+      // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
+      <div
+        ref={root}
+        className={cx(
+          "rq ac-msgcard rq--ended rq--titled rq--receipt",
+          ASKS.has(kind) && "rq--ask",
+          alone && "rq--alone",
+          dated && "rq--dated",
+          bubbled && "rq--bubble ac-msgcard--bubble",
+        )}
+        role="group"
+        aria-label={label}
+        data-ask-kind={kind}
+      >
+        <Button variant="bare" className="rq__receipt" aria-expanded={false} onClick={() => setUnfolded(true)}>
+          <span className="rq__receipt-words">
+            {receipt}
+            {answer?.time && (
+              <>
+                {" "}
+                <span className="rq__result-time">· {answer.time}</span>
+              </>
+            )}
+          </span>
+          <Icon name="chevronRight" size={16} className="rq__receipt-chev" />
+        </Button>
+      </div>
+    );
   const card = (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
     <div
@@ -667,10 +728,6 @@ export function RequestCard({
   );
 }
 
-/**
- * A docked request's place among the messages: one line of what it asks, the pulsing mark, and where it is ("Below"):
- * pressed, its card comes to the front of the dock and lights up.
- */
 /** What each docked kind is, as a picture at the start of its stub: what it asks, at a glance. */
 const STUB_ICONS: Partial<Record<RequestKind, IconName>> = {
   approval: "shield",
@@ -685,6 +742,7 @@ const STUB_ICONS: Partial<Record<RequestKind, IconName>> = {
   event: "calendar",
 };
 
+/** A press brings the request forward. The action and "View" wrap together, then "View" on its own. */
 function RequestStub({
   ref,
   kind,
@@ -703,15 +761,22 @@ function RequestStub({
 }) {
   const { t } = useTranslation();
   return (
-    <Button ref={ref} variant="bare" className={cx("rq-stub", bubbles && "rq-stub--bubbles")} onClick={onShow}>
+    <Button
+      ref={ref}
+      variant="bare"
+      className={cx("rq-stub ac-iconline", bubbles && "rq-stub--bubbles")}
+      onClick={onShow}
+    >
       <Icon name={STUB_ICONS[kind] ?? "clock"} size={16} className="rq-stub__icon" />
-      <span className="rq-stub__words">
-        <b>{words}</b>
-        {what && <span className="rq-stub__what">{what}</span>}
-      </span>
-      <span className="rq-stub__where ac-iconline">
-        {t("ask.dock.below")}
-        <Icon name="arrowDown" size={14} />
+      <span className="ac-actline">
+        <b className="rq-stub__kind">{words}</b>
+        <span className="ac-actline">
+          {what && <span className="rq-stub__what">{what}</span>}
+          <span className="rq-stub__where ac-iconline">
+            {t("ask.dock.below")}
+            <Icon name="arrowDown" size={14} />
+          </span>
+        </span>
       </span>
     </Button>
   );
@@ -1112,8 +1177,8 @@ export function showRequest(root: HTMLElement | null, id: string, smooth: boolea
   const card = Array.from(root?.querySelectorAll<HTMLElement>("[data-ask-id]") ?? []).find(
     (el) => el.dataset.askId === id,
   );
-  if (!card) return;
-  card.scrollIntoView?.({ block: "center", behavior: smooth ? "smooth" : "auto" });
+  if (!root || !card) return;
+  centerChatItem(root, card, smooth);
   card.classList.remove("rq--flash");
   // Restarts the animation when it is asked for again.
   void card.offsetWidth;
