@@ -2,11 +2,13 @@ import {
   type Agent,
   type Approval,
   type Member,
+  sendHelpers,
   useAgents,
   useApprovals,
   useApprovalsDeciding,
   useApprovalTrigger,
   useDecideApproval,
+  usePostMessage,
   useRoles,
   useRoutineZone,
 } from "@agenteschat/client";
@@ -32,6 +34,7 @@ import {
 } from "@agenteschat/client/lib/approval-review";
 import {
   aheadEndLine,
+  approvalAnswersTo,
   approvalAskLine,
   approvalGroupWaitsFor,
   approvalLetter,
@@ -40,6 +43,7 @@ import {
   approvalOwnerOf,
   approvalTitle,
   approvalWaitsFor,
+  asksAnotherAsker,
   decisionOutcome,
   requesterDecidesLine,
 } from "@agenteschat/client/lib/approval-words";
@@ -203,7 +207,7 @@ export function ApprovalAsk({
   summary?: boolean;
 }) {
   const { t } = useTranslation();
-  const { org } = useOrg();
+  const { org, me } = useOrg();
   const deciding = useApprovalsDeciding(org.id, [row.id]);
   // Past its deadline it has expired, even before the server's event says so.
   const expired = useExpired(row.status === "pending" ? row.expiresAt : null);
@@ -214,10 +218,15 @@ export function ApprovalAsk({
   const ownerName = useOwnerName(approval, agent, members);
   const waits = approvalWaitsFor(approval, ownerName);
   const glance = useApprovalGlance(approval);
+  const askForMe = asksAnotherAsker(approval, me.user.id);
   if (!pending && origin) return null;
   if (!pending) return <ApprovalDecided approval={approval} agent={agent} members={members} summary={summary} />;
   const item = { kind: "approval" as const, id: approval.id };
-  const details = <ApprovalDetails approval={approval} glance={glance} why={why} members={members} face />;
+  // Why only its asker decides waits in the details and on "Pedir para mim"'s tip, never on the card's face.
+  const askerOnly = askForMe ? t("approval.askerOnly", { name: waits }) : null;
+  const details = (
+    <ApprovalDetails approval={approval} glance={glance} why={why} members={members} askerOnly={askerOnly} face />
+  );
   const ask = planAskOf(approval);
   return (
     <RequestCard
@@ -229,6 +238,7 @@ export function ApprovalAsk({
       label={t("approval.group")}
       mine={approval.canDecide}
       waitingFor={waits ? t("ask.waitingFor", { name: waits }) : t("approval.waitingAdmin")}
+      waitsAct={askForMe ? <AskForMe items={[approval]} agent={agent} waits={waits} /> : undefined}
       heading={{
         title: origin ? (
           <DetailsLink className="wait-review__open" item={item} aria-haspopup="dialog">
@@ -326,12 +336,15 @@ function ApprovalDetails({
   glance,
   why,
   members,
+  askerOnly = null,
   face = false,
 }: {
   approval: Approval;
   glance: ReturnType<typeof useApprovalGlance>;
   why: string | null;
   members: Map<string, Member>;
+  /** Why someone else decides it: only its asker may, with their own access (`asksAnotherAsker`). */
+  askerOnly?: string | null;
   face?: boolean;
 }) {
   const { t } = useTranslation();
@@ -353,6 +366,7 @@ function ApprovalDetails({
       />
       {origin && <p className="rq__origin">{tt(origin.key, origin.values)}</p>}
       {requester && <p className="rq__origin">{requester}</p>}
+      {askerOnly && <p className="rq__origin">{askerOnly}</p>}
     </>
   );
 }
@@ -609,6 +623,7 @@ export function ApprovalGroupAsk({
   members,
   who,
   tail,
+  more = true,
 }: {
   items: Approval[];
   agent: Agent | undefined;
@@ -617,9 +632,11 @@ export function ApprovalGroupAsk({
   who?: ReactNode;
   /** After the decision at the footer's end (the notifications' Remind me later and Done). */
   tail?: ReactNode;
+  /** Off where the page holds their ⋯ (the inbox's open item). */
+  more?: boolean;
 }) {
   const { t } = useTranslation();
-  const { org } = useOrg();
+  const { org, me } = useOrg();
   const deciding = useApprovalsDeciding(
     org.id,
     items.map((a) => a.id),
@@ -651,6 +668,8 @@ export function ApprovalGroupAsk({
   }
   const mine = waiting.some((a) => a.canDecide);
   const waits = approvalGroupWaitsFor(items, ownerName);
+  // Every request still waiting uses the asker's own access and isn't mine: why, and a way to have them asked of me.
+  const askForMe = waiting.every((a) => asksAnotherAsker(a, me.user.id));
   const always = approveAlwaysOn(items);
   const partial = approveAllPartial(t, items, waits);
   const line = approvalLine(items, known);
@@ -667,6 +686,7 @@ export function ApprovalGroupAsk({
       label={t("approval.group")}
       mine={mine}
       waitingFor={waits ? t("ask.waitingFor", { name: waits }) : t("approval.waitingAdmin")}
+      waitsAct={askForMe ? <AskForMe items={waiting} agent={agent} waits={waits} /> : undefined}
       heading={{
         title: t("approval.groupHead", { count: waiting.length, name: agent?.name ?? t("channel.unknownAgent") }),
       }}
@@ -692,7 +712,7 @@ export function ApprovalGroupAsk({
         ids.length > 1 ? (
           <>
             <ApproveAll items={items} />
-            <ApprovalGroupMore items={items} agent={agent} />
+            {more && <ApprovalGroupMore items={items} agent={agent} />}
           </>
         ) : solo && refusing ? (
           <RefuseBox approval={solo} agent={agent} onCancel={() => setRefusing(false)} />
@@ -700,7 +720,7 @@ export function ApprovalGroupAsk({
           <>
             <SoloApprove approval={solo} />
             <RefuseButton approval={solo} onRefusing={() => setRefusing(true)} />
-            <ApprovalMore approval={solo} agent={agent} />
+            {more && <ApprovalMore approval={solo} agent={agent} />}
           </>
         ) : undefined
       }
@@ -709,6 +729,73 @@ export function ApprovalGroupAsk({
       what={approvalAskLine(t, mine, waiting.length)}
       locked={deciding}
     />
+  );
+}
+
+/**
+ * Asks the agent in the request's conversation, mentioning it (`body`): "Pedir de novo" on an expired request (an
+ * approval's or a secret's), "Pedir para mim" on one only its asker decides.
+ */
+export function AskAgentButton({
+  request,
+  body,
+  icon,
+  link = false,
+  title,
+  children,
+}: {
+  request: Pick<Approval, "agentId" | "channelId" | "threadId">;
+  body: string;
+  icon?: IconName;
+  /** The card's quiet action: its words alone, at the line's size. */
+  link?: boolean;
+  title?: string;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { org, me } = useOrg();
+  const toast = useToast();
+  const post = usePostMessage(org.id, request.channelId, {
+    me: { id: me.user.id },
+    mentioned: () => [request.agentId],
+    onSent: () => toast.show(t("approvals.againSent"), "info"),
+  });
+  return (
+    <Button
+      size="sm"
+      variant={link ? "link" : undefined}
+      icon={icon}
+      title={title}
+      loading={post.isPending}
+      disabled={post.isPending || post.isSuccess}
+      onClick={(e) => {
+        e.stopPropagation();
+        sendHelpers(post).send(body, request.threadId);
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/**
+ * "Pedir para mim", quiet at the end of the waiting line: the agent asks again in the viewer's turn, so the new request
+ * is theirs to decide. Its tip says why only the asker decides this one.
+ */
+function AskForMe({ items, agent, waits }: { items: Approval[]; agent: Agent | undefined; waits: string | undefined }) {
+  const { t } = useTranslation();
+  const [first] = items;
+  if (!agent || !first) return null;
+  const title = items.map((a) => approvalTitle(t, a)).join(", ");
+  return (
+    <AskAgentButton
+      request={first}
+      link
+      title={t("approval.askerOnly", { name: waits })}
+      body={t("approval.askForMeBody", { handle: agent.handle, title })}
+    >
+      {t("approval.askForMe")}
+    </AskAgentButton>
   );
 }
 
@@ -744,12 +831,18 @@ function GroupItem({
   const glance = useApprovalGlance(approval);
   const [refusing, setRefusing] = useState(false);
   const [open, setOpen] = useState(false);
+  const ownerName = useOwnerName(approval, agent, members);
+  // On a shared card too, why only its asker decides is in its details: a link's tip never shows on a touch screen.
+  const askerOnly = asksAnotherAsker(approval, me.user.id)
+    ? t("approval.askerOnly", { name: approvalWaitsFor(approval, ownerName) })
+    : null;
   const title = glance.title;
   const detail = approvalDetail(approval, { t, title, service: via.name }) || undefined;
   // A connector's mark at the text's size before where it acts, when it has one of its own (else its name says it).
   const marked = via.kind === "connector" && hasOwnMark(via.def, via.image) && Boolean(detail);
   const pending = approval.status === "pending";
   const why = approvalWords(approval);
+  const answers = approvalAnswersTo(t, approval);
   if (!pending) {
     // Replaced by the agent's newer request for the same action, on the card under it: quiet, nothing to do about it.
     const replaced = approval.status === "canceled" && Boolean(approval.supersededById);
@@ -807,6 +900,8 @@ function GroupItem({
             </small>
           )}
           {why && <span className="rq__why rq__why--whole">{inlineWords(why, "it-w")}</span>}
+          {/* Said before "Approve all" too, with the item closed: open, its details say it. */}
+          {!open && answers && <small>{softBreaks(answers, "@.")}</small>}
         </span>
       </div>
       <RequestMore open={open} onClick={() => setOpen(!open)}>
@@ -814,7 +909,7 @@ function GroupItem({
       </RequestMore>
       {open && (
         <div className="rq__details">
-          <ApprovalDetails approval={approval} glance={glance} why={why} members={members} face />
+          <ApprovalDetails approval={approval} glance={glance} why={why} members={members} askerOnly={askerOnly} face />
           <AheadLine approval={approval} className="ap-ask__ahead" />
           {approval.canDecide &&
             (refusing ? (

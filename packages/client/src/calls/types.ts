@@ -3,6 +3,7 @@
  * `call.*` events. The media itself goes to the media server named in a join answer, never through core.
  */
 
+import type { AiStatus } from "../api/types";
 import type { CallMarks } from "../lib/call-room";
 import type { CallAgentActivity } from "../lib/call-store";
 
@@ -12,9 +13,30 @@ export type CallParticipantKind = "person" | "agent";
 export type CallParticipantState = "ringing" | "joining" | "in" | "left" | "declined" | "missed";
 /** `capped`: the workspace's voice time for the month is used up; the agent still listens and answers in chat. */
 export type CallVoice = "on" | "capped";
+
+/**
+ * Why an agent's AI can't answer in a call now. `not_yours`: its plan doesn't answer that person; `getting_ready`: its
+ * computer is coming back; `offline`: its computer is off; `failing`: it gave no answer.
+ */
+export type CallAiCode = "no_ai" | "limit" | "budget" | "not_yours" | "getting_ready" | "offline" | "failing";
+
+export interface CallAgentAi {
+  code: CallAiCode;
+  /** The cause in more detail. */
+  reason?: AiStatus["agents"][number]["reason"];
+  /** When a limit ends (ISO). */
+  resetsAt?: string;
+  /** The only user ids it can't answer: they alone see it. Absent: everyone. */
+  people?: string[];
+}
+
 /** How much an agent's face reacts in a call. */
 export type CallLook = "calm" | "natural" | "expressive";
 export const CALL_LOOKS: readonly CallLook[] = ["calm", "natural", "expressive"];
+
+/** How fast an agent speaks in a call. */
+export type CallPace = "slower" | "normal" | "faster";
+export const CALL_PACES: readonly CallPace[] = ["slower", "normal", "faster"];
 
 /**
  * What someone's device last said about its microphone, camera and shared screen in the call (null: not said yet;
@@ -31,6 +53,11 @@ export interface CallParticipant extends CallMediaState {
   /** A person's user id or an agent's id. */
   id: string;
   state: CallParticipantState;
+  /**
+   * When they first came in, kept as they come back from a drop (null: not yet). Absent from an older server. What the
+   * screens show of it is `call-seat.ts`'s.
+   */
+  joinedAt?: string | null;
   voice: CallVoice | null;
   /**
    * Agents only: its office group. Agents of one group whose rooms are offices sit in one office on camera
@@ -44,6 +71,10 @@ export interface CallParticipant extends CallMediaState {
   screenAsked?: boolean;
   /** Agents only: the person in control of its computer from this call (null: nobody). Absent from an older server. */
   controlledBy?: string | null;
+  /** Agents only: why its AI can't answer now (null: it can). Absent from an older server. */
+  ai?: CallAgentAi | null;
+  /** People only: brought into this direct call without being in its conversation, for everyone in the call to see. */
+  guest?: true;
 }
 
 /** An agent's live file on the call's stage: everyone in the call sees it there, following the agent. */
@@ -59,6 +90,8 @@ export interface CallView {
   kind: CallKind;
   state: CallState;
   startedAt: string;
+  /** Who started it. Null when their account is gone, or for a guest when they aren't in it; absent from an older server. */
+  startedBy?: { kind: CallParticipantKind; id: string } | null;
   endedAt: string | null;
   endReason: string | null;
   participants: CallParticipant[];
@@ -68,6 +101,21 @@ export interface CallView {
   recording?: CallViewRecording | null;
   /** The call is this outside meeting (`CallMeetingCard`): people only watch it. Null, or absent from an older server: none. */
   meetingId?: string | null;
+  /**
+   * I am a guest in it: in this call while it is live, and never in its direct conversation. `channelId` opens nothing
+   * for me, and who isn't in the call now is left out of `participants`.
+   */
+  guest?: true;
+}
+
+/** What `GET …/calls/available` answers. */
+export interface CallsAvailability {
+  available: boolean;
+  recording?: boolean;
+  /** People from outside a direct conversation may be invited into its call. Absent from an older server: no. */
+  guests?: boolean;
+  /** Agents here speak on their own AI in calls. Absent from an older server: no. */
+  ownAi?: boolean;
 }
 
 /** Someone in a live call (`GET …/calls/presence`): `channelId` only for a channel I read or may join, never a DM. */
@@ -204,6 +252,10 @@ export interface CallTranscriptItem {
   lang: string | null;
   /** `cut`: a line cut short by someone talking (`text` is what played); `hand`, `hand_down`: a hand, no words. */
   mark?: "cut" | "hand" | "hand_down" | null;
+  /** In an outside meeting, the name it showed as this was said; absent: nobody could tell who spoke. */
+  name?: string;
+  /** Said by someone there who isn't known to be of the workspace. */
+  outside?: boolean;
 }
 
 export interface CallRecapOwner {
@@ -234,10 +286,19 @@ export interface CallRecapCard {
   words: number;
   /** writing: posted as the call ended, still being summed up; failed: it couldn't be, the transcript stays. */
   state: CallRecapState;
+  /** Why no agent's AI could write it, and whose (`agentId`). While `writing`: it is tried again later. */
+  ai?: CallAgentAi & { agentId: string };
   /** The call's recordings, each its own card in the conversation (absent from a server from before). */
   recordings?: { recordingId: string; messageId: string; artifactId: string | null; durationMs: number | null }[];
   /** Of a meeting held elsewhere, with people from outside. */
   outside?: boolean;
+  /** Its people who aren't of the workspace, by the name it showed (absent from a server from before, or none). */
+  outsiders?: { name: string }[];
+}
+
+/** `meta.callMissed`: the line a direct call leaves, where it was missed, for someone it rang who never came in. */
+export interface CallMissedLine {
+  from: { kind: CallParticipantKind; id: string };
 }
 
 export type CallRecapState = "writing" | "posted" | "tasks_made" | "failed";
@@ -281,8 +342,6 @@ export interface CallMeetingCard {
   reason: MeetingReason | null;
   /** What people in the meeting see now: a file, or an agent's screen (`id` is that agent's). */
   shown: { kind: "file" | "screen"; id: string } | null;
-  /** What people there asked aloud that waits for `byUserId`'s yes or no (`decideMeetingAsk`), oldest first. */
-  asks: { id: string; text: string; at: string }[];
   startedAt: string;
   /** When `state` last changed: a wait's clock starts here. */
   stateAt: string;
@@ -430,6 +489,9 @@ export const CALL_CHANNEL_EVENTS = ["call.started", "call.updated", "call.ended"
 /** User events: a call rings me, or stopped ringing me. */
 export const CALL_RINGING = "call.ringing";
 export const CALL_RING_ENDED = "call.ring_ended";
+/** The same two for every workspace I have open, naming the ring (`CallRing`). A server from before says only those. */
+export const CALL_RING = "call.ring";
+export const CALL_RING_OVER = "call.ring_over";
 /** Channel event: a recap card's message changed (`{ messageId, recap }`). */
 export const CALL_RECAP_UPDATED = "call_recap.updated";
 /** User event to each person in the call: its recording started or stopped. */
@@ -464,4 +526,36 @@ export interface CallRinging {
   /** A DM's call, or a channel's someone was invited to. Absent from a server from before: a DM's. */
   kind?: CallKind;
   from: { kind: CallParticipantKind; id: string };
+}
+
+/** `call.ring`: a call rings me, in whichever workspace (`orgId`), with all it takes to draw and answer it from another. */
+export interface CallRing {
+  /** This ring alone: being rung again is another. Its push has it as `notificationId`. */
+  ringId: string;
+  callId: string;
+  orgId: string;
+  orgName: string;
+  /** Absent as a guest: the conversation isn't mine. */
+  channelId?: string;
+  kind: CallKind;
+  from: { kind: CallParticipantKind; id: string; name: string; image: string | null };
+  /** When it stops by itself (ISO). */
+  endsAt: string;
+}
+
+/** `removed`: someone took me out of the call. `ended`: the caller hung up first. */
+export type CallRingOverReason = "answered" | "declined" | "missed" | "ended" | "removed";
+
+/** `call.ring_over`: that ring stopped, on every device of mine. */
+export interface CallRingOver {
+  ringId: string;
+  callId: string;
+  orgId: string;
+  reason: CallRingOverReason;
+}
+
+/** What `GET /api/app/calls/ringing` answers. `over`: how the ring asked about (`?ring=`) ended, null while it goes on. */
+export interface CallsRinging {
+  rings: CallRing[];
+  over: CallRingOverReason | null;
 }

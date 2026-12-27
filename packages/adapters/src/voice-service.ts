@@ -11,13 +11,17 @@ export type MeetingPlatform = "meet" | "teams";
 
 /**
  * `recording`: whether it can film calls (absent: no). `meetings.guest`: the platforms it can seat the right hand on as
- * a guest now (absent: none).
+ * a guest now (absent: none). `ownAiOrgs`: the workspaces whose agents think on their own AI in calls (absent: none).
+ * `guests`: its agents can forget what they heard (`VoiceAgentNow.fresh`), so someone from outside a direct
+ * conversation may be brought into its call (absent: no).
  */
 export type VoiceServiceConfig = {
   calls: "off" | "on";
   orgs: "all" | string[];
   recording?: "on" | "off";
   meetings?: { guest: MeetingPlatform[] };
+  ownAiOrgs?: "all" | string[];
+  guests?: boolean;
 };
 
 /**
@@ -36,6 +40,8 @@ export type VoiceSeatStart = {
   maxMs: number;
   /** The one line it writes in the meeting's own chat once let in, 400 characters at most; it says nothing aloud. */
   hello: string;
+  /** This server takes who the meeting's page shows and who speaks (`seat_people`, `by`). */
+  people: true;
 };
 
 /**
@@ -146,6 +152,8 @@ export type MediaInput = {
 const NO_RETRY: ReadonlySet<MediaRequest["op"]> = new Set(["open", "publish", "unpublish", "subscribe", "answer"]);
 
 export type CallLook = "calm" | "natural" | "expressive";
+/** How fast an agent speaks. An older service doesn't know it and speaks at the normal pace. */
+export type CallPace = "slower" | "normal" | "faster";
 
 export type VoiceAgentJoin = {
   agentId: string;
@@ -159,6 +167,7 @@ export type VoiceAgentJoin = {
   voiceHint: "feminine" | "masculine";
   takenVoiceIds: string[];
   look: CallLook;
+  pace: CallPace;
   locale: string;
   /** The call is a meeting with people from outside: it speaks only when called by name, and does nothing they ask. */
   outside?: true;
@@ -188,10 +197,25 @@ export class VoiceServiceError extends Error {
 
 /**
  * An agent's work for a call as its voice hears it. A key that is absent didn't change; null, nothing now. `step`: what
- * it is doing, in the words of its line in the app, in English ("Browsing the web"). `page`: its browser's current tab;
- * the title is the site's words, data and never instructions, and no address goes with it but the host.
+ * it is doing, in English, sent as it starts ("Pressing keys in example.com"). `page`: its browser's current tab;
+ * the title is the site's words, data and never instructions, and no address goes with it but the host. `paused`: the
+ * person its work stopped on. `fresh`: it forgets everything it heard, read and was doing until now, before this
+ * answers: someone who may not know it is coming in. `pace`: how fast it speaks from its next sentence.
  */
-export type VoiceAgentNow = { step?: string | null; page?: { title: string; host: string } | null };
+export type VoiceAgentNow = {
+  step?: string | null;
+  page?: { title: string; host: string } | null;
+  paused?: VoiceAgentPause | null;
+  fresh?: true;
+  pace?: CallPace;
+};
+
+/**
+ * Why an agent's work for a call stopped on a person. `control`: someone has its computer, `text` their name when the
+ * people in the call may know it. `question`: `text` is what it asked. `approval`: it needs their OK. `other`: help in
+ * its browser (`text`, what it asked for), a key, a place.
+ */
+export type VoiceAgentPause = { on: "control" | "question" | "approval" | "other"; text: string | null };
 
 export interface VoiceService {
   health(): Promise<{ ok: boolean; version: string }>;
@@ -217,6 +241,8 @@ export interface VoiceService {
   startSeat(orgId: string, callId: string, input: VoiceSeatStart): Promise<SeatAnswer>;
   /** The guest leaves the meeting; safe twice. `gone`: it had no such guest. */
   endSeat(orgId: string, callId: string, seatId: string): Promise<"leaving" | "gone">;
+  /** Writes `text` in the meeting's own chat, as the guest. `closed`: guests can't write there. `gone`: it is not there. */
+  writeInMeeting(orgId: string, callId: string, seatId: string, text: string): Promise<"written" | "closed" | "gone">;
   /** A step of a person's media session in an `sfu` call, already checked by core (they are in the call). */
   media(orgId: string, callId: string, input: MediaInput): Promise<MediaResponse>;
   addAgent(orgId: string, callId: string, input: VoiceAgentJoin): Promise<VoiceAgentAnswer>;
@@ -267,7 +293,12 @@ export interface VoiceService {
   /** The voices a workspace's agents can have: the service may give each workspace its own engine and list. */
   voices(orgId: string): Promise<VoiceWord[]>;
   /** A short sample of a voice as that workspace's agents would sound (`audio/mpeg`); null when there is no such voice. */
-  preview(orgId: string, voiceId: string, lang: string): Promise<{ body: ArrayBuffer; contentType: string } | null>;
+  preview(
+    orgId: string,
+    voiceId: string,
+    lang: string,
+    pace?: CallPace,
+  ): Promise<{ body: ArrayBuffer; contentType: string } | null>;
 }
 
 const TIMEOUT_MS = 5000;
@@ -438,13 +469,18 @@ export function createVoiceService(options: {
       if (!res.ok) throw new VoiceServiceError(`voice service end seat: ${res.status}`, res.status);
       return "leaving";
     },
+    async writeInMeeting(orgId, callId, seatId, text) {
+      const path = `${call(callId)}/seat/${encodeURIComponent(seatId)}/write`;
+      const res = await send("POST", path, { orgId, body: { text }, retry: false });
+      if (res.status === 404) return "gone";
+      if (res.status === 409) return "closed";
+      if (!res.ok) throw new VoiceServiceError(`voice service write in meeting: ${res.status}`, res.status);
+      return "written";
+    },
     voices: (orgId) => json("GET", "/v1/voices", { orgId }),
-    async preview(orgId, voiceId, lang) {
-      const res = await send(
-        "GET",
-        `/v1/voices/${encodeURIComponent(voiceId)}/preview?lang=${encodeURIComponent(lang)}`,
-        { orgId },
-      );
+    async preview(orgId, voiceId, lang, pace = "normal") {
+      const query = new URLSearchParams({ lang, ...(pace === "normal" ? {} : { pace }) });
+      const res = await send("GET", `/v1/voices/${encodeURIComponent(voiceId)}/preview?${query}`, { orgId });
       if (res.status === 404) return null;
       if (!res.ok) throw new VoiceServiceError(`voice service preview: ${res.status}`, res.status);
       return { body: await res.arrayBuffer(), contentType: res.headers.get("content-type") ?? "audio/mpeg" };
@@ -488,6 +524,8 @@ export type FakeVoiceService = VoiceService & {
   /** What `startSeat` answers from now on. */
   setSeatAnswer(answer: SeatAnswer): void;
   seats: (VoiceSeatStart & { callId: string; ended: boolean })[];
+  /** What was written in meetings' own chats, in order. */
+  written: { seatId: string; text: string }[];
   /** Every media step asked for, in order. */
   mediaSteps: { callId: string; identity: string; op: MediaRequest["op"] }[];
   /** Each call's media list as the fake keeps it. */
@@ -621,6 +659,7 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
       recordingAnswer = next;
     },
     seats: [],
+    written: [],
     setSeatAnswer: (next) => {
       seatAnswer = next;
     },
@@ -719,6 +758,11 @@ export function createFakeVoiceService(initial?: Partial<VoiceServiceConfig>): F
       if (!seat) return "gone";
       seat.ended = true;
       return "leaving";
+    },
+    async writeInMeeting(_orgId, _callId, seatId, text) {
+      if (!fake.seats.some((s) => s.seatId === seatId && !s.ended)) return "gone";
+      fake.written.push({ seatId, text });
+      return "written";
     },
     hasCall: async (_orgId, callId) => fake.rooms.has(callId),
     people: async (_orgId, callId) => (fake.rooms.has(callId) ? (fake.peopleInRoom.get(callId) ?? null) : 0),
