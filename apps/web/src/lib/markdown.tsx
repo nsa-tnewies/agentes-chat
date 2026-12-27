@@ -283,6 +283,8 @@ export interface MarkdownProps {
   embed?: EmbedRenderer;
   /** Internal ids in the words (what agents write: chat, tasks, the wiki); without it they stay text. */
   idRef?: IdRenderer;
+  /** What stands for quote lines (their words, without the "> "), when they are more than the writer's own; else null. */
+  quote?: (words: string) => ReactNode;
   /** Skip a leading `# Title` equal to this (the page shows the title itself). */
   title?: string;
   /** The first lines of a page (a link's hover card): its ```mermaid blocks stay code, the cut may have split one. */
@@ -331,6 +333,7 @@ export function Markdown({
   wikiLink,
   embed,
   idRef,
+  quote,
   title,
   excerpt,
   className,
@@ -400,7 +403,15 @@ export function Markdown({
         item(b.items[j] ?? "", `${k}-${j}`, () => {
           if (last === sub) return null;
           const L = b.nest?.[sub]?.ordered ? "ol" : "ul";
-          return <L>{items(b, k, sub, last, depth + 1)}</L>;
+          const start = b.nest?.[sub]?.start;
+          return (
+            <L
+              start={start}
+              style={message && start !== undefined ? { counterReset: `md-ol ${start - 1}` } : undefined}
+            >
+              {items(b, k, sub, last, depth + 1)}
+            </L>
+          );
         }),
       );
       j = end;
@@ -466,6 +477,13 @@ export function Markdown({
             </aside>
           );
         }
+        const original = quote?.(b.lines.join("\n"));
+        if (original)
+          return (
+            <blockquote key={k} className="md__original">
+              {original}
+            </blockquote>
+          );
         return <blockquote key={k}>{inline(b.text, k)}</blockquote>;
       }
       case "embed":

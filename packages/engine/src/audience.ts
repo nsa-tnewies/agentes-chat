@@ -760,9 +760,9 @@ const englishNotice = (agentName: string, names: string[]) => {
   return `${agentName} only replies to ${list}.`;
 };
 
-/** The ForbiddenError for someone the agent doesn't answer (`userId`), with code and params. */
-export async function audienceError(db: Database, a: Agent, userId: string | null) {
-  const d = await audienceDetail(db, a, userId ? { userId } : undefined);
+/** The ForbiddenError for someone the agent doesn't answer (`userId`, in `channelId`), with code and params. */
+export async function audienceError(db: Database, a: Agent, userId: string | null, channelId?: string) {
+  const d = await audienceDetail(db, a, userId ? { userId, channelId } : undefined);
   return new ForbiddenError(d.english, d.code, d.params);
 }
 
@@ -938,6 +938,10 @@ export async function setAgentAudience(
     }
     if (audience.mode === "people" && userIds.length === 0 && roleIds.length === 0 && !hasOwner(agent)) {
       throw new ValidationError("Pick at least one person or role");
+    }
+    // With no owner it would answer nobody. One already there (its owner left) keeps it through a save of the rest.
+    if (audience.mode === "owner" && agent.audienceMode !== "owner" && !hasOwner(agent)) {
+      throw new ValidationError("Only an agent with an owner can answer only its owner");
     }
     // Under "owner" the lists are who a plan kept out (ADR 0059 §5), back once it is let out: staying "owner" keeps them.
     if (audience.mode === "owner" && agent.audienceMode === "owner") {

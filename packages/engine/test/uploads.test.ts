@@ -20,6 +20,7 @@ import {
   drainOutbox,
   ForbiddenError,
   fileContentType,
+  fileLink,
   getArtifact,
   grantScopes,
   listArtifacts,
@@ -101,6 +102,9 @@ describe("file names and types", () => {
     const long = cleanFileName(`${"x".repeat(300)}.pdf`);
     expect(long).toHaveLength(ARTIFACT_LIMITS.fileNameChars);
     expect(long.endsWith(".pdf")).toBe(true);
+    // Cut on an emoji, it never keeps half of one, which no header can carry.
+    for (const name of [`${"😀".repeat(130)}.pdf`, `x${"😀".repeat(130)}`])
+      expect(() => encodeURIComponent(cleanFileName(name))).not.toThrow();
     expect(() => cleanFileName("  ")).toThrow(ValidationError);
     expect(() => cleanFileName("dir/")).toThrow(ValidationError);
   });
@@ -399,7 +403,7 @@ describe("upload_file", () => {
     const [a] = await f.db.select().from(schema.artifacts);
     expect(a).toMatchObject({ kind: "file", title: "Gráfico", channelId: f.general.id, untrusted: true });
     expect(out.content).toBe(
-      `Uploaded out/chart.png as "Gráfico" (file, ${PNG.byteLength} bytes), artifact ${a?.id}, version 1. It is in the shared Drive, from #general: everyone in the workspace sees it.`,
+      `Uploaded out/chart.png as "Gráfico" (file, ${PNG.byteLength} bytes), artifact ${a?.id}, version 1. It is in the shared Drive, from #general: everyone in the workspace sees it. Its link: <${fileLink(f.org.id, a?.id ?? "")}>.`,
     );
     expect(out.data).toEqual({ artifact: { id: a?.id, version: 1, title: "Gráfico" } });
     const [up] = await f.db.select().from(schema.artifactUploads);
@@ -434,6 +438,44 @@ describe("upload_file", () => {
     expect((await call(ctx, "upload_file", { path: "../etc/passwd" })).isError).toBe(true);
     // create_artifact can't make a file.
     expect((await call(ctx, "create_artifact", { title: "X", kind: "file" })).isError).toBe(true);
+  });
+
+  test("export_file keeps a .txt byte for byte, and its next version too", async () => {
+    f = await setup({ machines: true, reply: () => ({ chunks: ["ok"] }) });
+    await grantScopes(f.db, f.org.id, f.agent.id, DRIVE);
+    const { runner } = await connectedComputer(f);
+    const ctx = await runCtx();
+    const kept = async (id: string) => {
+      const { content } = await getArtifact(f.artifactDeps, person(), f.org.id, id);
+      return content.kind === "file" ? content.text : content.kind;
+    };
+    const text = "first\n  second, indented\n# not a heading\n";
+    runner.files.set("out/notes.txt", bytesOf(text));
+    const out = await call(ctx, "export_file", { path: "out/notes.txt" });
+    expect(out.isError).toBeFalsy();
+    const { artifact } = out.data as { artifact: { id: string; title: string } };
+    expect(artifact.title).toBe("notes.txt");
+    expect(await kept(artifact.id)).toBe(text);
+    expect(out.content).toContain(fileLink(f.org.id, artifact.id));
+    runner.files.set("out/notes.txt", bytesOf(`${text}third\n`));
+    const next = await call(ctx, "export_file", { path: "out/notes.txt", artifact_id: artifact.id });
+    expect(next.content).toContain("version 2");
+    expect(await kept(artifact.id)).toBe(`${text}third\n`);
+  });
+
+  test("a .txt over a document says which tools change one", async () => {
+    f = await setup({ machines: true, reply: () => ({ chunks: ["ok"] }) });
+    await grantScopes(f.db, f.org.id, f.agent.id, DRIVE);
+    const { runner } = await connectedComputer(f);
+    const ctx = await runCtx();
+    const { id } = await createArtifact(f.artifactDeps, person(), f.org.id, {
+      title: "Notes",
+      content: { kind: "document", markdown: "first" },
+    });
+    runner.files.set("out/notes.txt", bytesOf("second"));
+    const out = await call(ctx, "export_file", { path: "out/notes.txt", artifact_id: id });
+    expect(out.isError).toBe(true);
+    expect(out.content).toContain("edit_document");
   });
 
   test("a channel that pushes: the bytes go to the upload URL, never through the tool result", async () => {

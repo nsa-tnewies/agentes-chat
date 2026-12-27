@@ -31,6 +31,7 @@ import { publicOrigin } from "@/lib/public-origin";
 import { useToast } from "@/lib/toast";
 import { useFollowToggle, useThreadControls, useThreadFlows, useThreadWork } from "./ThreadBits";
 import "./threads.css";
+import { ErrorState } from "@/components/Loading";
 
 /**
  * The thread view's own parts: the header
@@ -70,8 +71,8 @@ function ThreadTitle({ thread }: { thread: ThreadInfo }) {
   // The new title while the server saves it (no flash of the old one).
   const [saving, setSaving] = useState<string | null>(null);
   // Edited as written; shown with its mentions by name, as the message below shows them.
-  const title = threadTitle(thread);
-  const shown = threadTitle(thread, dir.mentionName);
+  const title = threadTitle(thread, undefined, t("channel.deleted"));
+  const shown = threadTitle(thread, dir.mentionName, t("channel.deleted"));
   const canEdit = thread.canManage && thread.state !== "archived";
   const commit = (typed: string) => {
     const next = typed.replace(/\s+/g, " ");
@@ -403,6 +404,7 @@ export function ContextBlock({ thread }: { thread: ThreadInfo }) {
       {open && (
         <div className="thread-context__body" id={`thread-context-${thread.id}`}>
           {range.isLoading && <p className="thread-context__note">{t("common.loading")}</p>}
+          {range.isError && !range.data && <ErrorState error={range.error} onRetry={() => void range.refetch()} />}
           {list.map((m) => {
             const name = dir.authorName(m.author, m.meta);
             return (

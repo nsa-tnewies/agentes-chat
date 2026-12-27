@@ -318,6 +318,25 @@ describe("brain settings", () => {
     ).toEqual({ value: "opus", label: "Fable 5.2", modelId: "claude-fable-5-2" });
   });
 
+  test("a Codex model offers the efforts its CLI lists for it, one the catalog has or not", () => {
+    const efforts = ["low", "medium", "high", "xhigh", "max", "ultra"];
+    const codex = {
+      version: "codex-cli 0.177.0",
+      models: [
+        { id: "gpt-6.2-sol", efforts },
+        { id: "gpt-9", efforts },
+      ],
+    };
+    const models = brainModelOptions("codex", { executors: { codex } });
+    const of = (value: string) => models.find((m) => m.value === value)?.efforts;
+    // Less one the apps have no name for.
+    expect(of("gpt-6.2-sol")).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    expect(of("gpt-9")).toEqual(["low", "medium", "high", "xhigh", "max"]);
+    // One it doesn't list, and a runner that lists none.
+    expect(of("gpt-6-luna")).toBeUndefined();
+    expect(brainModelOptions("codex").some((m) => m.efforts)).toBe(false);
+  });
+
   test("Claude Code: an alias is named by the model it runs on that computer's CLI, never by the alias alone", () => {
     const on = (version: string, models?: { id: string; label?: string; resolved?: string }[]) => ({
       executors: { claude: { version, ...(models ? { models } : {}) }, detectedAt: "x" },
@@ -831,7 +850,8 @@ describe("Velocidade (ADR 0149)", () => {
 describe("a plan answers its owner until it answers other people (Atende outras pessoas)", () => {
   test("onto a plan it answers only its owner; turning it on asks nothing and is audited as who may talk to it", async () => {
     const { fx, deps, bia, caio, row, audits } = await world();
-    await setAgentAudience(fx.db, fx.owner.id, fx.org.id, fx.agent.id, { mode: "people", userIds: [bia.id] });
+    const some = { mode: "people" as const, userIds: [bia.id], consultable: true };
+    await setAgentAudience(fx.db, fx.owner.id, fx.org.id, fx.agent.id, some);
     const onPlan = await setAgentBrain(deps, fx.owner.id, fx.org.id, fx.agent.id, { brain: "claude_code" });
     expect(onPlan).toMatchObject({ brain: "claude_code", onlyOwner: true, canUsePlans: true, ownSignIn: true });
     // The people it answered wait for it to be let out again.

@@ -3,6 +3,7 @@ import type { AgentStatusLine, LiveRun, Message, WorkView } from "@agenteschat/c
 import {
   autoUpdateText,
   blockedText,
+  cutAnswer,
   inWorkThread,
   replyToWorkHere,
   visibleRequestIds,
@@ -101,8 +102,8 @@ test("where a tap or swipe goes in the main timeline, a thread and an older work
   expect(workDestination({ ...flat, question })).toMatchObject({ messageId: "a1", pending: null });
   expect(
     workDestination({ ...flat, threadId: "root", homeThreadId: "root", state: "waiting_input", question }),
-  ).toMatchObject({ threadId: "root", messageId: "q1", label: "work.openThread" });
-  expect(workDestination(work())).toMatchObject({ threadId: "a1", messageId: null, label: "work.openThread" });
+  ).toMatchObject({ threadId: "root", messageId: "q1", label: "work.openConversation" });
+  expect(workDestination(work())).toMatchObject({ threadId: "a1", messageId: null, label: "work.openConversation" });
   expect(replyToWorkHere({ threadId: null, longWork: flat })).toBe(true);
   expect(replyToWorkHere({ threadId: null, meta: { workEnd: { id: flat.id } } })).toBe(true);
   expect(replyToWorkHere({ threadId: "root", longWork: flat })).toBe(false);
@@ -112,9 +113,8 @@ test("where a tap or swipe goes in the main timeline, a thread and an older work
 
 test("only the requester can take live or queued work into its own thread and back from there", () => {
   const flat = work({ threadId: null });
-  const move = { runId: "r1", inThread: true, label: "work.continueInThread" } as const;
+  const move = { runId: "r1", inThread: true, label: "work.postInThread" } as const;
   expect(workThreadAction(flat, "me", false)).toEqual(move);
-  expect(workThreadAction(flat, "me", false, true)).toEqual({ ...move, label: "work.continueInThisThread" });
   expect(workThreadAction({ ...flat, status: "queued" }, "me", false)).toEqual(move);
   expect(workThreadAction(flat, "me", true)).toBeNull();
   const moved = work({ homeThreadId: "a1" });
@@ -129,7 +129,7 @@ test("only the requester can take live or queued work into its own thread and ba
   expect(workThreadAction(moved, "me", true)).toEqual({
     runId: "r1",
     inThread: false,
-    label: "work.backToMain",
+    label: "work.postInMain",
   });
   expect(workThreadAction(moved, "me", false)).toBeNull();
   for (const other of [null, undefined, "bia"]) {
@@ -464,6 +464,28 @@ describe("a finished work's anchor (ADR 0121, owner decisions)", () => {
     ).toBeNull();
   });
 
+  test("a cut answer goes on once, only where the server says it can; who asked is whoever wrote last before it", () => {
+    const cut = { text: "", continuable: true };
+    expect(cutAnswer({ brainInterrupted: cut })).toEqual({ code: undefined, continuedRunId: null });
+    expect(cutAnswer({ interrupted: { ...cut, continuedRunId: "r2" } })?.continuedRunId).toBe("r2");
+    expect(cutAnswer({ brainInterrupted: { text: "" } })).toBeNull();
+    expect(cutAnswer({ brainInterrupted: cut, workEnd: { status: "failed" } })).toBeNull();
+    const at = (min: number, id: string, threadId: string | null = null) =>
+      ({
+        id,
+        channelId: "c",
+        threadId,
+        author: { type: "person", id },
+        createdAt: `2026-01-01T10:0${min}:00Z`,
+      }) as Message;
+    const report = (threadId: string | null) =>
+      ({ ...at(5, "x", threadId), author: { type: "agent", id: "ada" }, meta: { brainInterrupted: cut } }) as Message;
+    const loaded = [at(1, "ana"), at(3, "bia"), at(4, "caio", "ana"), at(6, "late")];
+    expect(workRequester(report(null), loaded)).toBe("bia");
+    expect(workRequester(report("ana"), loaded)).toBe("caio");
+    expect(workRequester(report("ana"), loaded.slice(0, 2))).toBe("ana");
+  });
+
   test("Continuar only under the end of a work its AI provider failed, until it was continued", () => {
     const end = (over: Record<string, unknown>) => ({ workEnd: { id: "w1", status: "failed", ...over } });
     expect(workContinuable(end({ errorCode: "run.provider_error" }))).toEqual({
@@ -477,6 +499,7 @@ describe("a finished work's anchor (ADR 0121, owner decisions)", () => {
     // On the server's own key it reads as ours, and it goes on all the same; an error of ours with no provider doesn't.
     expect(workContinuable(end({ errorCode: "run.our_error", errorParams: { provider: "Claude" } }))).toEqual({
       code: "run.our_error",
+      params: { provider: "Claude" },
       continuedRunId: null,
     });
     expect(workContinuable(end({ errorCode: "run.our_error" }))).toBeNull();

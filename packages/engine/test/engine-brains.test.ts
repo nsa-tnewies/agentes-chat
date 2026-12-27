@@ -25,6 +25,7 @@ import {
   clearPlanLimits,
   computerBrainUnavailable,
   connectorScope,
+  continueRun,
   createAgent,
   createApiKeyConnection,
   createConnectorToolSource,
@@ -53,6 +54,7 @@ import {
   type ToolSource,
 } from "../src";
 import { computerPrompt } from "../src/brains/prompt";
+import { deliverNotice } from "../src/delivery";
 import type { StageTiming } from "../src/profile";
 import { computerAgent, post, RUNNER, scriptedComputerBrain, statusOf, timeline } from "./engine-brains-fixtures";
 import { addMember, type Fixture, setup } from "./fixtures";
@@ -1253,6 +1255,60 @@ test("a question asked through the bridge before the draft it asks about: the dr
   expect(fromAgent.map((m) => (m.meta.question ? "card" : m.body))).toEqual([`Este é o aviso:\n\n${draft}`, "card"]);
 });
 
+test("asked in a call for more while its first answer waits, an approval through the bridge: what it wrote before the call goes above the card", async () => {
+  f = await setup({ toolSources: [fakeGithub().source] });
+  await grantScopes(f.db, f.org.id, f.agent.id, ALL_GITHUB_SCOPES);
+  const machineId = await computerAgent(f);
+  const ask = (words: string) =>
+    f.db.transaction((tx) =>
+      deliverNotice(tx, {
+        orgId: f.org.id,
+        agentId: f.agent.id,
+        channelId: f.general.id,
+        threadId: null,
+        hop: 0,
+        stretchId: null,
+        notice: {
+          kind: "call_ask",
+          from: "Ana",
+          text: `Ana asked you this out loud just now: "${words}"`,
+          refs: { personId: f.owner.id, callId: crypto.randomUUID(), words },
+        },
+      }),
+    );
+  const march = "Março teve doze pedidos.";
+  const { brain } = scriptedComputerBrain(async function* (n, turn) {
+    if (n === 0) {
+      await ask("E faz o merge do 42.");
+      return yield { type: "done", text: march };
+    }
+    yield { type: "text_delta", text: march };
+    const merge = {
+      id: "merge",
+      name: "github_merge_pr",
+      input: { repo: "acme/app", pr: 42, why: "The tests passed and Ana asked for the merge in the call." },
+    };
+    const id = { orgId: turn.orgId, agentId: turn.agentId, runId: turn.runId, machineId };
+    yield { type: "tool_call", ...merge, executed: await executeToolForRun(f.jobDeps, id, merge) };
+    await Bun.sleep(400);
+    yield { type: "text_delta", text: "Pedi o ok para o merge." };
+    yield { type: "done", text: "Pedi o ok para o merge." };
+  });
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { claude_code: () => brain },
+    machines: { status: async (id) => statusOf(id) },
+  });
+  await ask("Quantos pedidos teve março?");
+  await drainOutbox(f.db, handlers);
+  expect((await f.db.select().from(schema.agentRuns)).map((r) => r.status)).toEqual(["waiting_approval"]);
+  const own = (await timeline(f)).filter((m) => m.author.type === "agent" && !m.meta.notice);
+  expect(own.map((m) => (m.meta.approvalId ? "card" : m.body))).toEqual([
+    `${march}\n\nPedi o ok para o merge.`,
+    "card",
+  ]);
+});
+
 test("a question for one person, through the bridge: it is theirs alone", async () => {
   f = await setup({ askUser: true });
   const machineId = await computerAgent(f);
@@ -1370,6 +1426,46 @@ test("a computer brain that fails after calls posts what it said after its last 
   expect(last?.meta.brainInterrupted).toMatchObject({ text: "Go isn't installed here, so I'm installing it now." });
   expect(last?.body).toContain("Go isn't installed here, so I'm installing it now.");
   expect(last?.body).not.toContain("Let me check whether Go is");
+});
+
+test("Continuar on an answer its computer cut off goes on from it, once, told what already ran", async () => {
+  f = await setup({ reply: () => ({ chunks: ["Respondi pela API."] }) });
+  await computerAgent(f);
+  const { brain, seen } = scriptedComputerBrain(async function* (n) {
+    if (n > 0) {
+      yield { type: "done", text: "Go is installed." };
+      return;
+    }
+    yield { type: "tool_call", id: "b-1", name: "Bash", input: { command: "brew" }, executed: { content: "ok" } };
+    yield { type: "text_delta", text: "I'm installing it now." };
+    yield { type: "error", code: "executor_crashed", message: "Claude Code exited", retryable: true };
+  });
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { claude_code: () => brain },
+    machines: { status: async (id) => statusOf(id) },
+  });
+  await post(f, "@dev install Go there");
+  await drainOutbox(f.db, handlers);
+  const cut = (await timeline(f)).at(-1);
+  expect(cut?.meta.brainInterrupted).toMatchObject({ continuable: true });
+
+  const deps = { db: f.db, pubsub: f.pubsub };
+  const { runId } = await continueRun(deps, f.owner.id, f.org.id, String(cut?.agentRunId));
+  await expect(continueRun(deps, f.owner.id, f.org.id, String(cut?.agentRunId))).rejects.toMatchObject({
+    code: "run.not_continuable",
+  });
+  await drainOutbox(f.db, handlers);
+
+  const after = await timeline(f);
+  expect(after.find((m) => m.id === cut?.id)?.meta.brainInterrupted).toMatchObject({ continuedRunId: runId });
+  expect(after.at(-1)?.body).toContain("Go is installed.");
+  expect(seen).toHaveLength(2);
+  expect(seen[1]?.trigger).toContain("asked you to continue from where you stopped");
+  expect(seen[1]?.trigger).toContain("Already run, don't repeat what they did: Bash.");
+  expect(seen[1]?.trigger).toContain("I'm installing it now.");
+  // An answer that ended well has nothing to go on with.
+  await expect(continueRun(deps, f.owner.id, f.org.id, runId)).rejects.toMatchObject({ code: "run.not_continuable" });
 });
 
 test("a computer brain cut off calls after its last words posts none of them: later calls already did what they said", async () => {
@@ -1974,18 +2070,24 @@ test("a Gemini plan Google refused is held like an account on hold, and its run 
   const link = "https://accounts.google.com/signin/continue?ref=TEST";
   const refused = `This account is not eligible for Antigravity CLI yet. Confirm it at ${link}`;
   let turns = 0;
+  let listening = 0;
   const brain: Brain = {
     kind: "antigravity",
     async *run() {
       turns++;
-      yield {
-        type: "error",
-        code: "antigravity_failed",
-        message: refused,
-        retryable: false,
-        cause: "account_disabled",
-        httpStatus: 403,
-      };
+      listening++;
+      try {
+        yield {
+          type: "error",
+          code: "antigravity_failed",
+          message: refused,
+          retryable: false,
+          cause: "account_disabled",
+          httpStatus: 403,
+        };
+      } finally {
+        listening--;
+      }
     },
   };
   const handlers = createJobHandlers({
@@ -2002,6 +2104,8 @@ test("a Gemini plan Google refused is held like an account on hold, and its run 
   await post(f, "@dev oi");
   await drainOutbox(f.db, handlers);
   expect(turns).toBe(1);
+  // A turn left on its error is closed: a brain still listening for the run keeps the whole run in memory.
+  expect(listening).toBe(0);
   const [account] = await f.db.select().from(schema.machineAccounts).where(eq(schema.machineAccounts.id, ACCOUNT));
   expect(account?.providerHold).toMatchObject({ appealUrl: link });
   const [run] = await f.db.select().from(schema.agentRuns);

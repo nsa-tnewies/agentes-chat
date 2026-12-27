@@ -226,6 +226,14 @@ describe("routine views", () => {
     // Waiting for its computer, or for a person: the app says which.
     expect(view.recentRuns[0]).toMatchObject({ status: "waiting", code: "waiting_computer" });
     expect(view.recentRuns[5]).toMatchObject({ status: "waiting", code: null });
+    // The computer is there and the agent's AI can't run on it: the row says that.
+    await f.db
+      .update(schema.agentRuns)
+      .set({ transcript: { messages: [], waitingForBrain: { code: "not_logged_in", waitId: "w1" } } })
+      .where(eq(schema.agentRuns.id, away.id));
+    const refused = await getRoutineView(f.db, f.owner.id, f.org.id, routine.id);
+    expect(refused.recentRuns[0]).toMatchObject({ status: "waiting", code: "waiting_ai" });
+    expect([view.waitingFor?.ai, refused.waitingFor?.ai]).toEqual([false, true]);
 
     // Someone who doesn't read it never gets the approval to open.
     const bia = await addMember(f.db, f.org.id, "member", "bia");
@@ -250,6 +258,31 @@ describe("routine views", () => {
     await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.id, asking.id));
     await f.db.update(schema.routines).set({ failuresInRow: 2 }).where(eq(schema.routines.id, routine.id));
     expect((await getRoutineView(f.db, f.owner.id, f.org.id, routine.id)).state).toBe("failing");
+  });
+
+  test("a run still in line reads queued, for a worker or for room on its computer; working, running", async () => {
+    f = await setup();
+    const [machine] = await f.db
+      .insert(schema.machines)
+      .values({ orgId: f.org.id, name: "MacBook da Ana" })
+      .returning();
+    const routine = await createRoutine(routineDeps(), f.owner.id, f.org.id, {
+      agentId: f.agent.id,
+      prompt: "Resumo.",
+      target: { type: "channel", channelId: f.general.id },
+      trigger: daily(),
+    });
+    const waiting = await agentRun("queued");
+    await routineRun(routine.id, 0.1, { status: "started", agentRunId: waiting.id });
+    const view = () => getRoutineView(f.db, f.owner.id, f.org.id, routine.id);
+    const becomes = (values: Partial<AgentRunRow>) =>
+      f.db.update(schema.agentRuns).set(values).where(eq(schema.agentRuns.id, waiting.id));
+    expect(await view()).toMatchObject({ state: "running", recentRuns: [{ status: "queued", code: null }] });
+    await becomes({ status: "running" });
+    expect(await view()).toMatchObject({ state: "running", recentRuns: [{ status: "running" }] });
+    // Asking its computer for room: `running` with the machine kept, and still in line.
+    await becomes({ waitingMachineId: machine?.id });
+    expect(await view()).toMatchObject({ state: "running", recentRuns: [{ status: "queued" }] });
   });
 
   test("a run at work comes first: a paused routine's manual run, a one-off's run after it fired", async () => {

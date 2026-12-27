@@ -6,9 +6,20 @@ import { settle } from "./render";
 const { keys } = await import("@agenteschat/client");
 const { QueryClient, QueryClientProvider, useQuery } = await import("@tanstack/react-query");
 const { render } = await import("../../../packages/ui/node_modules/@testing-library/react");
+const shown = new Map<string, string>();
+const notifications = await import("expo-notifications");
+mock.module("expo-notifications", () => ({
+  ...notifications,
+  getPresentedNotificationsAsync: async () =>
+    [...shown].map(([identifier, user]) => ({
+      request: { identifier, content: { data: { server: HOME, user, notificationId: identifier } } },
+    })),
+  dismissNotificationAsync: async (id: string) => void shown.delete(id),
+}));
 const { SessionProvider, useSession } = await import("../src/providers/session");
-const { forgetAccount, markSignedIn, markSignedOut, rememberAccount } = await import("../src/lib/server");
+const { forgetAccount, markSignedIn, markSignedOut, rememberAccount, setServer } = await import("../src/lib/server");
 const { createApi } = await import("../src/lib/api");
+const { drafts } = await import("../src/lib/drafts");
 
 const ANA = { id: "ana", name: "Ana", email: "ana@example.com" };
 const BIA = { id: "bia", name: "Bia", email: "bia@example.com" };
@@ -71,11 +82,28 @@ test("what the phone kept stays while the session is read, and only its own pers
 test("who was last signed in opens the app at once, and is signed out with nothing left once the session says it ended", async () => {
   const app = await opened(ANA, ANA);
   expect([app.seen(), app.chats()]).toEqual(["ana", "kept"]);
+  // Bia is signed in there too, as another of its accounts.
+  markSignedIn(`${HOME}#bia`);
+  rememberAccount(`${HOME}#bia`, BIA);
+  shown.set("to Ana", ANA.id).set("to Bia", BIA.id);
   await app.says(null);
   expect([app.seen(), app.chats()]).toEqual(["nobody", "gone"]);
+  expect([...shown.keys()]).toEqual(["to Bia"]);
   // Signed out, a later check of the session names nobody again.
   await app.says(null, true);
   expect(app.seen()).toBe("nobody");
+});
+
+test("words left unsent wait for the person who wrote them, and whoever signs in there next finds none", async () => {
+  await setServer(HOME);
+  const app = await opened(ANA, ANA);
+  drafts.set("channel:eng", "from Ana");
+  await app.says(null);
+  await app.says(ANA);
+  expect(drafts.get("channel:eng")).toBe("from Ana");
+  await app.says(null);
+  await app.says(BIA);
+  expect(drafts.get("channel:eng")).toBe("");
 });
 
 test("signed in, what was read signed out is read again, with the new session", async () => {

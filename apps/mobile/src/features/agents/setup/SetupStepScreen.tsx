@@ -108,7 +108,8 @@ export function SetupStepScreen({
   // The right hand's first run has its own screens for apps, and in a personal workspace (ADR 0159) for what the person
   // wants help with (ADR 0155 §6); a new agent's checklist, the other four.
   const firstRunScreen = known === "apps" || (known === "about" && isPersonal(org));
-  if (!agent?.setup || !known || (firstRun ? !firstRunScreen : known === "about")) {
+  // An agent from before the checklist has none, and who talks to it is set here all the same.
+  if (!agent || (!agent.setup && known !== "who") || !known || (firstRun ? !firstRunScreen : known === "about")) {
     return (
       <SettingsPage title={t("agentSetup.title")}>
         <EmptyState icon="agent" title={t("mobile.agentEdit.missing")} />
@@ -364,7 +365,7 @@ function AppsStep({ agent }: { agent: Agent }) {
             const name = resourceName(t, r, items);
             const item = r.connectionId ? items.get(r.connectionId) : undefined;
             const l = level(r);
-            const asks = asksAt(r, l).length > 0;
+            const asks = asksAt(r, l, agent.approvalsLevel).length > 0;
             return (
               <GroupedRow
                 key={r.id}
@@ -397,12 +398,7 @@ function AppsStep({ agent }: { agent: Agent }) {
       ) : null}
       {ordered.length > 0 ? <Gap /> : null}
       <GroupedList>
-        <GroupedRow
-          icon="plus"
-          label={t("agentSetup.apps.connectOther")}
-          chevron
-          onPress={() => router.push("/connectors/store")}
-        />
+        <GroupedRow icon="plus" label={t("connectors.add")} chevron onPress={() => router.push("/connectors/store")} />
       </GroupedList>
     </SettingsPage>
   );
@@ -565,7 +561,7 @@ function WhoStep({ agent }: { agent: Agent }) {
     });
   return (
     <SettingsPage
-      title={t("agentSetup.who.title", g)}
+      title={t("audience.title", g)}
       busy={busy}
       action={{ label: t("common.save"), onPress: () => void save(), disabled: !valid }}
     >

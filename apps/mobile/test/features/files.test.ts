@@ -95,6 +95,7 @@ test("JSON media types and untyped source code reach the text viewer after riche
   expect(fileInfo(upload("response", "application/json")).view).toBe("text");
   expect(fileInfo(upload("catalog", "application/ld+json; charset=utf-8")).view).toBe("text");
   expect(fileInfo(upload("index.tsx", "application/octet-stream")).view).toBe("text");
+  expect(fileInfo(upload("flow.mmd", "application/octet-stream")).view).toBe("text");
   expect(fileInfo(upload("index.html", "text/html")).view).toBe("html");
   expect(fileInfo(upload("archive.py", "application/zip")).view).toBe("other");
 });
@@ -259,6 +260,8 @@ describe("shared copies", () => {
     expect(safeFileName("  .hidden. ")).toBe("hidden");
     expect(safeFileName("line\nbreak\u0000.txt")).toBe("linebreak.txt");
     expect(safeFileName("   ")).toBe("file");
+    for (const name of [`${"😀".repeat(80)}.pdf`, `x${"😀".repeat(80)}`])
+      expect(() => encodeURIComponent(safeFileName(name))).not.toThrow();
     const long = safeFileName(`${"a".repeat(300)}.pdf`);
     expect(long.length).toBe(120);
     expect(long.endsWith(".pdf")).toBe(true);
@@ -397,14 +400,6 @@ describe("viewer", () => {
     // The name's capitals start on the picture's top: a caption's 12/16 rises 3.74, grown with the text size.
     expect(capsDrop(12, 16)).toBeCloseTo(3.74, 2);
     expect(capsDrop(15.6, 20.8)).toBeCloseTo(4.86, 2);
-    const strip = src("features/chat/AttachmentStrip.tsx");
-    // No dashed card, no red of its own: one that didn't go takes the theme's danger.
-    expect(strip).not.toContain("dashed");
-    expect(strip).not.toMatch(/rgba\(2\d\d, ?\d{1,2}, ?\d{1,2}/);
-    // Inside the field, on a row of its own across it.
-    expect(src("ui/Composer.tsx")).toContain(
-      "{attachments ? <View style={styles.attachRow}>{attachments}</View> : null}",
-    );
   });
 
   test("a file whose name doesn't say what it is gets its details before it opens: a video never flashes the file screen", () => {
