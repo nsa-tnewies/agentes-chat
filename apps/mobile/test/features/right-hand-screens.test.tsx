@@ -69,7 +69,7 @@ describe("the right hand's settings", () => {
 
   test("the workspace's group is only for who manages it; everyone has their own", async () => {
     await show(screen, { state: team() });
-    const titles = ["Just for you", "What Lodi does by itself", "For the whole workspace · admins only"];
+    const titles = ["Just for you", "What Lodi does on their own", "For the whole workspace · admins only"];
     const at = titles.map((title) => words().indexOf(title));
     expect(at).not.toContain(-1);
     expect(at).toEqual(at.toSorted((a, b) => a - b));
@@ -153,11 +153,11 @@ describe("the right hand's settings", () => {
 describe("the AI that answers me", () => {
   test("with nobody to answer them, any member is asked to connect their own plan, there and on its page", async () => {
     await show(<RightHandSettingsScreen />, { state: team([]) });
-    expect(offered("Connect my plan")).toBe(true);
+    expect(offered("Connect an AI")).toBe(true);
     await show(<AgentProfileScreen id={LODI_ID} />, { state: team([]) });
     // Why it is theirs alone is behind its ⓘ.
-    expect(controls().find((name) => name.startsWith("Connect my plan"))).toContain("only yours does");
-    await press("Connect my plan, Nobody answers you here yet");
+    expect(controls().find((name) => name.startsWith("Connect an AI"))).toContain("only yours does");
+    await press("Connect an AI, Nobody answers you here yet");
     expect(phone.opened).toEqual([expect.stringContaining(`agentId=${LODI_ID}`)]);
   });
 
@@ -169,7 +169,7 @@ describe("the AI that answers me", () => {
         api.agents.brain = async (_org, id) => fakeAgentBrain(id, { scope: "mine", workspaceAi });
       },
     });
-    expect([offered("Account"), offered("Connect my plan")]).toEqual([true, false]);
+    expect([offered("Account"), offered("Connect an AI")]).toEqual([true, false]);
   });
 
   test("with a plan of mine, it is one choice: the workspace's first, connecting another last, saved for me alone", async () => {
@@ -196,10 +196,10 @@ describe("the AI that answers me", () => {
     await press("Account");
     const choices = controls();
     expect(choices[0]).toStartWith("The workspace's");
-    expect(choices.at(-1)).toBe("Add AI");
+    expect(choices.at(-1)).toBe("Connect an AI");
     // The same screen opened twice in a moment is one double tap (`pushOnce`): the test before this one opened it.
     await Bun.sleep(AGAIN_MS);
-    await press("Add AI");
+    await press("Connect an AI");
     expect(phone.opened).toEqual([expect.stringContaining(`agentId=${LODI_ID}`)]);
     await press("Account");
     await press("The workspace's");
@@ -214,7 +214,7 @@ describe("the right hand's page", () => {
 
   test("its instructions open to who may change them, and nobody else is shown the row", async () => {
     await show(page, { state: team([]) });
-    expect(words()).toContain("How it works");
+    expect(words()).toContain("How they work");
     expect(words()).not.toContain("What Lodi does");
     await show(page, { state: team([], { canEdit: true }) });
     await press("What Lodi does");
@@ -236,8 +236,8 @@ describe("the right hand's memory", () => {
   test("Forget all asks before it forgets anything", async () => {
     const { state } = await show(memory, { state: team([]) });
     await press("Forget all");
-    expect(on().getByRole("alertdialog", { name: "Forget what it learned from you?" }).textContent).toContain(
-      "What you asked it to remember stays",
+    expect(on().getByRole("alertdialog", { name: "Forget what the agent learned from you?" }).textContent).toContain(
+      "What you asked them to remember stays",
     );
     await press("Cancel");
     expect(asked(state, "memory.forgetRightHandLearned")).toEqual([]);
@@ -291,7 +291,10 @@ describe("a guard stopped its plan's turn", () => {
     body: "I stopped.",
     mentionedAgentIds: [],
     agentRunId: "r-line",
-    meta: { bodyCode: "no_ai", noAi: { agentId: LODI_ID, forUserId, reason: "plan_tools", intent: "task" } },
+    meta: {
+      bodyCode: "no_ai",
+      noAi: { agentId: LODI_ID, forUserId, reason: "plan_tools", why: "view_image", intent: "task" },
+    },
     createdAt: new Date().toISOString(),
   });
   const waiting = (state: FakeState) =>
@@ -303,6 +306,7 @@ describe("a guard stopped its plan's turn", () => {
     expect(asked(state, "chat.answerNow")).toEqual([[ORG_ID, "m-line"]]);
     await show(<NoAiCard message={stopped("u-joao")} />, { state: waiting(team([])) });
     expect(words()).toContain("Lodi stopped");
+    expect(words()).toContain("(view_image)");
     // Its plan is there: nobody is asked for one.
     expect(words()).not.toContain("connect");
     expect(controls()).toEqual([]);

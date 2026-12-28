@@ -2,6 +2,8 @@ import {
   type Routine,
   type RoutineAhead,
   type RoutineRun,
+  useModels,
+  useRoutineModel,
   useRoutineRunCalls,
   useRoutineRuns,
   useRoutines,
@@ -15,6 +17,13 @@ import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { can } from "@agenteschat/client/lib/permissions";
 import { isGitHubPrEvent } from "@agenteschat/client/lib/routine-github";
 import {
+  AGENTS_MODEL,
+  pickedRoutineModel,
+  routineModelRows,
+  routineModelSeen,
+  routineModelText,
+} from "@agenteschat/client/lib/routine-model";
+import {
   busyOnComputer,
   eventWebhook,
   healthWords,
@@ -24,6 +33,7 @@ import {
   routineStateTime,
   routineStateWords,
   runMessageLink,
+  runModels,
   runOutcome,
   runPixelStatus,
   runsPerDay,
@@ -37,11 +47,12 @@ import { runCallText } from "@agenteschat/client/lib/routine-webhooks";
 import { hookAccessKey } from "@agenteschat/client/lib/routines";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOrg } from "@/providers/org";
 import {
+  CodeWords,
   GROUPED_ROW,
   GroupedFooter,
   GroupedHeader,
@@ -50,6 +61,7 @@ import {
   Icon,
   type IconName,
   LineIcon,
+  Pressable,
   RefreshControl,
   SCREEN_X,
   SkeletonList,
@@ -75,6 +87,7 @@ import {
   useOrgId,
   usePullRefresh,
 } from "../shared/hooks";
+import { pickOne } from "../shared/PickerSheet";
 import { FocusLive, goBack, PushedHeader } from "../shared/parts";
 import { EventWebhookSetup } from "./EventWebhookSetup";
 import {
@@ -372,7 +385,9 @@ function Details({ routine: r, refetch }: { routine: Routine; refetch: () => Pro
 
           <Section title={t("routines.panel.when")}>
             <Block>
-              <Text variant="body">{whenText(r)}</Text>
+              <Text variant="body">
+                <CodeWords text={whenText(r)} />
+              </Text>
               {trouble ? (
                 <Text variant="footnote" style={{ color: c.amberInk }}>
                   {trouble === "error" ? t("mail.routine.error") : t("mail.routine.needsReconnect")}
@@ -548,6 +563,8 @@ function Details({ routine: r, refetch }: { routine: Routine; refetch: () => Pro
             </Section>
           ) : null}
 
+          {routineModelSeen(r) ? <ModelSection routine={r} agent={agentName} controls={controls} /> : null}
+
           <Section title={t("routines.panel.week")}>
             <Block>
               {/* No run this week: the last run's line below says it, no "none" line over it. */}
@@ -621,6 +638,54 @@ function Section({
   );
 }
 
+/**
+ * The model its runs think with (ADR 0331), a widget's routine's too: its agent's, or one its agent's AI offers. Who may
+ * change the routine picks it in the app's sheet, saved at once; anyone else reads it while it has one of its own.
+ */
+function ModelSection({
+  routine: r,
+  agent,
+  controls,
+}: {
+  routine: Routine;
+  agent: string;
+  controls: ReturnType<typeof useRoutineControls>;
+}) {
+  const { t } = useTranslation();
+  const offered = useRoutineModel(useOrgId(), r.id, r.canManage);
+  const catalog = useModels();
+  const label = t("routines.panel.model");
+  const pick = async () => {
+    const rows = routineModelRows(t, r, agent, offered.data, catalog.data?.models ?? []);
+    const value = rows.find((m) => m.checked)?.value ?? AGENTS_MODEL;
+    const picked = await pickOne({
+      title: label,
+      options: rows.map((m) => ({
+        key: m.value,
+        label: m.label,
+        ...(m.sub ? { sub: m.sub } : {}),
+        ...(m.maker ? { keywords: m.maker } : {}),
+      })),
+      value,
+      search: rows.length > 6,
+      lit: true,
+    });
+    if (picked !== null && picked !== value) controls.setModel(pickedRoutineModel(picked));
+  };
+  return (
+    <Section title={label} hint={{ name: t("common.about", { label }), text: t("routines.model.hint") }}>
+      <GroupedRow
+        icon="brain"
+        label={routineModelText(t, r, agent)}
+        labelLines={2}
+        {...(r.canManage
+          ? { menu: true, disabled: controls.action.isPending || !offered.data, onPress: () => void pick() }
+          : {})}
+      />
+    </Section>
+  );
+}
+
 /** Text inside a section's card, on a grouped row's sides. */
 function Block({ children }: { children: ReactNode }) {
   return <View style={styles.block}>{children}</View>;
@@ -658,7 +723,7 @@ function useNode(run: RoutineRun): { bg: string; ink: string; icon: IconName | n
   // Each fill's own ink: white stood on dark's light red, amber and blue with too little contrast.
   if (pixel === "failed") return { bg: c.danger, ink: c.bg, icon: "x" };
   if (pixel === "skipped") return { bg: c.warn, ink: c.onWarn, icon: "pause" };
-  if (pixel === null && isRunAtWork(run.status)) return { bg: c.agent, ink: c.onAgent, icon: "play" };
+  if (pixel === null && isRunAtWork(run.status, run.code)) return { bg: c.agent, ink: c.onAgent, icon: "play" };
   return { bg: c.sunken, ink: c.ink2, icon: null };
 }
 
@@ -673,6 +738,8 @@ function RunItem({ run: x, routine: r, last }: { run: RoutineRun; routine: Routi
   const dir = useDirectory();
   const say = useSay();
   const node = useNode(x);
+  const [open, setOpen] = useState(false);
+  const models = r.canSeeDetails ? runModels(x) : "";
   const outcome = say(runOutcome(x, (id) => dir.memberById.get(id)?.name ?? null));
   const link = runMessageLink(x);
   const words = r.canSeeDetails && (x.status === "reported" || x.status === "silent") ? x.summary.trim() : "";
@@ -705,6 +772,11 @@ function RunItem({ run: x, routine: r, last }: { run: RoutineRun; routine: Routi
             {outcome}
           </Text>
         </Pressable>
+        {open && models ? (
+          <Text variant="footnote" tone="muted">
+            {models}
+          </Text>
+        ) : null}
         <RunScriptLine mark={x.script} />
         {words ? <FoldedBody body={words} muted /> : null}
         {link && !approval ? (
@@ -722,9 +794,25 @@ function RunItem({ run: x, routine: r, last }: { run: RoutineRun; routine: Routi
         ) : null}
         {r.canManage && x.calls ? <RunCalls routine={r} run={x} count={x.calls} /> : null}
       </View>
-      <Text variant="caption" tone="faint" style={styles.when}>
-        {when}
-      </Text>
+      {models ? (
+        <Pressable
+          onPress={() => setOpen(!open)}
+          accessibilityRole="button"
+          accessibilityLabel={`${t("common.details")}, ${when}`}
+          accessibilityState={{ expanded: open }}
+          hitSlop={12}
+          style={({ pressed }) => [styles.when, styles.runTime, pressed ? styles.pressed : null]}
+        >
+          <Icon name={open ? "chev" : "right"} size={12} color={c.faint} />
+          <Text variant="caption" tone="faint">
+            {when}
+          </Text>
+        </Pressable>
+      ) : (
+        <Text variant="caption" tone="faint" style={styles.when}>
+          {when}
+        </Text>
+      )}
     </View>
   );
 }
@@ -814,4 +902,5 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   open: { marginTop: 2 },
   when: { paddingTop: 2 },
+  runTime: { flexDirection: "row", alignItems: "center", gap: 4 },
 });

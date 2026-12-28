@@ -34,6 +34,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { AgentAvatar } from "@/agent/AgentAvatar";
 import { type AgentLookInput, lookOf } from "@/agent/looks";
+import { useCallBarRoom } from "@/features/calls/bar";
 import { CodeWords } from "./CodeWords";
 import { activeWindowFold, TOAST_SIDE, toastInsets } from "./fold-room";
 import { Glass } from "./Glass";
@@ -265,6 +266,8 @@ export function ToastHost({ children }: { children?: ReactNode }) {
 function ToastLayer({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  // Never on the call's own buttons.
+  const call = useCallBarRoom();
   const sides = toastInsets(width, activeWindowFold(useWindowFold()));
   return (
     <TrueSheetOverlay>
@@ -272,7 +275,7 @@ function ToastLayer({ children }: { children: ReactNode }) {
           touch, the sides let it through. */}
       <GestureHandlerRootView
         pointerEvents="box-none"
-        style={[styles.layer, { top: insets.top + 6, left: sides.left, right: sides.right }]}
+        style={[styles.layer, { top: insets.top + call + 6, left: sides.left, right: sides.right }]}
       >
         {children}
       </GestureHandlerRootView>
@@ -820,10 +823,10 @@ const styles = StyleSheet.create({
   },
   snackBeside: { paddingRight: 8 },
   snackText: { flex: 1, minWidth: 0, paddingVertical: 14 },
-  // Body Medium: 14/20 at the regular weight, 0.25 apart.
-  snackWords: { fontWeight: weights.regular, letterSpacing: 0.25 },
-  // A text button (40 tall, 12 at its sides, fully round), its word in Label Large: 14/20 medium, 0.1 apart.
+  // Body Medium: 14/20 at the regular weight.
+  snackWords: { fontWeight: weights.regular },
+  // A text button (40 tall, 12 at its sides, fully round), its word in Label Large: 14/20 medium.
   snackAction: { minHeight: 40, paddingHorizontal: 12, borderRadius: 20, justifyContent: "center" },
   snackPressed: { borderRadius: 20 },
-  snackActionWord: { fontWeight: weights.medium, letterSpacing: 0.1 },
+  snackActionWord: { fontWeight: weights.medium },
 });

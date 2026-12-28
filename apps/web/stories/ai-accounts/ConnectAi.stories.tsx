@@ -67,7 +67,7 @@ export const ApiKey: StoryObj = connect(async () => {
 /** Claude with no computer of Walter's: each agent signs in on the workspace's computer, one after the other. */
 export const ClaudePerAgent: StoryObj = connect(async () => {
   await step(/^Claude/);
-  await lands(/^Sign in to Claude/);
+  await lands(/^Sign in with Claude/);
 }, false);
 
 /** Walter's plans on the computer Ada and Atlas work on, nobody on them yet: one at its limit, two with room. */
@@ -95,7 +95,7 @@ export const WhatTheyHave: StoryObj = withPlans(shown);
 /** Choose, on the line that says for whom: the agents it is for. */
 export const ChooseAgents: StoryObj = withPlans(async () => {
   await step("Choose");
-  await onPage(".arrival-picks");
+  await onPage(".who-list");
 });
 
 /** The team on that plan: the day is up, who thinks with what, and whom they answer. */
@@ -156,6 +156,16 @@ export const OneOrAll: StoryObj = screen(`/org/${ORG_ID}/c/${ENG_ID}`, {
   },
 });
 
+/** One agent with no AI, from the line over its conversation: Connect for it, never its "Who thinks". */
+export const FromConversation: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${ATLAS_ID}`, {
+  state: (s) => noAi(s),
+  prepare: plans,
+  play: async () => {
+    await press("Connect an AI");
+    await shown();
+  },
+});
+
 /** The right hand alone, from its conversation: each person's own AI thinks for it. */
 export const RightHand: StoryObj = screen(`/org/${ORG_ID}/dm/agent/${LODI_ID}`, {
   state: (s) => {
@@ -202,7 +212,7 @@ async function saveKey() {
  */
 export const KeySaved: StoryObj = connect(async () => {
   await saveKey();
-  await lands(/^It's for every agent without an AI of its own\.$/);
+  await lands(/^It's for every agent without an AI of their own\.$/);
 });
 
 /** A key its provider refused: the night stays, the trail breaks in red, why and the page that fixes it, Try again. */

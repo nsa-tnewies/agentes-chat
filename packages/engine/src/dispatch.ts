@@ -16,14 +16,15 @@ import {
   tryXactLock,
 } from "@agenteschat/db";
 import { audienceSql } from "./audience";
-import { personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from "./authority";
+import { mailFed, messageRoot, personOfMessage, routinePostRun, runAuthorityById, samePrincipal } from "./authority";
+import { callAskBehind } from "./calls/asked";
 import { agentLineRank, frontOfLine } from "./computer-queue";
-import { dmAgents, isAgentOnlyDm } from "./dms";
+import { dmAgents, inAgentOnlyDm, isAgentOnlyDm } from "./dms";
 import { getMessage, type Message } from "./messages";
 import { callAskOf, isSelfWake } from "./notices";
 import { enqueue } from "./outbox";
 import { routineCreatorOf } from "./requester";
-import { rightHandReaches } from "./right-hand";
+import { isRightHand, rightHandReaches } from "./right-hand";
 import { holdsMessages } from "./run-hold";
 import { ACTIVE_RUN_STATUSES, queueOnRun, waitOnRun } from "./run-inbox";
 import {
@@ -168,6 +169,12 @@ export async function startOrJoinRun(
         ? { main: "inline" }
         : mainArrival(message.authorUserId, Boolean(options.several), message.meta);
   const callAsk = callAskOf(message.meta);
+  /** That, or a colleague's reply to work a live call asked for: what the agent does in one call it does in turn. */
+  const callWork = await callAskBehind(
+    tx,
+    { orgId: message.orgId, agentId, triggerMessageId: message.id },
+    message.meta,
+  );
   // One active run per agent and conversation (background runs hold no slot): the message goes to it, read at its next step, instead of a second run.
   if (!options.background) {
     // Several runs may be active (in the agents' DM one per person behind them; elsewhere a person's run
@@ -201,6 +208,8 @@ export async function startOrJoinRun(
           eq(agentRuns.channelId, message.channelId),
           inArray(agentRuns.status, [...ACTIVE_RUN_STATUSES]),
           eq(agentRuns.background, false),
+          // One whose email went to Spam goes no further.
+          eq(agentRuns.mailSetAside, false),
           sql`not ${parkedLong(sql`${agentRuns}`)}`,
           // A person's message never goes to background work at work: a reply turn answers it. An agent's waits for
           // the end of one that leaves this conversation to the agent's other runs (below).
@@ -231,14 +240,25 @@ export async function startOrJoinRun(
       // A run at work takes it before background work it would wait for.
       .orderBy(sql`${keepsThread} desc`, sql`${agentRuns.createdAt} desc`)
       .limit(10);
+    const writer = active.length > 0 ? await writerFor(tx, message, agentId) : null;
+    /** Work asked out loud in the same call by someone else, under way (below). */
+    let ahead: string | null = null;
     for (const run of active) {
       if (
         run.triggerMessageId === message.id ||
-        (await holdsMessages(tx, run, message.authorUserId)) ||
+        (await holdsMessages(tx, run, writer)) ||
         (callAsk && run.status === "waiting_input" && (await parkedOutsideCall(tx, run.id, callAsk.callId))) ||
         !(await mayJoin(tx, message, run.id))
-      )
+      ) {
+        if (
+          callWork &&
+          !ahead &&
+          (run.status === "queued" || run.status === "running") &&
+          (await callAskBehind(tx, { ...run, agentId }))?.callId === callWork.callId
+        )
+          ahead = run.id;
         continue;
+      }
       if (!run.keepsThread) {
         // Background work that leaves this conversation to the agent's other runs: an agent's message waits for its
         // end, then gets a run of its own that reads what the work did, instead of a second one working beside it. A
@@ -259,6 +279,10 @@ export async function startOrJoinRun(
         await frontOfLine(tx, run, message.id);
       return { joined: run.id };
     }
+    // Two people's asks never share a run, for each acts with its asker's rights, and two runs of the agent in one call
+    // would drive its one browser at once, on a screen everyone there watches: this one waits for the other's end.
+    // Only while it works: one that parked since it was read here has let its waiting asks go already.
+    if (ahead && (await waitOnRun(tx, ahead, message.id, ["queued", "running"]))) return { joined: ahead, waits: true };
   }
   if (options.park && message.authorAgentId && message.hop >= 1 && !options.granted && !options.background) {
     const inLine = await agentLineRank(tx, message.orgId, agentId);
@@ -309,6 +333,22 @@ export async function startOrJoinRun(
     maxAttempts: 4,
   });
   return { created: run };
+}
+
+/**
+ * Who wrote a message, for a question put to one person (`holdsMessages`): another agent's message doesn't answer it
+ * either, except in the agents' own DMs, where what it asks waits its turn (null), nor does an email in its room.
+ */
+export async function writerFor(
+  db: Executor,
+  message: Pick<Trigger, "orgId" | "channelId" | "authorUserId" | "authorAgentId" | "meta">,
+  agentId: string,
+): Promise<string | null> {
+  if (!message.authorUserId && !message.authorAgentId && message.meta?.mail) return "email";
+  if (message.authorUserId || !message.authorAgentId || message.authorAgentId === agentId) return message.authorUserId;
+  return (await inAgentOnlyDm({ db, orgId: message.orgId, channelId: message.channelId }))
+    ? null
+    : message.authorAgentId;
 }
 
 /**
@@ -577,6 +617,18 @@ const byPerson = async (tx: Executor, message: Pick<Message, "id" | "orgId">) =>
   return row?.authorType === "person";
 };
 
+/** The member whose email a message holds; undefined for any other message. */
+async function memberOfMail(tx: Executor, message: Pick<Message, "id" | "orgId">) {
+  const root = await messageRoot(tx, message.orgId, message.id);
+  return root.kind === "app" ? root.memberId : undefined;
+}
+
+/** The member whose email a run answers; undefined for any other run. */
+async function memberOfRun(tx: Executor, orgId: string, runId: string) {
+  const authority = await runAuthorityById(tx, orgId, runId);
+  return mailFed(authority) ? authority.memberId : undefined;
+}
+
 /**
  * Whether a message may join a run active in its conversation (ADR 0053 §4, §9, addendum of 2026-12-10): only a run
  * that serves the same principal (`samePrincipal`): the same person, the same routine and webhook group, the same
@@ -592,11 +644,20 @@ export async function mayJoin(
   runId: string,
 ): Promise<boolean> {
   const [run] = await tx
-    .select({ background: agentRuns.background, asker: agentWorks.requestedByUserId, workId: agentRuns.workId })
+    .select({
+      background: agentRuns.background,
+      asker: agentWorks.requestedByUserId,
+      workId: agentRuns.workId,
+      builtin: agents.builtin,
+    })
     .from(agentRuns)
+    .innerJoin(agents, eq(agents.id, agentRuns.agentId))
     .leftJoin(agentWorks, eq(agentWorks.id, agentRuns.workId))
     .where(and(eq(agentRuns.orgId, message.orgId), eq(agentRuns.id, runId)));
   if (!run || run.background) return false;
+  // The right hand thinks with the AI of the member whose email it answers (`rightHandPerson`): another's has its own run.
+  if (isRightHand(run) && (await memberOfMail(tx, message)) !== (await memberOfRun(tx, message.orgId, runId)))
+    return false;
   if (run.workId) {
     const [author] = await tx
       .select({ type: messages.authorType, userId: messages.authorUserId })
@@ -611,13 +672,16 @@ export async function mayJoin(
   return samePrincipal(tx, message.orgId, message.id, runId, { origin: !!channel && isAgentOnlyDm(channel) });
 }
 
-/** Active agents among `agentIds` that are members of the channel, or the right hand there (re-checked at dispatch time). */
+/**
+ * Active agents among `agentIds` that are members of the channel, or the right hand there (re-checked at dispatch time).
+ * `askedOnce`: those a message asked from outside the channel (`NewMessage.askOnce`), reached without being in it.
+ */
 export async function eligibleChannelAgents(
   db: Executor,
   orgId: string,
   channelId: string,
   agentIds: string[],
-  options: { autoReplyOnly?: boolean; requesterUserId?: string | null } = {},
+  options: { autoReplyOnly?: boolean; requesterUserId?: string | null; askedOnce?: string[] } = {},
 ) {
   if (agentIds.length === 0) return [];
   return db
@@ -629,7 +693,11 @@ export async function eligibleChannelAgents(
         eq(agents.orgId, orgId),
         inArray(agents.id, agentIds),
         isNull(agents.archivedAt),
-        or(isNotNull(channelMembers.id), rightHandReaches(sql`${agents}`, sql`${channelId}::uuid`)),
+        or(
+          isNotNull(channelMembers.id),
+          rightHandReaches(sql`${agents}`, sql`${channelId}::uuid`),
+          options.askedOnce?.length ? inArray(agents.id, options.askedOnce) : undefined,
+        ),
         options.autoReplyOnly ? eq(channelMembers.autoReply, true) : undefined,
         // Who can talk to the agent, for the person behind the message.
         options.requesterUserId !== undefined
@@ -650,7 +718,7 @@ export const requesterOf = (db: Executor, message: Pick<Message, "orgId" | "id">
  * Whom a mention acts for: an agent asking another one acts for the person behind its run, who must be allowed to
  * talk to it; a routine wakes only agents its creator can talk to.
  */
-async function mentionRequester(db: Executor, message: Message) {
+export async function mentionRequester(db: Executor, message: Message) {
   const behind = message.agentRunId ?? (await routinePostRun(db, message));
   return (
     (await requesterOf(db, message)) ??

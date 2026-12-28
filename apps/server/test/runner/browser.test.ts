@@ -98,8 +98,9 @@ interface Logged {
  * itself (`close`, what its DevTools' `Browser.close` does). What it finds in
  * its profile as it starts follows Chrome's own rules, as measured on Chrome for Testing 155: the cookies of the
  * sites' sessions (`session`) stay only with `--restore-last-session`, and with it the tabs it saved come back
- * beside the page it starts on. The profile's `Default/cookies.json` and `Default/Sessions/tabs.json` stand for
- * what Chrome keeps there.
+ * beside the page it starts on. The profile's `Default/cookies.json` and a `tabs.json` in `Default/Sessions` and
+ * `Default/Sessions_Encrypted` (Chrome 159 writes both, and either brings the tabs back) stand for what Chrome keeps
+ * there.
  */
 interface FakeChrome {
   exe: string;
@@ -117,14 +118,24 @@ interface FakeChrome {
   tabs: string[];
 }
 
+const TAB_FOLDERS = ["Sessions", "Sessions_Encrypted"];
+
+/** The tabs Chrome saved itself, in each folder it keeps them in. */
+function saveTabs(profile: string, tabs: string[]) {
+  for (const folder of TAB_FOLDERS) {
+    mkdirSync(path.join(profile, "Default", folder), { recursive: true });
+    writeFileSync(path.join(profile, "Default", folder, "tabs.json"), JSON.stringify(tabs));
+  }
+}
+
 function chromeStartsWith(profile: string, args: string[]) {
   const restore = args.includes("--restore-last-session");
   const jar = path.join(profile, "Default", "cookies.json");
   const all = existsSync(jar) ? (JSON.parse(readFileSync(jar, "utf8")) as { name: string; session?: boolean }[]) : [];
   const kept = restore ? all : all.filter((c) => !c.session);
   if (existsSync(jar)) writeFileSync(jar, JSON.stringify(kept));
-  const saved = path.join(profile, "Default", "Sessions", "tabs.json");
-  const restored = restore && existsSync(saved) ? (JSON.parse(readFileSync(saved, "utf8")) as string[]) : [];
+  const saved = TAB_FOLDERS.map((f) => path.join(profile, "Default", f, "tabs.json")).find((f) => existsSync(f));
+  const restored = restore && saved ? (JSON.parse(readFileSync(saved, "utf8")) as string[]) : [];
   return { cookies: kept.map((c) => c.name), tabs: [...restored, args.at(-1) ?? ""] };
 }
 
@@ -818,6 +829,10 @@ test.if(posix)("an action, what it waits for and the look after it start one pro
     const surface = browserSurface({ link });
     await surface.perform({ kind: "press", key: "ArrowRight", count: 5, intervalMs: 50 }, { settle: true });
     expect(t.ran().filter((c) => c === "press GAME")).toHaveLength(5);
+    // Different keys in a row too.
+    const then = Array(9).fill({ key: "ArrowLeft", afterMs: 100 });
+    await surface.perform({ kind: "press", key: "ArrowUp", then }, { settle: true });
+    expect(t.ran().filter((c) => c === "press GAME")).toHaveLength(15);
     await surface.perform({ kind: "open", url: "https://game.example/2" }, { settle: true });
   } finally {
     t.stop();
@@ -975,6 +990,69 @@ test("fill clicks the field, selects it and types over it with a person's gaps; 
       .at(-1)?.stdin ?? "[]",
   ) as string[][];
   expect(asGiven).toEqual([["fill", "@e2", "oi"]]);
+});
+
+describe("several keys sent as one burst", () => {
+  /** Ten arrow keys going in at `keyMs` each, as the server's browser tools send them. */
+  const burst = async (keyMs: number, request: { allowedDomains?: string[]; signal?: AbortSignal } = {}) => {
+    const t = setup();
+    await t.act("open", ["https://game.example/"]);
+    t.page({ keyMs, pressTo: { key: "ArrowDown", url: "https://other.example/" } });
+    const folder = await t.folder();
+    const { signal, ...rest } = request;
+    const link: BrowserLink = {
+      act: () => Promise.reject(new Error("a batch is enough")),
+      batch: async (commands) =>
+        (await t.manager.batch(dev, folder, { op: "browser.batch", commands, ...rest }, signal)).answers.map((a) =>
+          a.success ? { ok: true, data: a.data } : { ok: false, text: a.error ?? "" },
+        ),
+      capture: async () => null,
+    };
+    const judge = { name: "none", ask: () => Promise.reject(new Error("no judge here")) };
+    const keys = (names: string[]) =>
+      runPlan(
+        { judge, orgId: "o", surface: browserSurface({ link, bursts: true }), scope: "s" },
+        names.map((key) => ({ do: "press" as const, key })),
+      );
+    const file = path.join(t.home, "ab-state.json.keys");
+    const pressed = () => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : []);
+    return { t, keys, pressed };
+  };
+  const TEN = Array<string>(10).fill("ArrowUp");
+
+  test("a person taking control stops it between two keys", async () => {
+    const { t, keys, pressed } = await burst(150);
+    const going = keys(TEN);
+    await waitFor(() => pressed().length === 3);
+    t.manager.setHandoff(dev.id, { status: "active", controller: "Maria" });
+    const report = await going;
+    expect(report.stopped?.reason).toContain("A person took control of your browser");
+    await Bun.sleep(500);
+    // One more at most: the key under way as they took it.
+    expect(pressed().length).toBeLessThanOrEqual(4);
+  });
+
+  test("a stop of the agent's run stops it between two keys", async () => {
+    const stop = new AbortController();
+    const { keys, pressed } = await burst(150, { signal: stop.signal });
+    const going = keys(TEN);
+    await waitFor(() => pressed().length === 3);
+    stop.abort();
+    expect((await going).stopped).toBeDefined();
+    await Bun.sleep(500);
+    expect(pressed().length).toBeLessThanOrEqual(4);
+  });
+
+  test("a key that leaves the agent's sites is the last one, and the page goes back", async () => {
+    const { t, keys, pressed } = await burst(1, { allowedDomains: ["game.example"] });
+    const report = await keys(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+    expect(pressed()).toEqual(["ArrowUp", "ArrowDown"]);
+    expect(report.stopped).toMatchObject({
+      index: 1,
+      reason: "The page went to other.example, outside the sites this agent may use; it went back",
+    });
+    expect(JSON.parse(readFileSync(path.join(t.home, "ab-state.json"), "utf8")).url).toBe("https://game.example/");
+  });
 });
 
 describe("a person takes control while the agent's pointer and keys are going", () => {
@@ -1469,9 +1547,12 @@ test("a normal Chrome user agent for the platform, and the whole launch line per
   expect(args.at(-1)).toBe("about:blank");
   // Headless: our user agent, as "HeadlessChrome" would be refused. Headed (the agent's desktop): Chrome's own.
   expect(args).toContain("--headless=new");
+  // Nobody hears a headless page, and it would play on the speakers of the person whose computer this is.
+  expect(args).toContain("--mute-audio");
   expect(args.some((a) => a.startsWith("--user-agent=") && a.includes("Chrome/155.0.0.0"))).toBe(true);
   const headed = chromeLaunchArgs(version, "/p", "linux", null, true);
   expect(headed).not.toContain("--headless=new");
+  expect(headed).not.toContain("--mute-audio");
   expect(headed.some((a) => a.startsWith("--user-agent"))).toBe(false);
   // The automation flag's bar hidden; no flag only Chrome for Testing knew, nothing starting Google's updater.
   expect(headed).toContain("--test-type");
@@ -2283,6 +2364,162 @@ test.if(posix)("uploads and screenshots stay in the agent's folder", async () =>
   expect(await errorCode(() => t.act("screenshot", ["/tmp/out.png"]))).toBe("outside_workspace");
 });
 
+test.if(posix)(
+  "an upload aimed at a button that opens the file picker goes to the field the page asked with",
+  async () => {
+    /** Holds one frame of another site (`F1`). */
+    class PickerPage extends FakeSocket {
+      calls: [string, string | undefined, Record<string, unknown>][] = [];
+      override send(data: string) {
+        const msg = JSON.parse(data) as {
+          id: number;
+          method: string;
+          params: Record<string, unknown>;
+          sessionId?: string;
+        };
+        this.calls.push([msg.method, msg.sessionId, msg.params]);
+        if (msg.method === "Target.setAutoAttach" && !msg.sessionId) {
+          this.push({ method: "Target.attachedToTarget", params: { sessionId: "F1" } });
+        }
+        queueMicrotask(() => this.push({ id: msg.id, result: {} }));
+      }
+    }
+    const pages: PickerPage[] = [];
+    const t = setup({
+      pickerMs: 1000,
+      fetch: (async (url: string) =>
+        Response.json(
+          url.includes("/json/list") ? [{ id: "AB12", type: "page", url: "https://studio.example.com/" }] : [],
+        )) as unknown as typeof fetch,
+      connectPage: (url) => {
+        const p = new PickerPage(url);
+        pages.push(p);
+        queueMicrotask(() => p.onopen?.());
+        return p;
+      },
+    });
+    const clip = path.join(await t.folder(), "clip.mp4");
+    writeFileSync(clip, "x");
+    const clicks = () => t.logged().filter((l) => l.stdin.includes('"down"')).length;
+    await t.act("open", ["https://studio.example.com/"]);
+
+    // A file field: `agent-browser` fills it, and nothing is pressed.
+    expect(await t.act("upload", ["@e2", "clip.mp4"])).toMatchObject({ success: true });
+    expect(pages).toHaveLength(0);
+
+    t.page({
+      fail: { command: "upload", error: "CDP error (DOM.setFileInputFiles): Node is not a file input element" },
+      boxes: { "@e2": { x: 100, y: 200, width: 40, height: 20 } },
+      viewport: [1280, 800],
+    });
+    const answer = t.act("upload", ["@e2", "clip.mp4"]);
+    await Promise.race([answer, waitFor(() => clicks() === 1)]);
+    const tab = pages[0];
+    // The page and its frame both hold the picker back before the press.
+    expect(tab?.calls.filter(([m]) => m === "Page.setInterceptFileChooserDialog").map(([, s]) => s)).toEqual([
+      undefined,
+      "F1",
+    ]);
+    tab?.push({
+      method: "Page.fileChooserOpened",
+      sessionId: "F1",
+      params: { backendNodeId: 7, mode: "selectSingle" },
+    });
+    expect(await answer).toMatchObject({ success: true, data: { files: [clip] } });
+    expect(tab?.calls.at(-1)).toEqual(["DOM.setFileInputFiles", "F1", { files: [clip], backendNodeId: 7 }]);
+    expect(tab?.closed).toBe(true);
+
+    // Pressed, and the page asks for no file: said so, and nothing is sent.
+    expect(await t.act("upload", ["@e2", "clip.mp4"])).toMatchObject({
+      success: false,
+      error: expect.stringContaining("didn't open a file picker"),
+    });
+    expect(clicks()).toBe(2);
+    expect(pages[1]?.calls.some(([m]) => m === "DOM.setFileInputFiles")).toBe(false);
+    expect(pages[1]?.closed).toBe(true);
+
+    // Any other failure is the upload's own, and presses nothing.
+    t.page({ fail: { command: "upload", error: "Unknown ref: e2" } });
+    expect(await t.act("upload", ["@e2", "clip.mp4"])).toMatchObject({ success: false, error: "Unknown ref: e2" });
+    expect(clicks()).toBe(2);
+  },
+);
+
+test.if(posix)(
+  "an upload aimed at a button that sends a form is refused before any press, by what it does",
+  async () => {
+    type El = { localName: string; type?: string; says?: string; form?: object; inside?: El[] };
+    /** What the pointer is over in the frame of another site (`F1`); the page itself holds only that frame. */
+    let over: El[] = [];
+    const root = (els: El[]): unknown => ({
+      querySelectorAll: (css: string) =>
+        css === ":hover"
+          ? els.map((e) => ({
+              ...e,
+              getAttribute: () => e.says ?? null,
+              shadowRoot: e.inside ? root(e.inside) : null,
+            }))
+          : [],
+    });
+    class HoverPage extends FakeSocket {
+      override send(data: string) {
+        const { id, method, params, sessionId } = JSON.parse(data);
+        if (method === "Target.setAutoAttach" && !sessionId) {
+          this.push({ method: "Target.attachedToTarget", params: { sessionId: "F1" } });
+        }
+        const seen = () =>
+          new Function("document", `return ${params.expression}`)(root(params.contextId === 2 ? over : []));
+        const results: Record<string, () => unknown> = {
+          "Page.getFrameTree": () => ({ frameTree: { frame: { id: sessionId ?? "top" } } }),
+          "Page.createIsolatedWorld": () => ({ executionContextId: params.frameId === "F1" ? 2 : 1 }),
+          "Runtime.evaluate": () => ({ result: { value: seen() } }),
+        };
+        queueMicrotask(() => this.push({ id, result: results[method]?.() ?? {} }));
+      }
+    }
+    const t = setup({
+      pickerMs: 20,
+      fetch: (async (url: string) =>
+        Response.json(
+          url.includes("/json/list") ? [{ id: "AB12", type: "page", url: "https://studio.example.com/" }] : [],
+        )) as unknown as typeof fetch,
+      connectPage: (url) => {
+        const p = new HoverPage(url);
+        queueMicrotask(() => p.onopen?.());
+        return p;
+      },
+    });
+    writeFileSync(path.join(await t.folder(), "clip.mp4"), "x");
+    await t.act("open", ["https://studio.example.com/"]);
+    t.page({
+      fail: { command: "upload", error: "CDP error (DOM.setFileInputFiles): Node is not a file input element" },
+      boxes: { "@e2": { x: 100, y: 200, width: 40, height: 20 } },
+      viewport: [1280, 800],
+    });
+    const pressed = async (...els: El[]) => {
+      over = els;
+      const before = t.logged().filter((l) => l.stdin.includes('"down"')).length;
+      const { error } = await t.act("upload", ["@e2", "clip.mp4"]);
+      const now = t.logged().filter((l) => l.stdin.includes('"down"')).length;
+      expect(error).toContain(now > before ? "didn't open a file picker" : "sends the page's form");
+      return now > before;
+    };
+    const form = {};
+    // Said outright, left unsaid in a form (a button's type is "submit" then), and with the pointer on its icon.
+    expect(await pressed({ localName: "button", type: "submit", says: "submit", form })).toBe(false);
+    expect(await pressed({ localName: "button", type: "submit", form }, { localName: "svg" })).toBe(false);
+    expect(await pressed({ localName: "input", type: "submit", says: "submit", form })).toBe(false);
+    expect(await pressed({ localName: "input", type: "image", says: "image", form })).toBe(false);
+    // Web components: one that says so, one with the button inside.
+    expect(await pressed({ localName: "x-button", says: "submit" })).toBe(false);
+    expect(await pressed({ localName: "x-send", inside: [{ localName: "button", type: "submit", form }] })).toBe(false);
+    // A button that only opens something, in a form or with none.
+    expect(await pressed({ localName: "button", type: "button", says: "button", form })).toBe(true);
+    expect(await pressed({ localName: "button", type: "submit" })).toBe(true);
+    expect(await pressed({ localName: "div" })).toBe(true);
+  },
+);
+
 test.if(posix)("the per-machine cap refuses one browser too many", async () => {
   const t = setup({ maxSessions: 1 });
   await t.act("open", ["https://a.example"]);
@@ -2447,6 +2684,138 @@ test.if(posix)(
     expect(t.chromes[1]?.killed).toBe(false);
   },
 );
+
+/** `leaves(port)`: that Chrome closes its debugging port and its process hasn't ended yet, so nobody told the runner. */
+function setupLeaving(over: Partial<BrowserManagerOptions> = {}) {
+  const gone: number[] = [];
+  const t = setup({
+    fetch: ((url: string) =>
+      gone.some((port) => url.includes(`:${port}/`))
+        ? Promise.reject(new Error("Unable to connect"))
+        : Promise.resolve(new Response("[]"))) as unknown as typeof fetch,
+    ...over,
+  });
+  const leaves = (...ports: number[]) => {
+    gone.push(...ports);
+    t.page({ gone });
+  };
+  /** The ports `command` was tried on. */
+  const triedOn = (command: string) =>
+    t
+      .logged()
+      .filter((l) => l.args.includes(command))
+      .map((l) => Number(l.args[l.args.indexOf("--cdp") + 1]));
+  return { ...t, leaves, triedOn };
+}
+
+const PAGE_READ = [
+  { command: "wait", args: ["100"], timeoutSeconds: 5, tolerate: true },
+  { command: "snapshot", args: ["-i"], timeoutSeconds: 15 },
+];
+
+test.if(posix)("a page opened as its Chrome closes opens in a new Chrome, and the agent sees no error", async () => {
+  const t = setupLeaving();
+  await t.act("open", ["https://a.example"]);
+  t.leaves(9300);
+  expect(await t.act("open", ["https://b.example"])).toMatchObject({ success: true });
+  expect(t.chromes).toHaveLength(2);
+  expect(t.chromes[0]?.killed).toBe(true);
+  expect(t.triedOn("https://b.example")).toEqual([9300, 9301]);
+  // The new one stays the agent's.
+  expect(await t.act("get", ["url"])).toMatchObject({ success: true, data: { url: "https://b.example" } });
+  expect(t.chromes).toHaveLength(2);
+
+  // As the server asks for a page: opened, settled and read in one process.
+  t.leaves(9301);
+  const { answers } = await t.manager.batch(dev, await t.folder(), {
+    op: "browser.batch",
+    commands: [{ command: "open", args: ["https://c.example"], timeoutSeconds: 30 }, ...PAGE_READ],
+  });
+  expect(answers.map((a) => a.success)).toEqual([true, true, true]);
+  expect(t.triedOn("https://c.example")).toEqual([9301, 9302]);
+});
+
+test.if(posix)("a page whose Chrome ends just before the command reaches it opens in a new one too", async () => {
+  let ends = () => {};
+  const t = setup({
+    // Asked for its tabs, after the runner found it running and before the page opens.
+    fetch: (() => {
+      ends();
+      return Promise.resolve(new Response("[]"));
+    }) as unknown as typeof fetch,
+  });
+  await t.act("open", ["https://a.example"]);
+  ends = () => t.chromes[0]?.close();
+  expect(await t.act("open", ["https://b.example"])).toMatchObject({ success: true });
+  expect(t.chromes).toHaveLength(2);
+});
+
+test.if(posix)("a page that can't reach the new Chrome either isn't tried a third time", async () => {
+  const t = setupLeaving();
+  await t.act("open", ["https://a.example"]);
+  t.leaves(9300, 9301);
+  expect(await t.act("open", ["https://b.example"])).toMatchObject({
+    success: false,
+    error: expect.stringContaining("CDP connection failed"),
+  });
+  expect(t.chromes).toHaveLength(2);
+  expect(t.triedOn("https://b.example")).toEqual([9300, 9301]);
+});
+
+test.if(posix)("a click, a key or a read meant for a page that went with its Chrome is never repeated", async () => {
+  const t = setupLeaving();
+  for (const [n, [command, args]] of (
+    [
+      ["click", ["@e1"]],
+      ["press", ["Enter"]],
+      ["get", ["text", "@e1"]],
+    ] as const
+  ).entries()) {
+    await t.act("open", [`https://a${n}.example`]);
+    t.leaves(9300 + n);
+    expect(await t.act(command, [...args])).toMatchObject({
+      success: false,
+      error: "The browser isn't open: open a page first",
+    });
+    expect(t.triedOn(command)).toEqual([9300 + n]);
+    expect(t.chromes).toHaveLength(n + 1);
+    expect(t.chromes[n]?.killed).toBe(true);
+  }
+});
+
+test.if(posix)("a Chrome that is still there, or a connection lost under a command, repeats nothing", async () => {
+  const json = { silent: false };
+  const t = setup({
+    fetch: ((url: string, init?: RequestInit) =>
+      json.silent && url.endsWith("/json/version")
+        ? new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("Timed out"))))
+        : Promise.resolve(new Response("[]"))) as unknown as typeof fetch,
+  });
+  await t.act("open", ["https://a.example"]);
+  const opens = () => t.logged().filter((l) => l.args.includes("https://b.example")).length;
+  const refused = "CDP connection failed: All CDP discovery methods failed for 127.0.0.1:9300";
+  // It answers.
+  t.page({ fail: { command: "open", error: refused } });
+  expect(await t.act("open", ["https://b.example"])).toMatchObject({ success: false, error: refused });
+  // It takes the connection and says nothing: busy, not gone.
+  json.silent = true;
+  expect(await t.act("open", ["https://b.example"])).toMatchObject({ success: false, error: refused });
+  expect(opens()).toBe(2);
+  expect(t.chromes).toHaveLength(1);
+  expect(t.chromes[0]?.killed).toBe(false);
+
+  // The page may have had it: whatever became of that Chrome, the answer stands.
+  const under = setupLeaving();
+  await under.act("open", ["https://a.example"]);
+  under.leaves(9300);
+  under.page({ gone: [], fail: { command: "open", error: "CDP connection closed" } });
+  expect(await under.act("open", ["https://b.example"])).toMatchObject({
+    success: false,
+    error: "CDP connection closed",
+  });
+  expect(under.triedOn("https://b.example")).toEqual([9300]);
+  expect(under.chromes).toHaveLength(1);
+});
 
 test.if(posix)("an idle browser's Chrome stops, but not while someone watches or a help request is open", async () => {
   let now = 1_000_000;
@@ -2720,14 +3089,10 @@ test.if(posix)(
     await t.act("open", ["https://shop.example.com/login"]);
     const profile = t.chromes[0]?.profile ?? "";
     // Signed in without "remember me": a session cookie. Chrome saved its tabs meanwhile too.
-    mkdirSync(path.join(profile, "Default", "Sessions"), { recursive: true });
+    saveTabs(profile, ["https://shop.example.com/cart", "https://shop.example.com/orders"]);
     writeFileSync(
       path.join(profile, "Default", "cookies.json"),
       JSON.stringify([{ name: "shop_session", session: true }, { name: "shop_prefs" }]),
-    );
-    writeFileSync(
-      path.join(profile, "Default", "Sessions", "tabs.json"),
-      JSON.stringify(["https://shop.example.com/cart", "https://shop.example.com/orders"]),
     );
     now += 61_000;
     await t.manager.sweep();
@@ -4459,8 +4824,7 @@ test.if(posix)(
       chromes.started[0]?.close();
       await Bun.sleep(20);
       const profile = chromes.started[0]?.profile ?? "";
-      mkdirSync(path.join(profile, "Default", "Sessions"), { recursive: true });
-      writeFileSync(path.join(profile, "Default", "Sessions", "tabs.json"), JSON.stringify(["https://pile.example/"]));
+      saveTabs(profile, ["https://pile.example/"]);
 
       boot = "boot-b";
       await t.act("open", ["https://shop.example.com/cart"]);

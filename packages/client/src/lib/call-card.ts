@@ -1,6 +1,9 @@
 import type { TFunction } from "i18next";
 import {
+  type AgentCallMark,
+  type CallAiCode,
   type CallMeetingCard,
+  type CallMissedLine,
   type CallParticipantKind,
   type CallRecapCard,
   type CallRecapItem,
@@ -54,6 +57,27 @@ function itemOf(v: unknown, i: number): CallRecapItem | null {
   };
 }
 
+const AI_CODES: readonly CallAiCode[] = [
+  "no_ai",
+  "limit",
+  "budget",
+  "not_yours",
+  "getting_ready",
+  "offline",
+  "failing",
+];
+
+/** `CallRecapCard.ai`, checked like the rest. */
+export function recapAiOf(v: unknown): Pick<CallRecapCard, "ai"> {
+  if (!isObj(v)) return {};
+  const code = AI_CODES.find((c) => c === v.code);
+  const agentId = str(v.agentId);
+  if (!code || !agentId) return {};
+  const reason = str(v.reason) as NonNullable<CallRecapCard["ai"]>["reason"] | null;
+  const resetsAt = str(v.resetsAt);
+  return { ai: { agentId, code, ...(reason ? { reason } : {}), ...(resetsAt ? { resetsAt } : {}) } };
+}
+
 export function callRecapOf(meta: unknown): CallRecapCard | null {
   if (!isObj(meta) || !isObj(meta.callRecap)) return null;
   const c = meta.callRecap;
@@ -86,6 +110,7 @@ export function callRecapOf(meta: unknown): CallRecapCard | null {
     }),
     words: typeof c.words === "number" ? c.words : 0,
     state: RECAP_STATES.find((st) => st === c.state) ?? "posted",
+    ...recapAiOf(c.ai),
     recordings: list(c.recordings).flatMap((r) => {
       if (!isObj(r)) return [];
       const recordingId = str(r.recordingId);
@@ -94,8 +119,77 @@ export function callRecapOf(meta: unknown): CallRecapCard | null {
       return [{ recordingId, messageId, artifactId: str(r.artifactId), durationMs: num(r.durationMs) }];
     }),
     ...(c.outside === true ? { outside: true } : {}),
+    outsiders: list(c.outsiders).flatMap((p) => {
+      const name = isObj(p) && str(p.name);
+      return name ? [{ name }] : [];
+    }),
   };
 }
+
+/** A missed call's line from its message's `meta.callMissed`, checked like the recap (null when broken). */
+export function callMissedOf(meta: unknown): CallMissedLine | null {
+  const line = isObj(meta) && isObj(meta.callMissed) ? meta.callMissed : null;
+  const from = ownerOf(line?.from);
+  if (!line || !from) return null;
+  const to = ownerOf(line.to);
+  const how = line.how === "missed" || line.how === "declined" || line.how === "answered" ? line.how : null;
+  const reason = str(line.reason);
+  const words = str(line.words);
+  return {
+    from,
+    ...(to ? { to } : {}),
+    ...(how ? { how } : {}),
+    ...(reason ? { reason } : {}),
+    ...(words ? { words } : {}),
+  };
+}
+
+/** The call an agent's own message was left for, missed or declined; null for any other message. */
+export function agentMissedOf(m: { author: { type: string }; meta?: unknown }): CallMissedLine | null {
+  const line = m.author.type === "agent" ? callMissedOf(m.meta) : null;
+  return line?.from.kind === "agent" ? line : null;
+}
+
+const AGENT_CALL_SAID = {
+  missed: "chat.body.call_missed",
+  declined: "call.missed.declined",
+  answered: "chat.body.call_answered",
+} as const;
+
+/** The line over that message, or alone (`answered`): how the call ended, and why the agent called. */
+export function agentMissedText(t: TFunction, line: CallMissedLine): string {
+  const said = t(AGENT_CALL_SAID[line.how ?? "missed"]);
+  return line.reason ? t("call.missed.why", { said, reason: line.reason }) : said;
+}
+
+/** The mark of a call an agent placed (`meta.agentCall`), checked like the rest. */
+export function agentCallMarkOf(meta: unknown): AgentCallMark | null {
+  const mark = isObj(meta) && isObj(meta.agentCall) ? meta.agentCall : null;
+  const callId = str(mark?.callId);
+  const personId = str(mark?.personId);
+  const reason = str(mark?.reason);
+  return callId && personId ? { callId, personId, ...(reason ? { reason } : {}), closed: mark?.closed === true } : null;
+}
+
+/** What "Don't call me for this" acts on: the call, when it is me an agent called. A server from before marks none. */
+export function agentCallOf(meta: unknown, me: string | null): AgentCallMark | null {
+  const mark = agentCallMarkOf(meta);
+  return mark && mark.personId === me ? mark : null;
+}
+
+/** What a missed call's line says to this person, and the way to call: the caller reads its other side. */
+export const missedCallWords = (line: CallMissedLine, me: string | null) =>
+  line.from.kind === "person" && line.from.id === me
+    ? ({ said: "call.missed.noAnswer", call: "call.ended.again" } as const)
+    : ({ said: "chat.body.call_missed", call: "call.missed.callBack" } as const);
+
+/** Everyone a recap names: the workspace's own, then the people its meeting showed that nobody recognised. */
+export const recapPeople = (
+  card: Pick<CallRecapCard, "participants" | "outsiders">,
+): { kind: CallParticipantKind; id: string | null; name: string }[] => [
+  ...card.participants,
+  ...(card.outsiders ?? []).map(({ name }) => ({ kind: "person" as const, id: null, name })),
+];
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const RECORDING_CARD_STATES: readonly CallRecordingCard["state"][] = ["processing", "ready", "failed"];
@@ -164,11 +258,6 @@ export function callMeetingOf(meta: unknown): CallMeetingCard | null {
     state,
     reason: MEETING_REASONS.find((r) => r === c.reason) ?? null,
     shown: shownId && isObj(shown) ? { kind: shown.kind === "file" ? "file" : "screen", id: shownId } : null,
-    asks: (Array.isArray(c.asks) ? c.asks : []).flatMap((a) => {
-      const id = isObj(a) && str(a.id);
-      const text = isObj(a) && str(a.text);
-      return id && text ? [{ id, text, at: str(a.at) ?? startedAt }] : [];
-    }),
     startedAt,
     stateAt: str(c.stateAt) ?? startedAt,
     joinedAt: str(c.joinedAt),
@@ -318,9 +407,13 @@ const RECAP_STATES: readonly CallRecapState[] = ["writing", "posted", "tasks_mad
 /** Past this after its call ended, a card still writing lost its job (its worker stopped): it reads as failed. */
 export const RECAP_WRITING_MAX_MS = 10 * 60_000;
 
-/** A card's state as it shows: one still writing long after its call is failed, never a loader forever. */
+/**
+ * A card's state as it shows: one still writing long after its call is failed, never a loader forever, and so is one
+ * that waits for an agent's AI (`ai`), until it is written after all.
+ */
 export function recapStateOf(card: CallRecapCard, now = Date.now()): CallRecapState {
-  return card.state === "writing" && now - Date.parse(card.endedAt) > RECAP_WRITING_MAX_MS ? "failed" : card.state;
+  const stopped = card.ai !== undefined || now - Date.parse(card.endedAt) > RECAP_WRITING_MAX_MS;
+  return card.state === "writing" && stopped ? "failed" : card.state;
 }
 
 /** Whether "Make tasks" can still be pressed: once, and only with items to make. */
@@ -355,18 +448,16 @@ export function transcriptShown<T extends Pick<CallTranscriptItem, "text" | "mar
   });
 }
 
+/** Two lines of one speaker: an outside meeting is one speaker for all its people, told apart by the name it showed. */
+export const sameSpeaker = (a: Pick<CallTranscriptItem, "speaker" | "name">, b: typeof a) =>
+  a.speaker === b.speaker && a.name === b.name;
+
 /** The transcript's lines with one speaker's turns run together, in time order. */
 export function transcriptTurns(items: readonly CallTranscriptItem[]): CallTranscriptItem[] {
   const out: CallTranscriptItem[] = [];
   for (const item of [...items].sort((a, b) => a.startMs - b.startMs)) {
     const last = out[out.length - 1];
-    if (
-      last &&
-      !isHandMark(last) &&
-      !isHandMark(item) &&
-      last.speaker === item.speaker &&
-      item.startMs - last.endMs < 2000
-    ) {
+    if (last && !isHandMark(last) && !isHandMark(item) && sameSpeaker(last, item) && item.startMs - last.endMs < 2000) {
       out[out.length - 1] = { ...last, endMs: item.endMs, text: `${last.text} ${item.text}` };
     } else out.push({ ...item });
   }
@@ -377,14 +468,14 @@ export function transcriptTurns(items: readonly CallTranscriptItem[]): CallTrans
 const plainCell = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 
 /** A transcript's turn as both apps hold it. */
-type Turn = Pick<CallTranscriptItem, "speaker" | "startMs" | "text">;
+type Turn = Pick<CallTranscriptItem, "speaker" | "startMs" | "text" | "name">;
 
 /**
  * A call's transcript to keep (the recap's Transcript tab, "Download text"): its title, then one line a turn,
- * "[1:05] Ada: words". `nameOf`: a speaker identity's name.
+ * "[1:05] Ada: words". `nameOf`: who said a line.
  */
-export function transcriptText(title: string, turns: readonly Turn[], nameOf: (speaker: string) => string) {
-  const lines = turns.map((t) => `[${taskClock(t.startMs)}] ${nameOf(t.speaker) || "?"}: ${t.text}`);
+export function transcriptText(title: string, turns: readonly Turn[], nameOf: (turn: Turn) => string) {
+  const lines = turns.map((t) => `[${taskClock(t.startMs)}] ${nameOf(t) || "?"}: ${t.text}`);
   return [title, "", ...lines, ""].join("\n");
 }
 
@@ -392,11 +483,11 @@ export function transcriptText(title: string, turns: readonly Turn[], nameOf: (s
 export function transcriptCsv(
   header: [time: string, speaker: string, words: string],
   turns: readonly Turn[],
-  nameOf: (speaker: string) => string,
+  nameOf: (turn: Turn) => string,
 ) {
   return toCsv(
     header,
-    turns.map((t) => [taskClock(t.startMs), plainCell(nameOf(t.speaker)), plainCell(t.text)]),
+    turns.map((t) => [taskClock(t.startMs), plainCell(nameOf(t)), plainCell(t.text)]),
   );
 }
 

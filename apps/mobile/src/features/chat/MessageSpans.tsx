@@ -8,7 +8,6 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   Linking,
-  Pressable,
   Text as RNText,
   ScrollView,
   type StyleProp,
@@ -19,11 +18,13 @@ import {
 import { ScrollView as GestureScrollView } from "react-native-gesture-handler";
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { serverUrl } from "@/lib/server";
-import { type ChipLine, Text, useTheme } from "@/ui";
+import { type ChipLine, InlineMark, Pressable, Text, type TextVariant, useTheme } from "@/ui";
 import { router } from "@/ui/navigation";
 import { withAlpha } from "@/ui/palette";
+import { SPACE } from "@/ui/rhythm";
 import { os, variantStyle } from "@/ui/Text";
 import { weightOn, weights } from "@/ui/type-scale";
+import { SessionMention, useMentionedSession } from "../coding/session/SessionMention";
 import { ownLinkHref } from "../links/app-links";
 import { openLink } from "../links/open-link";
 import { useColors } from "../shared/hooks";
@@ -34,12 +35,14 @@ import { FileRefText } from "./FileRefText";
 import { IdRefText } from "./IdRefText";
 import { keepColumns, keptColumns } from "./kept-sizes";
 import { LinkPillText, SitePillText } from "./LinkPillText";
+import { LinkWords } from "./LinkWords";
 import {
   agentsByHandleIn,
   type Block,
   CHAT_TEXT_MAX_SCALE,
   chatCellOf,
   chatCodeOf,
+  type Emphasis,
   fitTableColumns,
   type Inline,
   mentionTintIn,
@@ -47,13 +50,10 @@ import {
   tableKey,
   tableResolvesLate,
 } from "./logic";
-import { useKeptWidth, useLayoutKey, useRowLook } from "./look";
+import { useChipLine, useKeptWidth, useLayoutKey, useRowLook } from "./look";
 import { MessageRefText } from "./MessageRefText";
 import { useRowDirectory, useRowMyHandle } from "./row-data";
 import { useRowEnv } from "./row-env";
-
-/** A cited site's icon before its words: the size of a site pill's (`SitePillText`), under the words' capitals. */
-const CITED_ICON = 14;
 
 /**
  * Inline marks of a message (bold, italic, `code`, links, a message's or a file's link as its pill, an internal id as
@@ -73,8 +73,8 @@ export function Spans({
   everyone?: boolean;
   /** Over a solid bubble: a mention's and every pill's color and plate in place of their own. */
   ink?: string | undefined;
-  /** The line these words stand in, for a chip in them (`InlineChip`); a conversation's words when not given. */
-  line?: ChipLine | undefined;
+  /** The line their `Text` sets: a chip or a mark in them is placed by it. */
+  line: ChipLine | TextVariant;
 }) {
   const c = useColors();
   // In a conversation, the size of code in its card (`chatCodeOf`), so inline and fenced code agree at every step.
@@ -87,14 +87,10 @@ export function Spans({
         const key = `${i}-${s.kind}`;
         switch (s.kind) {
           case "bold":
-            return (
-              <RNText key={key} style={styles.bold}>
-                {s.text}
-              </RNText>
-            );
           case "italic":
+          case "boldItalic":
             return (
-              <RNText key={key} style={styles.italic}>
+              <RNText key={key} style={emphasis[s.kind]}>
                 {s.text}
               </RNText>
             );
@@ -102,7 +98,7 @@ export function Spans({
             return (
               // Keep the narrow padding with the code. A breakable thin space paints an empty strip
               // at the end of the previous line when the first word wraps on iOS.
-              <RNText key={key} style={[styles.inlineCode, codeSize, code]}>
+              <RNText key={key} style={[s.mark && emphasis[s.mark], styles.inlineCode, codeSize, code]}>
                 {`\u202f${s.text}\u202f`}
               </RNText>
             );
@@ -111,50 +107,46 @@ export function Spans({
             const message = parseMessageLink(s.href, [serverUrl()]);
             if (message) return <MessageRefText key={key} link={message} line={line} ink={ink} />;
             const file = parseFileLink(s.href, [serverUrl()]);
-            if (file) return <FileRefText key={key} link={file} ink={ink} />;
+            if (file) return <FileRefText key={key} link={file} line={line} ink={ink} />;
             // An address as written, whatever way: the words of a link written with its own stay.
             const bare = s.text === s.href;
             const pill = bare ? linkPill(s.href) : null;
-            if (pill) return <LinkPillText key={key} href={s.href} pill={pill} ink={ink} />;
+            if (pill) return <LinkPillText key={key} href={s.href} pill={pill} line={line} ink={ink} />;
             // A page of this server opens its screen here; any other site the in-app browser's sheet. A press on a
             // link wins over the row's long press.
             const own = ownLinkHref(s.href, serverUrl());
             // Any other site written bare: its icon and a few words, as a known service's pill.
             const site = bare && !own ? sitePill(s.href) : null;
-            if (site) return <SitePillText key={key} href={s.href} pill={site} ink={ink} />;
+            if (site) return <SitePillText key={key} href={s.href} pill={site} line={line} ink={ink} />;
             // A link with its own words to another site (a source an answer cites): the site's icon before them, so
             // where it leads shows without reading the address.
             const cited = own ? null : linkSite(s.href);
             return (
-              <RNText
+              <LinkWords
                 key={key}
-                accessibilityRole="link"
+                // Its words alone: the mark's joiner is text too.
+                accessibilityLabel={cited ? s.text : undefined}
                 onPress={() => (own ? router.push(own as never) : openLink(s.href))}
                 style={[styles.link, { textDecorationColor: ink ?? c.faint }]}
               >
-                {cited ? (
-                  <View style={styles.cited}>
-                    <SiteIcon host={cited} size={CITED_ICON} />
-                  </View>
-                ) : null}
-                {s.text}
-              </RNText>
+                {cited ? <CitedIcon host={cited} line={line} ink={ink} /> : null}
+                {s.words ? <Spans inline={s.words} ink={ink} line={line} /> : s.text}
+              </LinkWords>
             );
           }
           case "phone":
             // A tap calls it (the system asks first); the row's long press keeps its sheet, "Copiar texto" in it.
             return (
-              <RNText
+              <LinkWords
                 key={key}
-                accessibilityRole="link"
                 onPress={() => void Linking.openURL(s.tel).catch(() => undefined)}
                 style={[styles.link, { textDecorationColor: ink ?? c.faint }]}
               >
                 {s.text}
-              </RNText>
+              </LinkWords>
             );
           case "channel":
-            return <ChannelRefText key={key} name={s.name} text={s.text} refs={channelRefs} ink={ink} />;
+            return <NamedText key={key} name={s.name} text={s.text} refs={channelRefs} line={line} ink={ink} />;
           case "id": {
             const shown = (
               <RNText key={key} style={s.code ? [styles.inlineCode, code] : undefined}>
@@ -171,6 +163,37 @@ export function Spans({
             return s.text;
         }
       })}
+    </>
+  );
+}
+
+/** A cited site's icon before its words. */
+function CitedIcon({ host, line, ink }: { host: string; line: ChipLine | TextVariant; ink: string | undefined }) {
+  return (
+    <InlineMark line={useChipLine(line)} room={SPACE[1]}>
+      {(size) => <SiteIcon host={host} size={size} ink={ink} />}
+    </InlineMark>
+  );
+}
+
+/** `#name`: the coding session the message named so (`SessionMention`), else a channel's (`ChannelRefText`). */
+function NamedText({
+  line,
+  ...ref
+}: {
+  name: string;
+  text: string;
+  refs: Record<string, string> | undefined;
+  line: ChipLine | TextVariant;
+  ink: string | undefined;
+}) {
+  const session = useMentionedSession(ref.name, ref.refs);
+  if (!session) return <ChannelRefText {...ref} />;
+  const rest = ref.text.slice(1 + session.name.length);
+  return (
+    <>
+      <SessionMention mention={session.mention} readOnly={session.readOnly} line={line} ink={ref.ink} />
+      {rest ? <RNText>{rest}</RNText> : null}
     </>
   );
 }
@@ -363,14 +386,16 @@ export function Table({
   const words = (inline: Inline[], col: number, head: boolean) => {
     const site = head || kinds[col] !== "link" ? null : siteCellOf(inline);
     if (site) return <SiteCell site={site} style={textStyle(col, false)} />;
+    const variant = head ? "label" : "subhead";
+    const cell = sized && chatCellOf(variantStyle(variant), sized);
     return (
       <Text
-        variant={head ? "label" : "subhead"}
+        variant={variant}
         tone={head || kinds[col] === "index" ? "faint" : "ink"}
         style={[textStyle(col, head), names(col, head) && styles.bold]}
         maxFontSizeMultiplier={sized ? CHAT_TEXT_MAX_SCALE : undefined}
       >
-        <Spans inline={inline} />
+        <Spans inline={inline} line={cell ? { ...cell, cap: CHAT_TEXT_MAX_SCALE } : variant} />
       </Text>
     );
   };
@@ -583,8 +608,11 @@ const styles = StyleSheet.create({
   bold: { fontWeight: weightOn(os, weights.semibold) },
   italic: { fontStyle: "italic" },
   link: { textDecorationLine: "underline" },
-  // A text's inline view stands on the line's baseline: brought down to sit on the capitals' middle, its room after
-  // it in its own box (a space there would be underlined with the words).
-  cited: { paddingRight: 4, transform: [{ translateY: 2 }] },
   inlineCode: { fontFamily: MONO, fontSize: 15 },
 });
+
+const emphasis: Record<Emphasis, StyleProp<TextStyle>> = {
+  bold: styles.bold,
+  italic: styles.italic,
+  boldItalic: [styles.bold, styles.italic],
+};

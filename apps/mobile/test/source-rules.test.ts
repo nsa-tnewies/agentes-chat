@@ -47,8 +47,13 @@ test("a field that takes a secret hides what is typed in it", () => {
     "features/connectors/PluginFlow.tsx",
     "features/connectors/RequestHeaders.tsx",
     "features/vault/VaultConnectScreen.tsx",
+    "ui/SecretInput.tsx",
     "ui/auth/PasswordField.tsx",
   ]);
+  // Its field of several lines, which the system never hides, draws no words of its own.
+  expect(read("apps/mobile/src/ui/SecretInput.tsx")).toMatch(
+    /multiline[^>]*styles\.unseen[\s\S]*unseen: \{ color: "transparent"/,
+  );
 });
 
 test("every field a person types in has a name a screen reader says", () => {
@@ -115,6 +120,16 @@ test("the iPhone's widgets are loaded by the iPhone's files alone: Android has n
   });
   expect(loads.length).toBeGreaterThan(0);
   expect(loaders).toEqual([]);
+});
+
+test("what makes room for the keyboard knows where it stands: a call's bar moves every page down", () => {
+  const blind = [...sources].flatMap(([path, code]) =>
+    jsxTags(code, "KeyboardAvoidingView")
+      .filter(({ props }) => !/\bautomaticOffset(?!=)/.test(props))
+      .map(() => path.replace("apps/mobile/src/", "")),
+  );
+  // Its own window, over the bar.
+  expect(blind).toEqual(["features/devices/PhoneLive.tsx"]);
 });
 
 test("no face draws itself again on each frame: only a routine's pixels do, a few times a second", () => {

@@ -696,7 +696,7 @@ export async function draftSkill(
     throw new ForbiddenError("Only who manages agents adds team skills");
   const words = input.words.trim();
   if (!words) throw new ValidationError("Say how the task is done.", "skill.draft_empty");
-  if (looksLikeSecret(words))
+  if (looksLikeSecret(`${words}\n${input.change ?? ""}`))
     throw new ValidationError("This looks like a credential, so it can't go in a skill.", "skill.secret");
   const agentIds = await activeAgents(deps.db, orgId, input.agentIds ?? []);
   const apps = await teamApps(deps.db, orgId);
@@ -1109,7 +1109,7 @@ export async function setAgentLearnsSkills(db: Database, actorId: string, orgId:
     .where(and(eq(agents.id, agentId), eq(agents.orgId, orgId), isNull(agents.deletedAt)));
   if (!agent) throw new NotFoundError("Agent not found");
   if (!editsAgent(agent, actorId, membership))
-    throw new ForbiddenError("Only who can edit the agent changes how it learns");
+    throw new ForbiddenError("Only who can edit the agent changes how the agent learns");
   await db.update(agents).set({ learnsSkills: on, updatedAt: new Date() }).where(eq(agents.id, agentId));
   await recordAudit(db, {
     orgId,

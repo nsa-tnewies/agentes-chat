@@ -11,6 +11,7 @@ import {
 import { eq, schema } from "@agenteschat/db";
 import type { ToolImage } from "@agenteschat/providers";
 import { getAgentCached } from "./agents";
+import { fileHitsForAgent } from "./artifacts";
 import { recordAudit } from "./audit";
 import { kickRoomQueue } from "./computer-queue";
 import { getContextItems, personMayRead } from "./context/items";
@@ -52,17 +53,17 @@ import {
 import { missionBrain } from "./missions-engine";
 import { resumeRunsWaitingForMachine } from "./run-resume";
 import { type RunToolTokenCheck, verifyRunToolToken } from "./run-tool-tokens";
-import { bridgeToolsFor, invokeToolForRun } from "./run-tools";
+import { bridgeToolsFor, finishToolForRun, invokeToolForRun } from "./run-tools";
 import { addRunStep } from "./runs";
 import { SANDBOX_FILES_SCOPE, SANDBOX_SCOPE } from "./sandbox";
-import { agentSearchChannels, searchVisible } from "./search";
+import { agentSearchChannels, openHits, searchVisible } from "./search";
 import { standingRefusal } from "./standing";
 import { maskSecrets } from "./tool-detail";
 import { createToolGateway, type ToolGateway } from "./tools/gateway";
 import { approvalsLevelOf } from "./tools/run-policy";
 import { toBrainSchema } from "./tools/schema-compat";
 import { grantedScopeKeys, grantKey } from "./tools/scopes";
-import type { ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
+import type { LeftCommand, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
 import { createUpload, failUpload, uploadedFile, waitForUpload } from "./uploads";
 import { wikiHitsForAgent } from "./wiki";
 
@@ -389,11 +390,20 @@ const TASK_CODES: Record<string, string> = {
  * Gateway with the identity of its token (ADR 0032), or of the task it
  * names for runners without tokens.
  */
+export function handleMissionMcpCall(deps: HookDeps, machineId: string, frame: McpCallFrame): Promise<McpOutcome>;
+/** The end of one whose process is gone, from the command it left (`finishToolForRun`); null: it can't be told. */
+export function handleMissionMcpCall(
+  deps: HookDeps,
+  machineId: string,
+  frame: McpCallFrame,
+  left: LeftCommand,
+): Promise<McpOutcome | null>;
 export async function handleMissionMcpCall(
   deps: HookDeps,
   machineId: string,
   frame: McpCallFrame,
-): Promise<McpOutcome> {
+  left?: LeftCommand,
+): Promise<McpOutcome | null> {
   const who = await identityOf(deps, machineId, frame);
   if (!who.ok) {
     // Never reaches the gateway, so nothing else records it: the run's trace shows its calls were refused.
@@ -410,13 +420,13 @@ export async function handleMissionMcpCall(
   const held = await standingRefusal(deps.db, id.orgId, id.agentId);
   if (held) return refuse(held.code, held.message);
   const tools = gatewayOf(deps, id);
+  const scope = { db: deps.db, pubsub: deps.pubsub, tools };
+  const call = { id: frame.callId, name: frame.tool, input: frame.args };
   try {
-    const out = await invokeToolForRun(
-      { db: deps.db, pubsub: deps.pubsub, tools },
-      id,
-      { id: frame.callId, name: frame.tool, input: frame.args },
-      who.run,
-    );
+    const out = left
+      ? await finishToolForRun(scope, id, call, left, who.run)
+      : await invokeToolForRun(scope, id, call, who.run);
+    if (!out) return null;
     if (!out.result.isError) {
       // What people wrote meanwhile rides on the result: a turn that can't take messages live reads them now.
       const heard = id.taskId ? null : await readAtToolBoundary(deps, id.runId).catch(() => null);
@@ -570,15 +580,23 @@ async function run(
     case "get_context": {
       if (!deps.search) return "Search is not available on this server.";
       const visible = await agentSearchChannels(deps.db, mission.orgId, mission.agentId, mission.channelId);
-      const found = await wikiHitsForAgent(
-        deps.db,
-        { type: "agent", agentId: mission.agentId, requestedByUserId: mission.ownerId, channelId: mission.channelId },
-        await searchVisible(deps.search, {
-          orgId: mission.orgId,
-          text: str(args.query).slice(0, 500),
-          visibleChannelIds: visible,
-          limit: 6,
-        }),
+      const { search } = deps;
+      const actor = {
+        type: "agent" as const,
+        agentId: mission.agentId,
+        requestedByUserId: mission.ownerId,
+        channelId: mission.channelId,
+      };
+      const found = await openHits(
+        6,
+        (limit) =>
+          searchVisible(search, {
+            orgId: mission.orgId,
+            text: str(args.query).slice(0, 500),
+            visibleChannelIds: visible,
+            limit,
+          }),
+        async (hits) => fileHitsForAgent(deps.db, mission, await wikiHitsForAgent(deps.db, actor, hits)),
       );
       const items = new Map(
         (
@@ -689,6 +707,7 @@ async function markWaiting(deps: MissionDeps, taskId: string, what: "decision" |
 export function createMissionHooks(deps: HookDeps): MachineMissionHooks {
   return {
     mcp: (machineId, frame) => handleMissionMcpCall(deps, machineId, frame),
+    mcpLeft: (machineId, frame, left) => handleMissionMcpCall(deps, machineId, frame, left),
     mcpList: (machineId, frame) => handleMissionMcpList(deps, machineId, frame),
     queue: (machineId) => startQueuedMissionTasks(deps, machineId),
     online: async (machineId) => {

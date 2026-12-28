@@ -188,21 +188,71 @@ describe("a skill proposed in the chat", () => {
     const state = await openCard([skill("p-skill", { ...leftOut(), applicable: true })]);
     const b = bubble("Corrijo a skill relatorios?");
     expect(b.textContent).not.toContain("Não aplicado");
+    expect(b.textContent).not.toContain("Proposto depois de ler conteúdo de fora.");
     expect(
       within(b)
         .getAllByRole("button")
         .map((x) => x.textContent),
-    ).toEqual(["Fazer a mudança", "Descartar", "Ver a mudança"]);
+    ).toEqual(["Fazer a mudança", "Agora não", "Ver a mudança"]);
     await click(within(b).getByRole("button", { name: "Fazer a mudança" }));
     await settle(4);
     expect(state.calls.filter((c) => c.method === "proposals.accept").map((c) => c.args[1])).toEqual(["p-skill"]);
     expect(said()).toEqual(["Corrigi a skill relatorios"]);
   });
 
-  test("not made, and the viewer doesn't want it: Descartar refuses it, so it stops waiting on them", async () => {
+  test("proposed after reading outside content: the card warns the owner in one line, inline and docked", async () => {
+    const outside = skill("p-skill", {
+      askedAt: new Date().toISOString(),
+      applicable: true,
+      whyCode: "outside",
+      why: "Proposed after reading outside content.",
+    });
+    await openCard([outside]);
+    const b = bubble("Corrijo a skill relatorios?");
+    expect(words(b)).toBe("Conferir os totais.");
+    const note = within(b).getByText("Proposto depois de ler conteúdo de fora.");
+    expect(note.getAttribute("data-tone")).toBe("waiting");
+    const icon = note.querySelector("svg");
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.getAttribute("aria-label")).toBeNull();
+    cleanup();
+    await openCard([outside], undefined, { prefs: { dockRequests: true }, seed: noApprovals });
+    const card = screen().getByRole("group", { name: "Corrijo a skill relatorios?" });
+    expect(card.closest(".rq-dock")).not.toBeNull();
+    expect(within(card).getByText("Proposto depois de ler conteúdo de fora.").getAttribute("data-tone")).toBe(
+      "waiting",
+    );
+    cleanup();
+    await openCard([skill("p-skill", { whyCode: "outside", why: "Proposed after reading outside content." })]);
+    expect(
+      within(bubble("Propus corrigir a skill relatorios"))
+        .getByText("Proposto depois de ler conteúdo de fora.")
+        .getAttribute("data-tone"),
+    ).toBe("waiting");
+    cleanup();
+    for (const decidedPatch of [
+      reviewed({ whyCode: "outside", why: "Proposed after reading outside content." }),
+      { ...leftOut(), whyCode: "outside" as const, why: "Proposed after reading outside content." },
+      {
+        ...reviewed(),
+        status: "undone" as const,
+        undoable: false,
+        undoneBy: { userId: "u-walter", name: "Walter" },
+        undoneAt: new Date().toISOString(),
+        whyCode: "outside" as const,
+        why: "Proposed after reading outside content.",
+      },
+    ]) {
+      await openCard([skill("p-skill", decidedPatch)]);
+      expect(screen().getByText("Proposto depois de ler conteúdo de fora.").getAttribute("data-tone")).toBeNull();
+      cleanup();
+    }
+  });
+
+  test("not made, and the viewer doesn't want it: Agora não refuses it, so it stops waiting on them", async () => {
     const state = await openCard([skill("p-skill", { ...leftOut(), applicable: true })]);
     const b = bubble("Corrijo a skill relatorios?");
-    await click(within(b).getByRole("button", { name: "Descartar" }));
+    await click(within(b).getByRole("button", { name: "Agora não" }));
     await settle(4);
     expect(state.calls.filter((c) => c.method === "proposals.refuse").map((c) => c.args[1])).toEqual(["p-skill"]);
     expect(state.calls.filter((c) => c.method === "proposals.accept")).toEqual([]);

@@ -35,7 +35,7 @@ import {
   scopeOomPolicy,
   systemdBooted,
 } from "./service";
-import { joinShared, SHARED_BIN_ENV, SHARED_LINK, SHARED_ROOT, type SharedSpec } from "./shared-folder";
+import { joinShared, SHARED_BIN_ENV, SHARED_LINK, SHARED_ROOT, type SystemShared } from "./shared-folder";
 
 /**
  * System mode: every agent works as its own OS user, `ag-<first 8 of its id>`,
@@ -470,7 +470,7 @@ export class AgentUsers {
       run?: RunCommand;
       etc?: string;
       /** The computer's shared folder (ADR 0115), which every agent's user joins. */
-      shared?: Required<SharedSpec>;
+      shared?: SystemShared;
       log?: (line: string) => void;
     },
   ) {}
@@ -1391,6 +1391,12 @@ export class AccountUsers {
   carry(user: AccountUser, from: string, to: string) {
     const id = [`--reuid=${user.uid}`, `--regid=${user.gid}`, "--clear-groups", "--"];
     this.run(SETPRIV, [...id, "/bin/sh", "-c", CARRY_SESSION, "sh", path.dirname(to), from, to]);
+  }
+
+  /** A transcript Claude Code refused to resume, renamed beside itself (kept), as the sign-in's user. */
+  setAside(user: AccountUser, file: string) {
+    const id = [`--reuid=${user.uid}`, `--regid=${user.gid}`, "--clear-groups", "--"];
+    this.run(SETPRIV, [...id, "/bin/mv", "-f", "--", file, `${file}.refused`]);
   }
 
   /** The agent's CLIs on every sign-in stop (`stopAccountScopes`); nothing runs where there are no sign-ins. */

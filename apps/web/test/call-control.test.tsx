@@ -78,9 +78,9 @@ class ScreenSocket extends Emitter {
   close() {
     this.readyState = 3;
   }
-  drop(code: number) {
+  drop(code: number, reason = "") {
     this.readyState = 3;
-    this.emit("close", { code, reason: "" });
+    this.emit("close", { code, reason });
   }
 }
 
@@ -114,19 +114,24 @@ async function inCall({
   older = false,
   handoff,
   agent = ADA_ID,
+  sharing = true,
+  refused = false,
 }: {
   desktop?: Partial<DesktopStatus>;
   by?: string | null;
   older?: boolean;
   handoff?: BrowserHandoff;
   agent?: string;
+  sharing?: boolean;
+  /** The server refuses this person the agent's screen. */
+  refused?: boolean;
 } = {}) {
   const state = withRightHand(seedState());
   const eng = state.channels.find((c) => c.id === ENG_ID);
   if (eng) eng.voice = true;
   const ada = { kind: "agent" as const, id: agent, state: "in" as const, voice: "on" as const };
   state.voiceCalls = fakeVoiceCalls({
-    room: { screens: [`a:${agent}`] },
+    room: { screens: sharing ? [`a:${agent}`] : [] },
     live: [
       {
         id: "call-eng",
@@ -147,6 +152,7 @@ async function inCall({
   const fake = fakeBrowserOf.get(api);
   if (!fake) throw new Error("no fake browser");
   fake.desktops.set(agent, desktop);
+  if (refused) fake.forbidden.add(agent);
   if (handoff) fake.handoffs.set(handoff.id, handoff);
   const screens: ScreenSocket[] = [];
   const realtime = fakeSockets();
@@ -162,13 +168,13 @@ async function inCall({
   await connected();
   const socket = realtime.sockets.find((s) => s.url.includes("/api/ws")) ?? realtime.last();
   await act(async () => socket.open());
-  /** The call's row as the server sends it once control changed hands. */
-  const controlledBy = async (id: string | null) => {
+  /** The call's row as the server sends it once it changed for the agent. */
+  const changed = async (patch: { controlledBy?: string | null; screenOn?: boolean }) => {
     const call = state.voiceCalls?.live[0];
     if (!call) throw new Error("no call");
     const next = {
       ...call,
-      participants: call.participants.map((p) => (p.kind === "agent" ? { ...p, controlledBy: id } : p)),
+      participants: call.participants.map((p) => (p.kind === "agent" ? { ...p, ...patch } : p)),
     };
     state.voiceCalls?.live.splice(0, 1, next);
     await act(async () =>
@@ -180,6 +186,8 @@ async function inCall({
     );
     await settle(6);
   };
+  const controlledBy = (id: string | null) => changed({ controlledBy: id });
+  const shares = (screenOn: boolean) => changed({ screenOn });
   const points = async (at: object) => {
     await act(async () =>
       socket.push({
@@ -195,7 +203,7 @@ async function inCall({
       socket.push({ type: "event", scope: "user", event: { type: "agent.desktop.pointer", agentId: agent, pointer } }),
     );
   };
-  return { ...r, api, state, fake, screens, controlledBy, points, agentPoints };
+  return { ...r, api, state, fake, screens, controlledBy, shares, points, agentPoints };
 }
 
 const click = async (el: Element) => {
@@ -205,7 +213,7 @@ const click = async (el: Element) => {
 const rfb = () => FakeRfb.all.at(-1) as FakeRfb;
 const connected = async () => {
   await settle(6);
-  await act(async () => void rfb().emit("connect"));
+  await act(async () => void FakeRfb.all.at(-1)?.emit("connect"));
   await settle(4);
 };
 const tile = (within = "main.call-page", agent = ADA_ID) => {
@@ -265,6 +273,36 @@ describe("control of an agent's computer in a call", () => {
     expect(t.screens.at(-1)?.url).toContain("preview=1&mode=watch");
     expect(tile().textContent).not.toContain(SHARED);
     expect(offers("Assumir o controle")).toBe(true);
+  });
+
+  test("zoomed in, taking control shows it whole and gives every press and wheel to the computer; watched, it zooms", async () => {
+    const t = await inCall();
+    await connected();
+    const zoomed = () => tile().querySelector<HTMLElement>(".call-zoom__view")?.style.transform;
+    const zoom = async () => {
+      const picture = within(tile()).getByRole("group", { name: "Ada, Compartilhando a tela" });
+      await act(async () => void fireEvent.doubleClick(picture));
+      await settle(2);
+    };
+    await zoom();
+    expect(zoomed()).toContain("scale(2)");
+    const streams = t.screens.length;
+    await zoom();
+    await zoom();
+    // The picture moves in its box, never opened again for it.
+    expect(t.screens).toHaveLength(streams);
+    await click(button("Assumir o controle") as HTMLElement);
+    await t.controlledBy(ME);
+    await connected();
+    expect(zoomed()).toBe("");
+    expect(tile().querySelector(".call-zoom__stage, .call-zoom__bar")).toBeNull();
+    // In someone else's hands it is watched, so it zooms.
+    await click(button("Devolver") as HTMLElement);
+    await t.controlledBy(null);
+    await t.controlledBy(JOAO);
+    await connected();
+    await zoom();
+    expect(zoomed()).toContain("scale(2)");
   });
 
   test("handed back with the agent's pointer over it, the screen keeps its shape: the face on its tag is no screen", async () => {
@@ -376,14 +414,15 @@ describe("control of an agent's computer in a call", () => {
     expect(rfb().viewOnly).toBe(false);
   });
 
-  test("someone else in control: their name on the mark, their arrow where they point, a ring at each click, no button", async () => {
+  test("someone else in control: their name on the mark, their arrow where they point, a ring at each click", async () => {
     const t = await inCall({
       by: JOAO,
       desktop: { ...LIVE, controlShared: true },
       handoff: held(JOAO, "call-eng"),
     });
-    expect(tile().querySelector("[data-control]")?.textContent).toBe("João no controle");
-    expect(offers("Assumir o controle")).toBe(false);
+    expect(tile().querySelector(".ac-call-tile__control")?.textContent).toBe("João no controle");
+    // Their face beside it, all that is left of the mark on a small tile.
+    expect(tile().querySelector("[data-control] > .ac-avatar")).not.toBeNull();
     expect(offers("Devolver")).toBe(false);
     expect(rfb().viewOnly).toBe(true);
     expect(tile().querySelector(".lf-cur")).toBeNull();
@@ -398,6 +437,52 @@ describe("control of an agent's computer in a call", () => {
     expect(offers("Assumir o controle")).toBe(true);
   });
 
+  test("in someone else's hands from this call, whoever may control it takes it over; whoever may not only sees who has it", async () => {
+    const held_ = { by: JOAO, handoff: held(JOAO, "call-eng") };
+    const t = await inCall({ ...held_, desktop: { ...LIVE, controlShared: true } });
+    await click(button("Assumir o controle") as HTMLElement);
+    expect(calls(t, "browser.takeover")).toEqual([[ORG_ID, ADA_ID, "desktop", "call-eng", `from ${JOAO}`]]);
+    await t.controlledBy(ME);
+    await connected();
+    expect(rfb().viewOnly).toBe(false);
+    expect(offers("Devolver")).toBe(true);
+    for (const desktop of [{ ...LIVE, controlShared: true, canControl: false }, LIVE]) {
+      cleanup();
+      FakeRfb.all = [];
+      await inCall({ ...held_, desktop });
+      expect(tile().querySelector(".ac-call-tile__control")?.textContent).toBe("João no controle");
+      expect(offers("Assumir o controle")).toBe(false);
+    }
+  });
+
+  test("taken over from me, I read who has it now; handed back by me, I read nothing", async () => {
+    const said = () => document.body.textContent?.includes("João agora controla o computador de Ada");
+    const t = await taken();
+    await t.controlledBy(null);
+    await t.controlledBy(JOAO);
+    expect(said()).toBe(false);
+    await t.controlledBy(ME);
+    await t.controlledBy(JOAO);
+    expect(said()).toBe(true);
+  });
+
+  test("anyone in the call takes an agent's screen off it from the tile's menu, whatever its computer does; no such entry with none shown", async () => {
+    const menu = async () => {
+      await act(async () => void fireEvent.contextMenu(tile(), { clientX: 40, clientY: 60 }));
+      await settle(4);
+      return screen().queryByRole("menuitem", { name: "Parar de compartilhar a tela de Ada" });
+    };
+    // No picture has come from it, and this person may not control it.
+    const t = await inCall({ desktop: { ...LIVE, canControl: false, available: false, reason: "offline" } });
+    await click((await menu()) as HTMLElement);
+    expect(calls(t, "calls.stopAgentScreen")).toEqual([["call-eng", ADA_ID]]);
+    cleanup();
+    FakeRfb.all = [];
+    await inCall({ sharing: false });
+    expect(await menu()).toBeNull();
+    expect(screen().queryByRole("menuitem", { name: "Desligar a câmera de Ada" })).not.toBeNull();
+  });
+
   test("no button for who may not control it, nor on a server whose calls share no control", async () => {
     await inCall({ desktop: { ...LIVE, canControl: false } });
     expect(offers("Assumir o controle")).toBe(false);
@@ -407,6 +492,54 @@ describe("control of an agent's computer in a call", () => {
     expect(tile().hasAttribute("data-sharing")).toBe(true);
     expect(offers("Assumir o controle")).toBe(false);
   });
+
+  test("a screen I see only through the call: asked again as the call says it is shared, watched with nothing to take, and the agent's face back at its end", async () => {
+    const THROUGH: Partial<DesktopStatus> = {
+      ...LIVE,
+      canControl: false,
+      controlRefusal: "not_allowed",
+      viaCall: true,
+    };
+    const t = await inCall({ refused: true });
+    // The app asked a moment before the share was written: the face, and no error.
+    expect(t.screens).toHaveLength(0);
+    expect(tile().hasAttribute("data-sharing")).toBe(false);
+    t.fake.forbidden.delete(ADA_ID);
+    t.fake.desktops.set(ADA_ID, THROUGH);
+    await t.shares(true);
+    await connected();
+    expect(t.screens.at(-1)?.url).toContain("preview=1&mode=watch");
+    expect(tile().hasAttribute("data-sharing")).toBe(true);
+    expect(tile().hasAttribute("data-main")).toBe(true);
+    expect(offers("Assumir o controle")).toBe(false);
+    await act(async () => void fireEvent.contextMenu(tile(), { clientX: 40, clientY: 60 }));
+    await settle(4);
+    expect(screen().queryByRole("menuitem", { name: "Assumir o controle" })).toBeNull();
+    await act(async () => void fireEvent.keyDown(document.body, { key: "Escape" }));
+    // The server closes it as the grant ends (here for the agent's confidential work): the face, with no error.
+    t.fake.desktops.set(ADA_ID, { ...THROUGH, available: false, reason: "busy_elsewhere", running: false });
+    await act(async () => t.screens.at(-1)?.drop(4403, "not_shown"));
+    await settle(8);
+    expect(tile().hasAttribute("data-sharing")).toBe(false);
+    expect(document.querySelector("[role=alert]")).toBeNull();
+  });
+
+  test("a screen as many watch as it takes: the agent's face, no error, and the tile tries again until there is a place", async () => {
+    const t = await inCall({ desktop: { ...LIVE, canControl: false, controlRefusal: "not_allowed", viaCall: true } });
+    expect(tile().hasAttribute("data-sharing")).toBe(true);
+    for (const reason of ["preview_yield", "too_many_streams"]) {
+      const opened = t.screens.length;
+      await act(async () => t.screens.at(-1)?.drop(4429, reason));
+      await settle(4);
+      expect(tile().hasAttribute("data-sharing")).toBe(false);
+      expect(tile().textContent).not.toContain("Abrindo a tela");
+      expect(document.querySelector("[role=alert]")).toBeNull();
+      await act(async () => new Promise((r) => setTimeout(r, 2300)));
+      expect(t.screens.length).toBe(opened + 1);
+    }
+    await connected();
+    expect(tile().hasAttribute("data-sharing")).toBe(true);
+  }, 15_000);
 
   test("a refusal says why, and the tile goes on watching", async () => {
     const t = await inCall();
@@ -425,7 +558,7 @@ describe("control of an agent's computer in a call", () => {
     await click(away as HTMLElement);
     await connected();
     const mini = () => tile(".call-mini");
-    expect(mini().querySelector("[data-control]")?.textContent).toBe("Você está no controle");
+    expect(mini().querySelector(".ac-call-tile__control")?.textContent).toBe("Você está no controle");
     expect(t.screens.at(-1)?.url).toContain("mode=watch");
     expect(rfb().viewOnly).toBe(true);
     expect(within(mini()).queryAllByRole("button")).toHaveLength(0);

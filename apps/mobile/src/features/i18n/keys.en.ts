@@ -6,6 +6,27 @@ export const featureKeysEn = {
     failed: "That didn't work. Try again.",
     send: "Send",
   },
+  /** What the person sends where agents are goes to AI companies (ADR 0346): asked once, before the first thing sent. */
+  aiSharing: {
+    title: "Allow sending to AI?",
+    text: "For agents to answer, what you send where they are, your name and the conversation around it go to AI companies.",
+    who: "See who receives it and how they use it",
+    /** The yes, which also sends what was waiting. */
+    allowSend: "Allow and send",
+    /** The yes where nothing waits to be sent (a call, a file to edit). */
+    allow: "Allow",
+    notNow: "Not now",
+    /** Over the message field, after a no. */
+    held: "Not sent. AI isn't allowed yet.",
+    review: "Review",
+    /** Over a file opened to edit. */
+    viewOnly: "Agents read this file. To edit it here, allow sending to AI.",
+    /** The switch in the account's settings. */
+    allowed: "Allow sending to AI",
+    allowedNote:
+      "Without it, you can't send messages where there are agents. What was already sent can't be taken back.",
+    whoGets: "Who receives it",
+  },
   categories: {
     up: "Move up",
     down: "Move down",
@@ -112,14 +133,16 @@ export const featureKeysEn = {
     search: "Search",
     withCount: "{{label}}, {{count}}",
   },
-  /** The iPhone's bottom toolbar (iOS 26 on): the button whose menu opens the places, each in a sheet. */
-  dock: {
-    goTo: "Go to",
-    /**
-     * The button's name for VoiceOver with what waits on you ("Go to, 3 waiting for you"): `label` is goTo, `waiting`
-     * the count in words (mission.waitingYou). The separator is the language's own, as in tabs.withCount.
-     */
-    goToWaiting: "{{label}}, {{waiting}}",
+  /** The menu under Conversas: the workspaces, the places of the one open and you. */
+  menu: {
+    /** Read aloud with what opens it: the workspace's name over the list. */
+    title: "Menu",
+    close: "Close menu",
+    /** The row that unfolds the rest of the places. */
+    more: "More",
+    /** Under the workspaces, when there are more than it lists. */
+    allWorkspaces: "See all",
+    unreadElsewhere: "Unread in other workspaces",
   },
   home: {
     greeting: {
@@ -142,12 +165,12 @@ export const featureKeysEn = {
     cancelAheadTitle: "Cancel this scheduled action?",
     cancelAheadText: "It won't run at its time. To do it later, approve it again when the agent asks.",
     asksYou: "asks for your approval",
-    refuse: "Decline",
+    refuse: "Refuse",
     approve: "Approve",
     hold: "Hold to approve",
-    refuseTitle: "Decline the request",
+    refuseTitle: "Refuse the request",
     /** The system alert from the card's "Decline": the reason is optional. */
-    refuseAsk: "Decline the request?",
+    refuseAsk: "Refuse the request?",
     /** On a high-risk request's top line, after its kind: it acts outside the workspace. */
     leaves: "goes outside the company",
     /** The same in a personal workspace (ADR 0159): one person's, not a company's. */
@@ -189,11 +212,11 @@ export const featureKeysEn = {
     approvedSubF: "{{name}} is on it.",
     approvedSubM: "{{name}} is on it.",
     approvedAhead: "It runs by itself {{when}}, without asking again.",
-    refused: "Declined",
+    refused: "Refused",
     refusedSubF: "{{name}} will remember next time.",
     refusedSubM: "{{name}} will remember next time.",
-    alwaysUndoF: "To undo it, open her profile, in Always approved.",
-    alwaysUndoM: "To undo it, open his profile, in Always approved.",
+    alwaysUndoF: "To undo it, go to Always approved on their profile.",
+    alwaysUndoM: "To undo it, go to Always approved on their profile.",
     via: "Through",
     answers: "Answers “{{subject}}”",
     answersFrom: "Answers “{{subject}}”, from {{from}}",
@@ -205,7 +228,7 @@ export const featureKeysEn = {
     notFound: "This request no longer exists or you can't see it.",
     status: {
       approved: "Already approved.",
-      refused: "Already declined.",
+      refused: "Already refused.",
       expired: "Expired without an answer.",
       canceled: "The agent canceled the request.",
       scheduled: "Approved. The action runs by itself {{when}}.",
@@ -221,6 +244,8 @@ export const featureKeysEn = {
     },
     /** Conversas' strip of the person's Favoritos (the web sidebar's, ADR 0260), under Início's widgets. */
     favorites: "Favorites",
+    /** The home's widgets before there is one: the row that adds it. */
+    firstWidget: "Add your first widget",
     /** Conversas' one list: every chat by its latest activity, with no grouping. */
     recent: "Recent",
     /**
@@ -239,6 +264,8 @@ export const featureKeysEn = {
     seeAll: "See all chats",
     /** On a large screen (the iPhone Duo open), where the open chat stands beside the list while there is none yet. */
     splitEmpty: "Your chats open here.",
+    /** A row whose field still holds words I typed and didn't send, before them. */
+    draft: "Draft:",
     wait: {
       verb: {
         approval: "needs your ok",
@@ -281,11 +308,31 @@ export const featureKeysEn = {
     channelPlaceholderPersonal: "Name, e.g. travel",
     createChannelPersonal: "Create group conversation",
     waitIn: "in {{where}}",
-    /** A conversation's row swiped left: the pane beside Pin, short so the word fits the pane. */
-    swipe: { mute: "Mute", unmute: "Unmute" },
+    /** A conversation's row swiped left: what each round key under it does, in a word that fits below it. */
+    swipe: {
+      mute: "Mute",
+      unmute: "Unmute",
+      /** One word both ways: the star, or the star crossed out, says which. */
+      favorite: "Favorite",
+      read: "Read",
+      unread: "Unread",
+      /** An archived agent back to work, a done notice back in the inbox: the key's one short word (10 letters). */
+      restore: "Restore",
+    },
+    /** Read aloud after the name of a channel you muted (the crossed speaker beside it). */
+    mutedMark: "muted",
+    /** Over the list: which of the chats show, and what it says when none is left. */
+    filter: {
+      label: "Which chats to show",
+      all: "All",
+      unread: "Unread",
+      waiting: "Waiting",
+      noUnread: "You're all caught up",
+      noWaiting: "Nothing is waiting on you",
+    },
     first: {
       title: "Start with your first agent",
-      subtitle: "Give it a name and say what it does. It shows up here, as a chat.",
+      subtitle: "Give them a name and say what they do. They show up here, as a chat.",
       example: {
         support: {
           title: "Answer customers",
@@ -319,11 +366,11 @@ export const featureKeysEn = {
     people: "People",
     search: "Person or agent",
     create: "Create",
-    routineHint: "An agent does it on its own, on schedule",
+    routineHint: "An agent does it on their own, on a schedule",
     wikiPage: "Wiki page",
     inviteHint: "By email or link",
     agent: {
-      question: "What will it do?",
+      question: "What will this agent do?",
     },
   },
   /** Recording a voice message in the composer (the shared `voice.*` strings hold the rest). */
@@ -414,16 +461,12 @@ export const featureKeysEn = {
     headerAgent: "{{who}}. Open the profile",
     headerChannel: "{{who}}. Options",
     headerMembers: "{{who}}. See who is here",
-    inPortrait: "In the picture",
-    otherParticipants: "Other participants ({{count}})",
-    seeParticipants: "See all participants ({{count}})",
     switchHint: "Hold to switch conversations",
     switchTitle: "Switch conversation",
     switchSearch: "Search conversations",
     switchAgents: "Agents",
     switchChannels: "Channels",
     switchPeople: "People",
-    switchNone: "No conversation with that name.",
     switchWorking: "working",
     join: "Join the channel",
     sending: "Sending…",
@@ -434,7 +477,7 @@ export const featureKeysEn = {
     steer: {
       waiting: "{{name}} reads it at the next pause",
       /** Sent to an agent waiting for its computer: it has no pause, it reads it once it gets the computer. */
-      computer: "{{name}} reads it when it gets the computer",
+      computer: "{{name}} reads it when they get the computer",
       now: "{{name}} stopped to read it",
       delivered: "{{name}} got it",
       held: "{{name}} reads it after your decision",
@@ -569,12 +612,12 @@ export const featureKeysEn = {
         },
         writing: {
           how: "What you write best",
-          task: "Improve a text of mine",
+          task: "Improve something I wrote",
           routine: "Your week in writing",
         },
         product: {
           how: "How you set priorities",
-          task: "What's late in the tasks",
+          task: "Overdue tasks",
           routine: "The plan, every Monday",
         },
         sales: {
@@ -616,12 +659,12 @@ export const featureKeysEn = {
         },
         writing: {
           how: "What kind of writing do you do best?",
-          task: "Review a text of mine and tell me what to improve",
+          task: "Review something I wrote and tell me what to improve",
           routine: "Every Friday, tell me what you wrote this week",
         },
         product: {
           how: "How do you set priorities?",
-          task: "List what's late in the tasks",
+          task: "List the overdue tasks",
           routine: "Every Monday, send me the plan for the week",
         },
         sales: {
@@ -732,13 +775,13 @@ export const featureKeysEn = {
     followHint: "Let me know when someone replies",
     close: "Close",
     closeHint: "Resolved. It opens again if someone replies",
-    reopen: "Open again",
+    reopen: "Reopen",
     archive: "Archive",
-    archiveHint: "Leaves the lists and search",
+    archiveHint: "Hides it from lists and search",
     done: {
       close: "Thread closed",
       closeSub: "It opens again if someone replies.",
-      reopen: "Thread open again",
+      reopen: "Thread reopened",
       archive: "Archived",
       paused: "Mission paused",
       resumed: "Mission resumed",
@@ -833,7 +876,7 @@ export const featureKeysEn = {
       waiting: "Waiting for you",
     },
     review: {
-      ready: "Ready for you to see",
+      ready: "Ready for your review",
       approve: "Approve",
       askChanges: "Ask for changes",
       whatChange: "What should change?",
@@ -845,7 +888,7 @@ export const featureKeysEn = {
       approvedSubF: "{{name}} moves on to the next item.",
       approvedSubM: "{{name}} moves on to the next item.",
       approved: "You approved: {{title}}",
-      changes: "Changes asked: {{title}}",
+      changes: "Changes requested: {{title}}",
     },
     decision: {
       title: "Decision",
@@ -904,16 +947,18 @@ export const featureKeysEn = {
     missing: "This agent no longer exists.",
     saved: "Changes saved",
     /** Under the instructions, for who can't edit them: neither its owner, who manages it, nor its "Who can edit". */
-    adminsOnly: "Only whoever can edit this agent changes its role and instructions. Its name, only admins.",
+    adminsOnly:
+      "Only people who can edit this agent can change the agent's role and instructions. Only admins can change the name.",
     discardTitle: "Discard your changes?",
     discardText: "What you changed hasn't been saved yet.",
     discard: "Discard",
     keepEditing: "Keep editing",
   },
   newAgent: {
-    planHint: "Or connect your AI plan: {{name}} then thinks with it, without spending the key.",
-    planHint_female: "Or connect your AI plan: {{name}} then thinks with it, without spending the key.",
-    partly: "The agent was created, but part of what its role brings didn't go through. Adjust it on its profile.",
+    planHint: "Or connect your AI plan: {{name}} then thinks with it instead of the key.",
+    planHint_female: "Or connect your AI plan: {{name}} then thinks with it instead of the key.",
+    partly:
+      "The agent was created, but part of what the role brings didn't go through. Adjust it on the agent's profile.",
     import: {
       where: {
         openbotrun:
@@ -950,7 +995,7 @@ export const featureKeysEn = {
     owner: "owner: {{name}}",
     cantTalk: "This agent doesn't work with you.",
     now: "Now",
-    does: "What it does",
+    does: "What they do",
     canUse: "Can use",
     month: "This month",
     ofMonthBudget: "of this month's budget",
@@ -1095,9 +1140,11 @@ export const featureKeysEn = {
       /** An agent's model left its plan's list (`plan_model_dropped`): `runs` the model it uses now. */
       plan_model_dropped_one: "{{model}} left {{plan}}. {{names}} is using {{runs}} for now",
       plan_model_dropped_other: "{{model}} left {{plan}}. {{names}} is using {{runs}} for now",
+      /** A plan almost at its weekly or monthly limit (`plan_near_limit`). */
+      plan_near_limit: "{{plan}} used {{percent}}% of its limit",
       /** Someone else's plan left the agent (`audience_narrowed`): its owner's own plan answers only them. */
-      audience_narrowed_one: "Only you can talk to {{names}} now: someone else's plan left it",
-      audience_narrowed_other: "Only you can talk to {{names}} now: someone else's plan left them",
+      audience_narrowed_one: "Only you can talk to {{names}} now: they no longer use someone else's plan",
+      audience_narrowed_other: "Only you can talk to {{names}} now: they no longer use someone else's plan",
       computer_disk_full_one: "A computer's disk is almost full",
       computer_disk_full_other: "A computer's disk is almost full",
       computer_no_chrome_one: "A computer needs Google Chrome. Get it at google.com/chrome",
@@ -1108,6 +1155,8 @@ export const featureKeysEn = {
       computer_back_other: "A computer is back",
       app_created_one: "An AI app created things for you",
       app_created_other: "An AI app created things for you",
+      /** A notification this version of the app has no words for, with nobody behind it. */
+      unknown: "Update the app to see this notification",
     },
     markRead: "Mark as read",
     markUnread: "Mark as unread",
@@ -1133,7 +1182,6 @@ export const featureKeysEn = {
     filter: {
       all: "All",
     },
-    nothing: "Nothing for “{{q}}”.",
     /** Over the recent conversations and the results: the filters in words, each starting its operator. */
     filters: "Filters",
     filterWord: {
@@ -1175,6 +1223,7 @@ export const featureKeysEn = {
     placeholder: "Search settings",
     workspace: "Workspace settings",
     words: {
+      email: "address, domain, inbox, mail",
       status: "away, busy, presence, online",
       account: "name, photo, email, time zone, password, handle",
       deleteAccount: "delete, remove, close account",
@@ -1219,13 +1268,15 @@ export const featureKeysEn = {
     top: "At the top",
     field: "{{name}}'s field",
     fieldHint: "To talk to {{name}} under the title",
+    /** Under Favorites, whose switch says where they stand: on their strip, or (off) leading the list. */
+    favoritesHint: "On a strip of faces, not at the top of the list",
     parts: "What shows",
     reset: "Back to default",
     /** What VoiceOver says a row's handle does. */
     move: "Move {{name}}",
     /** A part's header, held: the menu's first action, and the toast after it (with Undo). */
     hide: "Hide from Chats",
-    hidden: "{{name}} is off Chats",
+    hidden: "{{name}} is hidden from Chats",
     /** What a screen reader says the hold on a part's header does. */
     options: "{{name}} options",
   },
@@ -1277,10 +1328,10 @@ export const featureKeysEn = {
     off: "Off",
     notificationsPhone: "Notifications on this phone",
     /** Conversa, under "When opening a conversation": what the last-read choice shows. */
-    chatOpenAtHelp: "Where you stopped, a “New” line marks what came after.",
+    chatOpenAtHelp: "A “New” line marks where you left off.",
     notificationsOnHint: "They also arrive in the browser and the desktop app, if they're on there.",
     notificationsOffHint: "Turn them on to get notifications here. The kinds below apply to all your devices.",
-    notificationsKindsHint: "Activity keeps everything. This applies to this workspace, on all your devices.",
+    notificationsKindsHint: "Inbox keeps everything. This applies to this workspace, on all your devices.",
     /** The switch for the agents' Live Activity (the iPhone's Dynamic Island and Lock Screen, ADR 0210). */
     liveActivity: "Agents in the Dynamic Island",
     liveActivityHint:
@@ -1374,7 +1425,6 @@ export const featureKeysEn = {
       useOrg: "Use the workspace's time zone",
       suggested: "Suggested",
       all: "All",
-      none: "No time zone by that name",
     },
   },
   delete: {
@@ -1480,7 +1530,6 @@ export const featureKeysEn = {
     viewList: "List",
     viewBoard: "Board",
     search: "Search tasks",
-    noMatch: "No task by that name.",
     /** The list's sections, in order. */
     list: {
       mine: "For you",
@@ -1489,6 +1538,8 @@ export const featureKeysEn = {
       todo: "To do",
       doneToday: "Done today",
     },
+    /** A section over the list and the board: tasks with unread messages that neither shows below. */
+    unreadElsewhere: "Unread, not shown below",
     filters: "Filter tasks",
     section: {
       todo: "To do",
@@ -1541,7 +1592,7 @@ export const featureKeysEn = {
       canceled: "#{{number}} canceled",
       /** The system alert before cancelling a task from its menu. */
       cancelTitle: "Cancel task #{{number}}?",
-      cancelText: "It leaves the open tasks. You can reopen it later.",
+      cancelText: "It's removed from open tasks. You can reopen it later.",
     },
     nobody: "Nobody",
     you: "You",
@@ -1596,7 +1647,6 @@ export const featureKeysEn = {
     all: "All",
     recent: "Just learned",
     mostUsed: "Most used",
-    noMatch: "No memory with that.",
     gone: "This memory no longer exists.",
     of: "{{name}}'s memory",
     uses_one: "Used {{count}} time",
@@ -1686,55 +1736,60 @@ export const featureKeysEn = {
     /** An agent's proposed time among the day's rows, under its title. */
     proposalBy: "{{name}}'s proposal",
     proposalBy_female: "{{name}}'s proposal",
+    /** Who a proposal is with, under where it is held: people and agents. */
+    withNames: "With {{names}}",
     /** A proposal's answer that makes it an event and sends the invitations. */
     confirm: "Confirm",
-    /** A task due that day, in the time's column. */
-    due: "due",
-    /** An all-day event, in the time's column. */
+    /** A day's heading in the schedule, before its weekday. */
+    tomorrow: "Tomorrow",
+    /** A quiet button over today's rows: shows what is already over today. */
+    earlier: "Earlier today",
+    /** A line of two facts: "Google Meet, 45 min", "Today, 2:00 PM to 2:45 PM". */
+    line: "{{what}}, {{more}}",
+    /** What an event is, when it names no place. `call`: a call (a noun) in a channel this person can't see. */
+    event: "Event",
+    call: "Call",
+    /** Where a call is held: `place` is a channel ("#launch"), `name` who a direct conversation is with. */
+    callIn: "Call in {{place}}",
+    callWith: "Call with {{name}}",
+    /** A task due that day, under its title. */
+    taskDue: "Task due",
+    /** After "Event" or its place, for one that takes the whole day. */
     allDay: "all day",
-    /** An event on now, under its title: until when it lasts. */
-    until: "until {{time}}",
+    /** On an event's page, under its call: who is in it now ("Walter and Maya are in"). */
+    areIn_one: "{{names}} is in",
+    areIn_other: "{{names}} are in",
+    /** A switch: the workspace's coordinator (Lodi) goes to this outside meeting by itself when it starts. */
+    lodiJoins: "{{name}} joins",
+    /** The event form's row that picks the channel to hold a call in, and that list's title. */
+    callInChannel: "Call in a channel",
     /** A day with nothing on it. */
     nothingThatDay: "Nothing planned.",
-    /** Over the next thing planned, under a day with nothing. */
-    after: "Later",
-    /** The handle under the month: folds it into its week, or opens it again. */
-    showWeek: "Show only the week",
-    showMonth: "Show the month",
-    /** An event's page: its rows. */
-    day: "Day",
-    time: "Time",
     repeats: "Repeats",
     /** Over the reader's answer to an event they're invited to: Going / Not going. */
     going: "Are you going?",
-    participantsCount: "Participants · {{count}}",
-    /** An event's times on its page: "2:00 PM to 3:00 PM". */
+    /** An event's times: "2:00 PM to 3:00 PM". */
     timeRange: "{{from}} to {{to}}",
-    /** An event over several days, on its page. */
+    /** Its days when it takes several: "Thu, Dec 4 to Sat, Dec 6". */
     dayRange: "{{from}} to {{to}}",
     /** An invited person who hasn't answered yet. */
     noAnswer: "No answer yet",
-    /** An agent among an event's participants: what it does with it. */
-    agentPrepares: "Prepares a summary before it starts",
     /** The task an event belongs to. */
     task: "Task",
     /** The conversation an event was made in. */
     conversation: "Conversation",
-    deleteEvent: "Delete event",
     deleteAsk: "Delete this event?",
     /** New event: when it starts and ends, each with its day and its hour. */
     starts: "Starts",
     ends: "Ends",
-    /** The repeat row's value for an event that happens once. */
-    noRepeat: "Doesn't repeat",
     /** The participants' last row: opens the picker of people and agents. */
     addPeople: "Add a person or agent",
   },
   // Código (ADR 0215; the rest of its words are the web's, `codeSessions.*`).
   coding: {
     /** A new session when no agent can code yet: what to do, over the way to the agents. */
-    noAgentTitle: "No agent codes yet",
-    noAgentText: "In an agent's settings, give it a computer and a coding app, or let it run code there.",
+    noAgentTitle: "No agent writes code yet",
+    noAgentText: "In an agent's settings, give them a computer and a coding app, or let them run code there.",
     /** The system alerts before taking someone out of a code session, or leaving it. */
     removeTitle: "Take {{name}} out of the session?",
     removeText: "They stop seeing the session and its conversation. To bring them back, type @ and their name in it.",
@@ -1755,7 +1810,7 @@ export const featureKeysEn = {
     waiting: "Waiting on you",
     /** Where the branch stands before its next git step (the line over the composer, the Git view's button). */
     next: {
-      pr: "Branch sent, no pull request yet",
+      pr: "Branch pushed, no pull request yet",
     },
     /** A session's terminal (the web's words are `codeTerminal.*`): the row of keys a phone keyboard lacks. */
     terminal: {
@@ -1822,9 +1877,23 @@ export const featureKeysEn = {
       question: "waits for your answer",
       mission: "waits for your review",
     },
+    /**
+     * The start of a row's line when something there waits on you, before the thing itself: "Needs your OK: merge PR
+     * #131". In an agent's own chat its name is the row's; in a channel or a thread the line says who asks.
+     */
+    waitLead: {
+      approval: "Needs your OK:",
+      question: "Asks:",
+      mission: "Needs your review:",
+    },
+    waitLeadBy: {
+      approval: "{{name}} needs your OK:",
+      question: "{{name}} asks:",
+      mission: "{{name}} needs your review:",
+    },
     doingLabel: "working: {{what}}",
     first: {
-      subtitle: "It shows up here, as a chat.",
+      subtitle: "The agent shows up here, as a chat.",
       create: "Create my first agent",
       examples: "Or start with one of these",
     },
@@ -1864,8 +1933,8 @@ export const featureKeysEn = {
     owner: "Owner: {{name}}",
     ownerYou: "Owner: you",
     did: {
-      title: "What he did for you",
-      title_female: "What she did for you",
+      title: "What they did for you",
+      title_female: "What they did for you",
       month_one: "{{count}} this month",
       month_other: "{{count}} this month",
       seeAll: "See all",
@@ -1883,7 +1952,7 @@ export const featureKeysEn = {
       },
       waitingOnYou: "Waiting for you",
       youApproved: "You approved",
-      youRefused: "You declined",
+      youRefused: "You refused",
       action: {
         issueCreated: "Opened task #{{number}}",
         issueUpdated: "Changed task #{{number}}",
@@ -1899,8 +1968,8 @@ export const featureKeysEn = {
       },
     },
     knows: {
-      title: "What he knows about you",
-      title_female: "What she knows about you",
+      title: "What they know about you",
+      title_female: "What they know about you",
       /** For who may edit: a tap corrects, a swipe forgets (the system's list gesture). */
       footSwipe: "Tap to correct. Swipe to forget.",
       forgetTitle: "Forget this?",
@@ -1935,8 +2004,8 @@ export const featureKeysEn = {
     },
     thinks: "Thinks with",
     uses: {
-      title: "What he can use",
-      title_female: "What she can use",
+      title: "What they can use",
+      title_female: "What they can use",
       level: { read: "Read", write: "Read and write", some: "Partly" },
       area: {
         context: "Memory",
@@ -2003,8 +2072,8 @@ export const featureKeysEn = {
       done_one: "{{count}} agent switched computers",
       done_other: "{{count}} agents switched computers",
       none: "Nobody switched computers",
-      resumed_one: "{{count}} task already went on",
-      resumed_other: "{{count}} tasks already went on",
+      resumed_one: "{{count}} task already resumed",
+      resumed_other: "{{count}} tasks already resumed",
       still_one: "{{count}} task waits for {{computer}}",
       still_other: "{{count}} tasks wait for {{computer}}",
       skipped_one: "{{count}} agent couldn't switch",
@@ -2024,7 +2093,7 @@ export const featureKeysEn = {
       backSome: "The computer is back",
       backBody: "Going on with what was waiting.",
       moved: "Switched computers",
-      movedBody: "What was waiting for {{computer}} goes on on the new computer.",
+      movedBody: "What was waiting for {{computer}} continues on the new computer.",
     },
     titleCloud: "{{computer}} isn't answering",
     a11yCloud: "Computer not answering",
@@ -2189,7 +2258,7 @@ export const featureKeysEn = {
     },
     page: {
       belongs: "Belongs to the workspace",
-      belongsHint: "It stays when its owner leaves the workspace, and Only me then reads as everyone.",
+      belongsHint: "It stays when its owner leaves the workspace, and Only me then means everyone.",
       phones: "Phones",
       ownerReads: "Its owner can read the code, files and builds your agent puts here.",
       followsHost: "An iPhone follows its Mac's rule.",
@@ -2200,7 +2269,7 @@ export const featureKeysEn = {
       /** The system alert before stopping who uses the phone now. */
       stopTitle: "Stop {{name}} on {{device}}?",
       stopText: "What runs on it stops now. You can ask again later.",
-      stopped: "{{device}} is back from {{name}}",
+      stopped: "{{name}} stopped using {{device}}",
       forget: "Forget this phone",
       forgetTitle: "Forget {{name}}?",
       forgetText: "It comes back if {{host}} sees it again.",
@@ -2212,9 +2281,9 @@ export const featureKeysEn = {
       header: "Asking to join",
       title: "{{name}} wants to join {{org}}",
       allow: "Let it join",
-      deny: "Deny",
+      deny: "Refuse",
       joined: "{{name}} joined",
-      denied: "{{name}} was denied",
+      denied: "{{name}} was refused",
     },
     connect: {
       title: "Connect a device",
@@ -2314,7 +2383,7 @@ export const featureKeysEn = {
         "This iPhone runs iOS {{version}}, and agents need iOS 17 or newer. Update it if it can, or use a newer iPhone.",
       /** The command stays as is in every language. */
       xcodeOld:
-        "This iPhone runs iOS {{version}}, newer than Xcode on {{host}} knows. Install Xcode {{major}} there, then run xcrun devicectl manage ddis update in Terminal.",
+        "This iPhone runs iOS {{version}}, newer than Xcode on {{host}} supports. Install Xcode {{major}} there, then run xcrun devicectl manage ddis update in Terminal.",
       /** Xcode's names (Signing & Capabilities) stay in English. */
       teamMissing:
         "Xcode is signed in but shows no team yet. In Xcode, make any iOS app, pick your team under Signing & Capabilities and run it on this iPhone once.",
@@ -2338,7 +2407,7 @@ export const featureKeysEn = {
       /** Under Developer Mode, on the iPhone itself. */
       devMode: {
         /** It restarted to turn the mode on, and its Mac doesn't see it again yet. */
-        restarting: "{{host}} doesn't see this iPhone again yet after its restart. Keep it plugged in.",
+        restarting: "{{host}} doesn't see this iPhone yet after its restart. Keep it plugged in.",
         /** Back from the restart with the mode still off: iOS shows its alert once unlocked. */
         back: "Tap Turn On in the alert on this iPhone and enter your passcode.",
         /** A button: the Mac looks at this iPhone again now. */
@@ -2373,7 +2442,7 @@ export const featureKeysEn = {
       cli_request: "{{names}} asks you to install {{tool}} on your {{device}}",
       folder_request: "{{names}} asks for the folder {{path}} on your {{device}}",
       /** Once, for a computer paired before agents could use a person's internet (ADR 0237). */
-      internet_shared: "Agents now open websites through the internet of {{device}}",
+      internet_shared: "Agents now open websites through {{device}}'s internet connection",
       allowOnce: "Allow once",
       always: "Always allow {{name}}",
       no: "No",
@@ -2404,8 +2473,6 @@ export const featureKeysEn = {
     connected: "Connected",
     /** A category's shelf: its whole list, on a screen of its own. */
     seeAll: "See all",
-    noResults: "No app by that name. Try its address.",
-    soon: "Soon",
     adminsOnly: "Only an admin of {{org}} connects apps. Ask one of them.",
     /** In a personal workspace (ADR 0159): its owner and whoever helps run it, never "an admin of Personal". */
     adminsOnlyPersonal: "Only whoever runs this workspace connects apps. Ask them.",
@@ -2451,7 +2518,6 @@ export const featureKeysEn = {
       /** Where the service connects. */
       address: "Address",
     },
-    fromAgent: "Connect an app",
     /** GitHub with the agentes.chat app (ADR 0156): the app first, an account as the other way. */
     githubApp: {
       /** The server's owner makes the app on the web (GitHub's manifest flow needs the browser's session). */
@@ -2485,9 +2551,9 @@ export const featureKeysEn = {
     // Entering through an invitation, what the shared words say another way on a phone (ADR 0090).
     /** Asking through a link: three screens (the e-mail, its code, you), each counted over its title. */
     ask: {
-      called: "{{name}} called you to {{org}}.",
+      called: "{{name}} invited you to {{org}}.",
       calledNoName: "This is {{org}}'s invitation.",
-      youTitle: "Only you are missing.",
+      youTitle: "All that's missing is you.",
       emailConfirmed: "Email confirmed",
       haveAccount: "I have an account",
       notePlaceholder: "A note for whoever approves (optional)",
@@ -2495,7 +2561,7 @@ export const featureKeysEn = {
     join: {
       skip: "Skip",
       /** Waiting, said as it happens: open, the app lets you in by itself; closed, the e-mail does. */
-      waitLeadOpen: "With the app open, you're in by yourself once they approve. Closed, we'll tell you by email.",
+      waitLeadOpen: "Keep the app open and you're in as soon as they approve. If it's closed, we'll tell you by email.",
     },
   },
   joinRequests: {
@@ -2571,9 +2637,9 @@ export const featureKeysEn = {
     appsOn_one: "{{apps}} connected",
     appsOn_other: "{{apps}} connected",
     appsLater: "Apps can come later",
-    sleeping: "Asleep until the plan",
-    sleepingLine: "An agentes.chat plan is all it needs to start.",
-    sleepingLine_female: "An agentes.chat plan is all it needs to start.",
+    sleeping: "Asleep until there's a plan",
+    sleepingLine: "An agentes.chat plan is all they need to start.",
+    sleepingLine_female: "An agentes.chat plan is all they need to start.",
     wakes: "When the plan turns on, {{name}} wakes up and I'll tell you here.",
     wakes_female: "When the plan turns on, {{name}} wakes up and I'll tell you here.",
   },
@@ -2593,8 +2659,8 @@ export const featureKeysEn = {
     taskNoAi: "{{name}} has no AI yet: the task waits until one is connected.",
     connect: "Connect an AI",
     moveHere: "Move it here",
-    audience: "Who he answers",
-    audience_female: "Who she answers",
+    audience: "Who they answer",
+    audience_female: "Who they answer",
     another: "Another AI",
     /** "Who uses X?" until the AI's name is in. */
     whoUses: "Who uses this AI?",
@@ -2715,7 +2781,6 @@ export const featureKeysEn = {
     down: "Move {{name}} down",
     orderChanged: "The roles changed while you were moving them. Reload and try again.",
     none: "No roles yet. Create one to give some people more.",
-    noMatch: "No role matches “{{q}}”.",
     tooMany: "This workspace already has 100 roles. Delete one to create another.",
     loadFailed: "Couldn't load the roles. {{cause}}",
     /** A role nobody holds yet, at the start of its glance line. */
@@ -2768,10 +2833,9 @@ export const featureKeysEn = {
     /** Some roles or people: "Only Support and Finance". */
     only: "Only {{names}}",
     notHeld: "You don't have this permission.",
-    noPermissionMatch: "No permission matches “{{q}}”.",
     advanced: "Advanced",
-    peopleOnly: "Roles are for people. Each agent has its own permissions, on its page.",
-    nowAbove: "This role is now above yours. Only someone higher changes it.",
+    peopleOnly: "Roles are for people. Each agent has their own permissions, on their page.",
+    nowAbove: "This role is now above yours. Only someone higher can change it.",
     admin: {
       title: "Turn on Administrator for {{name}}?",
       text: "Everyone with {{name}} can then do everything but what only the owner does.",
@@ -2813,12 +2877,12 @@ export const featureKeysEn = {
       header: "People with {{name}} see",
       /** The same over Everyone's channels. */
       headerBase: "Everyone sees",
-      hint: "This is about people. An agent joins a channel when someone adds it.",
+      hint: "This is about people. An agent joins a channel when someone adds them.",
       search: "Search channels",
       everyone: "Everyone sees it",
       private: "Private",
       general: "Everyone stays in #general.",
-      locked: "Only whoever created #{{channel}} or arranges channels changes who sees it.",
+      locked: "Only whoever created #{{channel}} or arranges channels can change who sees it.",
       leaveTitle: "Remove #{{channel}} from {{name}}?",
       leave_one: "{{names}} leaves the channel.",
       leave_other: "{{names}} leave the channel.",
@@ -2830,7 +2894,6 @@ export const featureKeysEn = {
       openAllText: "All its history opens to the workspace.",
       admin: "With Administrator, people with {{name}} see every channel.",
       onlyGeneral: "There's only #general for now.",
-      noMatch: "No channel matches “{{q}}”.",
       /** The channels in no category, first, as in the sidebar. */
       ungrouped: "Channels",
       /** "Who sees #channel": everyone, some roles, or only who is added. */
@@ -2843,13 +2906,13 @@ export const featureKeysEn = {
       header: "People with {{name}} talk to",
       /** The same over the agents Everyone talks to. */
       headerBase: "Everyone talks to",
-      hint: "This is about people. What each agent does is on its page.",
-      everyone: "Everyone talks to it",
+      hint: "This is about people. What each agent does is on their page.",
+      everyone: "Everyone can talk to them",
       gate: "People with only {{name}} don't talk to agents.",
       gateOn: "Turn on Talk to agents",
-      locked: "Only {{owner}}, who looks after {{name}}, or someone who edits agents changes it.",
-      locked_female: "Only {{owner}}, who looks after {{name}}, or someone who edits agents changes it.",
-      lockedNoOwner: "Only someone who edits agents changes it.",
+      locked: "Only {{owner}}, who looks after {{name}}, or someone who edits agents can change it.",
+      locked_female: "Only {{owner}}, who looks after {{name}}, or someone who edits agents can change it.",
+      lockedNoOwner: "Only someone who edits agents can change it.",
       none: "No agents yet.",
       some: "Only some roles and people",
       addPerson: "Add a person",
@@ -2866,7 +2929,7 @@ export const featureKeysEn = {
       title_other: "Agents lose {{count}} mailboxes",
       loses: "{{agent}} loses {{address}}, {{owner}}'s mailbox.",
       losesAddress: "{{agent}} loses the mailbox {{address}}.",
-      only: "Only whoever gave a mailbox gives it again.",
+      only: "Only whoever gave a mailbox can give it again.",
       addAnyway: "Add anyway",
       giveAnyway: "Give it anyway",
     },
@@ -2874,7 +2937,6 @@ export const featureKeysEn = {
   vault: {
     newItem: "New item",
     search: "Search the Vault",
-    noResults: "Nothing matches “{{q}}”.",
     missing: "Missing",
     usedAt: "used {{when}}",
     neverUsed: "not used yet",
@@ -3009,7 +3071,7 @@ export const featureKeysEn = {
       personalText: "Only you see it. Your agents use it only when you ask.",
       team: "Team",
       teamText: "People with access see it. Agents use it when one of them asks.",
-      teamLocked: "Only people who manage the workspace's keys save for the team.",
+      teamLocked: "Only people who manage the workspace's keys can save for the team.",
     },
     agents: {
       title: "Agents that may use it",
@@ -3163,7 +3225,7 @@ export const featureKeysEn = {
     /** New widget's card, which is the form. */
     newWidget: {
       realData: "Real data",
-      editAsk: "Change the ask",
+      editAsk: "Change the request",
       asked: "“{{ask}}”",
       testReal: "Test with real data",
       addHome: "Add to Home",
@@ -3172,8 +3234,7 @@ export const featureKeysEn = {
     /** "Who looks after it", pushed from New widget's card. */
     agentPick: {
       search: "Search agents",
-      noMatch: "No agent with that name or role.",
-      note: "Each agent reads only the apps it was given access to.",
+      note: "Each agent reads only the apps they were given access to.",
       reads: "Reads {{apps}}",
       noApps: "No connected apps",
     },
@@ -3196,12 +3257,12 @@ export const featureKeysEn = {
       title: "Build your team of agents",
       text: "Each agent takes on a role and works with you right in the chat.",
       viewerTitle: "Your team of agents lives here",
-      viewerText: "Whoever creates agents in this workspace adds the first one, and it shows up here.",
+      viewerText: "When someone creates the first agent in this workspace, that agent shows up here.",
       /** A personal workspace's words (ADR 0159), for one person: `firstUseCopy`'s `…Personal` siblings. */
       titlePersonal: "Get help from your own agents",
       textPersonal: "Each agent takes care of one thing for you, right in the chat.",
       viewerTitlePersonal: "Your agents live here",
-      viewerTextPersonal: "Whoever creates agents here adds the first one, and it shows up here.",
+      viewerTextPersonal: "When someone creates the first agent, that agent shows up here.",
     },
     agentsForYou: {
       title: "Your agents show up here",
@@ -3228,7 +3289,7 @@ export const featureKeysEn = {
     },
     coding: {
       title: "Code with your agents",
-      text: "Each session is a conversation with an agent working on its own branch, on its computer.",
+      text: "Each session is a conversation with an agent working on their own branch, on their computer.",
     },
     routines: {
       title: "Leave repeated work to your agents",
@@ -3319,7 +3380,7 @@ export const featureKeysEn = {
       text: "Connect an app and set each agent's access here.",
       viewerTitle: "Each agent's access shows up here",
       viewerText: "Whoever manages apps connects the first one.",
-      action: "Connect an app",
+      action: "Add an app",
     },
     board: {
       title: "See what matters on one board",
@@ -3412,7 +3473,7 @@ export const featureKeysEn = {
       copyOf: "{{name}} (copy)",
       deleteSheet: "Delete sheet",
       deleteSheetTitle: "Delete {{name}}?",
-      deleteSheetText: "Everything in this sheet goes for everyone in the file. Undo brings it back.",
+      deleteSheetText: "Everything in this sheet is deleted for everyone in the file. Undo brings it back.",
       /** A long press on a cell. */
       menu: {
         copy: "Copy",
@@ -3478,7 +3539,7 @@ export const featureKeysEn = {
       place: "Slide {{n}} of {{count}}",
       placeHidden: "Slide {{n}} of {{count}} · hidden when presenting",
       deleteTitle: "Delete slide {{n}}?",
-      deleteText: "It goes for everyone in the file. Undo brings it back.",
+      deleteText: "It's deleted for everyone in the file. Undo brings it back.",
       notesPlaceholder: "Write what to say on this slide",
       pickPhoto: "Choose a photo",
       /** The tools under a slide opened large. */
@@ -3582,7 +3643,7 @@ export const featureKeysEn = {
     skipped: "skipped",
     /** The order's group of a computer: its maker and the computer ("Claude · Walter's MacBook"). */
     orderGroup: "{{plan}} · {{computer}}",
-    noOrder: "With two accounts of the same AI on one computer, their order shows here.",
+    noOrder: "With two accounts on one computer, their order shows here.",
     keyFallback: "Go on with the API key when every plan is at its limit",
     keyFallbackHint:
       "After the last account, agents go on with the workspace's API key, which is paid per use. Missions never move to the key.",
@@ -3723,7 +3784,7 @@ export const featureKeysEn = {
       now: "now",
     },
   },
-  /** Calls on the phone (ADR 0297): the call's screen, the line over the tabs, a ring, the recap, an agent's voice. */
+  /** Calls on the phone (ADR 0297): the call's page, its bar over the pages, a ring, the recap, an agent's voice. */
   phoneCall: {
     call: "Call",
     joinCall: "Join the call",
@@ -3742,9 +3803,14 @@ export const featureKeysEn = {
     openChat: "Open the chat",
     mute: "Mute",
     unmute: "Unmute",
-    cameraOn: "Camera",
-    cameraOff: "Stop camera",
+    /** A call's switches: the thing's name whether it is on or off. The microphone here, never the other person's sound. */
+    microphone: "Microphone",
+    camera: "Camera",
+    /** The loudspeaker, as the phone's own calls name it. */
     speaker: "Speaker",
+    /** In the list of what the call can sound through: the phone held to the ear, and headphones by a wire. */
+    earpiece: "Phone",
+    headphones: "Headphones",
     more: "More",
     leave: "Leave",
     captionsOn: "Show captions",
@@ -3754,12 +3820,14 @@ export const featureKeysEn = {
     inviteTitle: "Invite to the call",
     you: "You",
     speaking: "{{name}} is speaking",
+    thinking: "{{name}} is thinking",
+    /** The phone's own call came in: this one waits, its microphone off. */
+    otherCall: "You're on another call",
     chip: {
       thinking: "Thinking",
       working: "Working",
       ringing: "Ringing",
-      joining: "{{name}} will join in a moment",
-      sharing: "Sharing its screen",
+      sharing: "Sharing their screen",
     },
     /** A tap on an agent's tile while it shows its computer's screen. */
     watchScreen: "Watch {{name}}'s screen",
@@ -3787,7 +3855,6 @@ export const featureKeysEn = {
     endedLength: "It lasted {{time}}.",
     endedOther: "Everyone left the call.",
     /** This phone's seat went to the same person's other device (one device per person in a call). */
-    movedTitle: "On another device",
     movedText: "You joined this call on another device.",
     /** Takes the call back to this phone. */
     joinHere: "Join here",
@@ -3798,6 +3865,9 @@ export const featureKeysEn = {
     voiceNoteWaits: "Voice messages wait until the call ends",
     channel: "Calls",
     channelDescription: "Someone calling you",
+    /** Notifications, where Android withholds full screen from the app: opens the phone's own switch for it. */
+    fullScreen: "Full-screen calls",
+    fullScreenHint: "Your phone shows calls as a banner. Allow full screen to see them over the lock screen.",
     recap: {
       title: "Call recap",
       /** Among a recap's facts: people from outside the workspace were in it. */
@@ -3913,7 +3983,7 @@ export const featureKeysEn = {
     voice: {
       title: "Voice and calls",
       voice: "Voice",
-      notYet: "Chosen at its first call",
+      notYet: "Chosen on the first call",
       reacts: "Reacts on camera",
       look: {
         calm: "Calm",
@@ -3921,7 +3991,7 @@ export const featureKeysEn = {
         expressive: "Expressive",
       },
       note: "How {{name}} sounds and moves in calls.",
-      pickTitle: "Voice of {{name}}",
+      pickTitle: "{{name}}'s voice",
       play: "Play",
       stop: "Stop",
       playSaid: "Play a sample of {{voice}}",

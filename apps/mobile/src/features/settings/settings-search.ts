@@ -55,8 +55,10 @@ export interface SettingsReach {
   /** The server has a support chat (Contact us) and takes feedback (Send feedback): Você's Help sheets. */
   contact?: boolean;
   feedback?: boolean;
-  /** Some outside surface the server bridges lets this account link it: Você's Linked accounts. */
+  /** They have anything in Você's Linked accounts (`useLinksShown`). */
   links?: boolean;
+  /** The server knows the choice about AI and blocks (`useTakesBlocks`): their rows in Conta. */
+  takesBlocks?: boolean;
 }
 
 const ME = "mobile.me.title";
@@ -89,6 +91,22 @@ function mine(reach: SettingsReach): SettingEntry[] {
       path: [ME],
       href: "/me/account",
       words: `${WORDS}.account`,
+    },
+    reach.takesBlocks === true && {
+      id: "aiSharing",
+      scope: "me",
+      icon: "send",
+      label: "mobile.aiSharing.allowed",
+      path: [ME, ACCOUNT],
+      href: "/me/account",
+    },
+    reach.takesBlocks === true && {
+      id: "blockedPeople",
+      scope: "me",
+      icon: "hand",
+      label: "moderation.block.list",
+      path: [ME, ACCOUNT],
+      href: "/me/blocked",
     },
     {
       id: "deleteAccount",
@@ -124,6 +142,7 @@ function mine(reach: SettingsReach): SettingEntry[] {
       label: "settings.section.links",
       path: pref,
       href: "/me/linked-accounts",
+      words: "meetingGoogle.none",
     },
     !!org && {
       id: "start",

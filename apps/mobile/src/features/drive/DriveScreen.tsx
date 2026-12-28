@@ -1,7 +1,7 @@
 import { type Artifact, isLiveFileKind, LIVE_PRESENCE_BATCH, useArtifacts, useLivePresence } from "@agenteschat/client";
 import { folderChildren, folderTrail } from "@agenteschat/client/lib/drive";
 import { can } from "@agenteschat/client/lib/permissions";
-import { useContext, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig } from "react-native-reanimated";
@@ -21,18 +21,18 @@ import {
   SkeletonList,
   useReducedMotion,
 } from "@/ui";
-import { SearchSlot } from "@/ui/searchSlot";
 import { noteCardsScrolled } from "../files/pdf-preview";
 import { LIVE_ICON, LIVE_KINDS_MADE, LIVE_SF } from "../live-files/routes";
 import { useCreateLive } from "../live-files/shared/useCreateLive";
 import { chooseAction } from "../settings/parts";
 import { FirstUse, LoadFailed, NoResults } from "../shared/FirstUse";
-import { useOrgId, usePullRefresh, useWhen } from "../shared/hooks";
+import { useNextPage, useOrgId, usePullRefresh, useSavedTab, useWhen } from "../shared/hooks";
 import { PushedLargeTitle } from "../shared/PushedLargeTitle";
 import { useLatest } from "../shared/parts";
 import { SheetHostProvider } from "../shared/SheetHost";
 import { useTabHeader } from "../shared/tabHeader";
 import { tabCreateAction } from "../tabs/logic";
+import { useBarCreate } from "../tabs/use-bar";
 import { DriveCard, driveRef, UploadingCard, useDriveGrid } from "./DriveCard";
 import { FolderPath, FolderRows, useFolderActions } from "./folders";
 import {
@@ -72,9 +72,10 @@ const monthFormat = (locale: string, withYear: boolean) => {
  * presentation or a canvas (ADR 0196 §9), a folder, or sends a file. A card opens the file as every file opens.
  * `highlightId`: the item "Ver no Drive" came from, outlined.
  *
- * The top level is a tab's root (ADR 0035, addendum of 2026-11-29): under the tab's large title with the workspace's
- * mark (it opens Você), its "+" the Drive's own for who may add files and else the tabs' "New". A folder (`folderId`)
- * is a screen pushed over the tabs (`folder/[id]`), its name as the title and the system's back to where it was opened.
+ * The top level is a tab's root (ADR 0035, addendum of 2026-11-29): under the tab's large title, its "+" the Drive's own
+ * for who may add files and else the tabs' "New". On a phone both the "+" and the search are the bar's at the foot
+ * (`features/tabs`). A folder (`folderId`) is a screen pushed over the tabs (`folder/[id]`), its name as the title and
+ * the system's back to where it was opened.
  *
  * A chip narrows the list on the server to the kinds that can hold its type (`driveFilters`); an uploaded file is one
  * kind there whatever it holds, so the phone keeps the files its name says are of the type, and reads the server's
@@ -103,8 +104,8 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
   const [shown, setShown] = useState(PAGE);
   const search = useDeferredValue(q.trim());
   const browsing = search === "" && type === "all";
-  // The top level's first list is also read ahead on the docked iPhone, by the same key (`DRIVE_TOP`).
   const filters = useMemo(() => driveListFilters(search, type, folderId), [search, type, folderId]);
+  useSavedTab(orgId, folderId ? null : "drive");
   const arrange = useFolderActions();
   const trail = folderTrail(arrange.folders, folderId);
   const here = trail.at(-1) ?? null;
@@ -119,8 +120,9 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
     hasNextPage,
     fetching: list.isFetching,
     placeholder: list.isPlaceholderData,
-    failed: list.isFetchNextPageError,
+    failed: list.isError,
   });
+  const next = useNextPage(list);
   const { fetchNextPage } = list;
   useEffect(() => {
     if (looking) void fetchNextPage();
@@ -173,8 +175,8 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
   const visible = sections.reduce((n, s) => n + s.items.length, 0);
   const view = driveView({
     loading: list.isLoading,
-    // Nothing to show: the first page didn't load, or the next one failed before any file of the type turned up.
-    failed: (list.isError && !list.data) || (list.isFetchNextPageError && matches.length === 0),
+    // Nothing to show: a page didn't load before any file of the type turned up.
+    failed: list.isError && matches.length === 0,
     matched: matches.length,
     hasNextPage,
     placeholder: list.isPlaceholderData,
@@ -185,21 +187,22 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
   const reduced = useReducedMotion();
   const fade = reduced ? {} : { entering: FadeIn.duration(160), exiting: FadeOut.duration(120) };
   const header = useTabHeader();
-  const add: HeaderAction | null = mayUpload
-    ? tabCreateAction({
+  const create = mayUpload
+    ? {
         label: t("live.kinds.newMenu"),
         disabled: uploader.busy || maker.busy !== null,
-        menu: newItems,
         onPress: () => chooseAction(t("live.kinds.newMenu"), newItems, t("mobile.common.cancel")),
-      })
+      }
     : null;
-  const toolbarSearch = useContext(SearchSlot) !== null;
+  const add: HeaderAction | null = create && tabCreateAction({ ...create, menu: newItems });
+  // A folder is pushed over the tabs: the bar at their foot is the root's.
+  const atFoot = useBarCreate(folderId ? null : create) && !folderId;
   const bare = driveBare(view, subfolders.length);
   const content = (
     <>
       {here ? <FolderPath trail={trail} /> : null}
-      {/* At the root on the iPhone's toolbar its search field is the toolbar's (`SearchSlot`): no second field here. */}
-      {toolbarSearch || bare ? null : (
+      {/* Over the bar at the foot the search is that one's, whose results have the files too: no second field here. */}
+      {atFoot || bare ? null : (
         <View style={styles.search}>
           <SearchField
             value={q}
@@ -301,7 +304,7 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
                     onPress={() => {
                       setShown((n) => n + PAGE);
                       // A page that failed is asked for again only when the person asks for more.
-                      if (list.isFetchNextPageError) void fetchNextPage();
+                      if (list.isError) next.ask();
                     }}
                   />
                 </View>
@@ -329,8 +332,9 @@ function DriveBody({ highlightId = null, folderId = null }: { highlightId?: stri
   return (
     <LargeTitleScreen
       title={t("mobile.drive.title")}
-      left={header.left}
-      actions={add ? [add] : header.actions}
+      // Over the bar at the foot the "+" is that one's, and `header` has none either.
+      actions={add && !atFoot ? [add] : header.actions}
+      tail={header.tail}
       pull={pull}
       onScrollEnd={noteCardsScrolled}
     >

@@ -116,6 +116,8 @@ import { useNotNow } from "../browser/HandoffCard";
 import { keyPastDraft } from "../browser/logic";
 import { TypeBar } from "../browser/parts";
 import { useFinishHandoff } from "../browser/useFinishHandoff";
+import { useNoCallBar } from "../calls/bar";
+import { holdFullSize } from "../calls/session";
 import { AskButtons, AskCard, AskFoot } from "../chat/asks";
 import { mayStopRun } from "../chat/logic";
 import { useColors, useDirectory, useMeId, useNow } from "../shared/hooks";
@@ -251,6 +253,10 @@ export function AgentScreen({
   const inControl = mode === "control";
   const sideways = useSideways(inControl);
   const wide = sideways.wide;
+  useNoCallBar(wide);
+  // Under another page (the call's own, answered over it) nobody looks at it: the phone may be at the ear.
+  const inFront = useIsFocused();
+  useEffect(() => (inFront ? holdFullSize() : undefined), [inFront]);
   const reduced = useReducedMotion();
   const connect = blocked === null && active;
   const shown: DesktopViewState = blocked ?? page;
@@ -372,11 +378,18 @@ export function AgentScreen({
     if (!offer) setAsking(false);
   }, [offer]);
 
+  // In someone else's hands from this same call: whoever may drive the computer takes it over from them, from the dock
+  // alone. A tap on the screen never does.
+  const from =
+    callId && status?.canControl && status.controlShared && status.controllerUserId !== userId
+      ? (status.controllerUserId ?? undefined)
+      : undefined;
+
   // Pressed through a `Button` or the dock's `PressScale`, which give the press's haptic.
   const take = async () => {
     setTaking(true);
     try {
-      if (callId && status?.canControl) await actions.takeover(agentId, run?.runId, "desktop", callId);
+      if (callId && status?.canControl) await actions.takeover(agentId, run?.runId, "desktop", callId, from);
       else if (waiting) await actions.takeControl(waiting.id);
       else if (status?.canControl) await actions.takeover(agentId, run?.runId, "desktop");
       // Whoever may take over the agent's browser but not its screen takes the browser, as on the web.
@@ -405,7 +418,7 @@ export function AgentScreen({
 
   // What can be done with the screen now, on the capsule across its bottom edge (sideways, the side dock has it):
   // in control the keyboard, laying it down, a note and the way out; watching, taking control.
-  const mayTake = live && !status?.controllerUserId && !waiting && canTakeOver && words.mayTake;
+  const mayTake = live && (!status?.controllerUserId || from) && !waiting && canTakeOver && words.mayTake;
   const dock = inControl ? (
     <>
       <DockIcon icon="keyboard" label={t("desktop.keyboard.label")} onPress={() => setTyping("screen")} />
@@ -498,6 +511,7 @@ export function AgentScreen({
             <Button
               variant="primary"
               size="sm"
+              centered
               icon="person"
               label={words.browserOnly ? t("desktop.takeBrowser") : t("desktop.takeover")}
               loading={taking}
@@ -507,6 +521,7 @@ export function AgentScreen({
           <Button
             variant="text"
             size="sm"
+            centered
             label={words.mayTake ? t("common.cancel") : t("common.close")}
             onPress={() => setAsking(false)}
           />
