@@ -99,6 +99,9 @@ export function screensLack(m: Pick<Machine, "desktop" | "desktopUse">) {
   return null;
 }
 
+/** The computer's runner installs the desktops' packages by itself right now: its page says so until they run. */
+export const desktopsInstalling = (m: Pick<Machine, "desktop">) => m.desktop?.code === "desktop_installing";
+
 /**
  * Turns a tool on at the computer (`desktop`: the agents' screens): its runner's settings, which are root's in system
  * mode (ADR 0057).
@@ -215,6 +218,32 @@ export function codexSandboxNote(t: TFunction, m: Pick<Machine, "name" | "codexS
   if (m.codexSandbox === "none")
     return t("brain.reasons.windows_sandbox", { computer: m.name, program: t("brain.card.codex") });
   return null;
+}
+
+/** What to know of an AI's own commands where it thinks (`BrainOption.sandbox`), behind the ⓘ beside its account. */
+export function sandboxHint(t: TFunction, sandbox: "partial" | "held" | "blocked"): string {
+  if (sandbox === "partial") return t("brain.sandboxPartial");
+  const hint = t("brain.geminiHeld.hint");
+  return sandbox === "held" ? t("common.joinSentences", { a: hint, b: t("brain.geminiHeld.onPage") }) : hint;
+}
+
+/**
+ * A Linux computer where Gemini's own commands don't run (`Machine.geminiHeld`): what that means and, where AppArmor
+ * is what holds them, the line that lets its CLI through (SELF_HOSTING.md). Null where they run.
+ */
+export function geminiHeldWayOut(
+  t: TFunction,
+  m: Pick<Machine, "name" | "geminiHeld">,
+): { text: string; command: string | null } | null {
+  if (!m.geminiHeld) return null;
+  const text = t("brain.geminiHeld.text", { computer: m.name });
+  const { program } = m.geminiHeld;
+  if (!program) return { text, command: null };
+  const profile = `abi <abi/4.0>,\\nprofile agy "${program}" flags=(unconfined) {\\n  userns,\\n}\\n`;
+  return {
+    text: t("common.joinSentences", { a: text, b: t("brain.geminiHeld.run") }),
+    command: `printf '${profile}' | sudo tee /etc/apparmor.d/agy && sudo apparmor_parser -r /etc/apparmor.d/agy`,
+  };
 }
 
 /** Where Git for Windows is downloaded, which Claude Code needs on Windows. */
@@ -826,6 +855,11 @@ export function egressOfflineText(t: TFunction, m: Pick<Machine, "kind" | "egres
   const lent = m.kind === "managed" ? m.egressOffline : null;
   if (!lent) return null;
   return t(lent.stalled ? "machines.egress.stalled" : "machines.egress.offline", { name: lent.name });
+}
+
+/** The computer its agents used only the internet of was removed: they no longer do. */
+export function egressOnlyEndedText(t: TFunction, m: Pick<Machine, "egressOnlyEnded">): string | null {
+  return m.egressOnlyEnded ? t("machines.egress.onlyEnded", { name: m.egressOnlyEnded.name }) : null;
 }
 
 /**

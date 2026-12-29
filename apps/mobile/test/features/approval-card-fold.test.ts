@@ -65,7 +65,7 @@ describe("the approval card in a conversation", () => {
     if (!access) throw new Error("Missing connector access preview");
     expect(approvalTitle(pt, access)).toContain("GitHub");
     expect(approvalDetail(access, { t: pt })).toBe(
-      "O acesso inclui todas as ferramentas deste conector e vale até ser revogado. As regras de aprovação continuam valendo.",
+      "O agente pode usar tudo neste app até você desligar. As regras de aprovação continuam valendo.",
     );
     // The Drive permission notice also appears in the conversation. It names the public audience and duration
     // without exposing the identifiers or approval snapshot that the server needs to run the request.
@@ -109,7 +109,7 @@ describe("the approval card in a conversation", () => {
     for (const f of sources) expect([f, read(f).includes("approvalSummary")]).toEqual([f, false]);
     expect(sources.filter((f) => read(f).includes("approvalDetail(")).sort()).toEqual([
       "features/ai/OfferApprovals.tsx",
-      "features/approvals/RequestScreens.tsx",
+      "features/approvals/RequestDetails.tsx",
       "features/approvals/parts.tsx",
       "features/task-manager/TaskScreen.tsx",
     ]);
@@ -118,9 +118,11 @@ describe("the approval card in a conversation", () => {
     expect(ask).toContain("const detail = a.connector ? null : approvalDetail(a, { t });");
     expect(ask).toContain("mark={where.marked ? <ApprovalMark approval={a} size={WHERE_MARK} bare /> : null}");
     expect(ask.indexOf("<WhereLine")).toBeLessThan(ask.indexOf("{detail}"));
-    const details = src("approvals/RequestScreens.tsx");
+    const details = src("approvals/RequestDetails.tsx");
     expect(details).toContain("const detail = !a.connector && !a.email && !command ? approvalDetail(a, { t }) : null;");
-    expect(details).toContain("const facts = approvalTable({ ...a, params }, Number.POSITIVE_INFINITY, nameOf, true);");
+    expect(details).toMatch(
+      /const facts = approvalTable\(\s*{ \.\.\.a, params },\s*Number\.POSITIVE_INFINITY,\s*nameOf,\s*true,/,
+    );
   });
 
   test("only other approvers need a waiting line, with all names and only while the request waits", () => {

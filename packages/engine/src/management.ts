@@ -1,7 +1,8 @@
 import type { PubSub } from "@agenteschat/adapters";
-import { and, asc, type Database, desc, eq, gte, inArray, isNull, lt, schema, sql } from "@agenteschat/db";
+import { and, asc, type Database, desc, eq, gte, inArray, isNull, lt, planOnce, schema, sql } from "@agenteschat/db";
 import { MODEL_TIERS, type ModelTier, nanoUsdToUsd } from "@agenteschat/providers";
 import { othersPersonalTools } from "./agent-audit";
+import { renameInboxes } from "./agent-mail/addresses";
 import { getAgent } from "./agents";
 import { decidableBySql } from "./approvals";
 import { listsAgentSql, managesAgent, ownsAgent } from "./audience";
@@ -25,6 +26,8 @@ import { proposalsWaitingFor } from "./context/proposals";
 import { invalidateDefaults, modelInfoFor } from "./credentials";
 import { ConflictError, ForbiddenError, isUniqueViolation, NotFoundError, ValidationError } from "./errors";
 import { publishChannelEvent, publishChannelsChanged } from "./events";
+import { billedToPlatform } from "./limits";
+import { followWorkspaceName } from "./machine-provisioning";
 import {
   AGENT_MEDIA_LEVELS,
   type AgentMediaLevel,
@@ -34,10 +37,12 @@ import {
   mediaSettingsCacheKey,
   mediaSettingsFrom,
 } from "./media";
+import { snippetOf } from "./message-preview";
 import { can, lockOrgMembers, requireActiveMembership, requirePermission } from "./organizations";
 import { isRightHand, rightHandPermanent } from "./right-hand";
+import { pausedByAdminSql } from "./runs";
 import type { AccountSwitch } from "./spill";
-import { type ApprovalsLevel, DEFAULT_APPROVALS_LEVEL } from "./tools/run-policy";
+import { type ApprovalsLevel, NEW_WORKSPACE_APPROVALS_LEVEL } from "./tools/run-policy";
 import {
   agentBudgetState,
   agentBudgetsThisMonth,
@@ -139,7 +144,7 @@ export async function getOrgSettings(db: Database, actorId: string, orgId: strin
     teamWatch: s?.teamWatch ?? true,
     welcomePeople: s?.welcomePeople ?? true,
     rightHandLearns: s?.rightHandLearns ?? true,
-    approvalsLevel: s?.approvalsLevel ?? DEFAULT_APPROVALS_LEVEL,
+    approvalsLevel: s?.approvalsLevel ?? NEW_WORKSPACE_APPROVALS_LEVEL,
     ...mediaSettingsFrom(s),
   };
 }
@@ -256,6 +261,10 @@ export async function updateOrgSettings(
         .where(eq(organizationSettings.orgId, orgId));
       return (row?.autoModels ?? {}) as AutoModels;
     };
+    if (input.name !== undefined) {
+      const name = input.name.trim();
+      if ((await followWorkspaceName(tx, orgId, name)) !== name) await renameInboxes(tx, orgId);
+    }
     if (input.name !== undefined || input.context !== undefined) {
       await tx
         .update(organizations)
@@ -362,10 +371,12 @@ export async function orgOverview(db: Database, actorId: string, orgId: string, 
     // The agents the person's lists name (`listsAgentTo`, the ones they edit included), the right hand (ADR 0137)
     // included: the sidebar lists it under this count with the others.
     .where(
-      and(
-        eq(agents.orgId, orgId),
-        isNull(agents.archivedAt),
-        listsAgentSql("agents", sql`${actorId}::text`, membership),
+      planOnce(
+        and(
+          eq(agents.orgId, orgId),
+          isNull(agents.archivedAt),
+          listsAgentSql("agents", sql`${actorId}::text`, membership),
+        ),
       ),
     );
   const [pending] = await db
@@ -513,7 +524,7 @@ export async function setAgentChannels(
   if (!agent || agent.archivedAt) throw new NotFoundError("Agent not found");
   const admin = managesAgent(agent, actorId, membership);
   if (!admin && !ownsAgent(agent, actorId, membership.roleIds)) {
-    throw new ForbiddenError("Only an admin or the agent's owner can change where it works");
+    throw new ForbiddenError("Only an admin or the agent's owner can change where the agent works");
   }
   if (input.length > 0 && isRightHand(agent)) throw rightHandPermanent("added to a channel");
   const wanted = new Map(input.map((c) => [c.channelId, c.autoReply]));
@@ -549,14 +560,14 @@ export async function setAgentChannels(
   // An agent joins a live file's conversation only when it may work on the file (`admitFileAgents`, ADR 0199 §2).
   if (adding.some((c) => c.kind === "file")) {
     throw new ValidationError(
-      "An agent joins a file's conversation when someone there names it",
+      "An agent joins a file's conversation when someone there names them",
       "channel.file_conversation",
     );
   }
   // And a task's only through a mention there (ADR 0145, `admitTaskAgents`).
   if (adding.some((c) => c.kind === "task")) {
     throw new ValidationError(
-      "An agent joins a task's conversation when someone there names it",
+      "An agent joins a task's conversation when someone there names them",
       "channel.task_conversation",
     );
   }
@@ -795,6 +806,8 @@ export interface RunSummary {
   threadId: string;
   trigger: string;
   status: string;
+  /** `waiting_input` because an admin paused every agent: it waits on nobody's answer. */
+  paused: boolean;
   error: string | null;
   /** First part of the message that started the run; empty when `private`. */
   what: string;
@@ -843,6 +856,7 @@ export async function listRuns(
       triggerMessageId: agentRuns.triggerMessageId,
       trigger: agentRuns.trigger,
       status: agentRuns.status,
+      paused: pausedByAdminSql,
       error: agentRuns.error,
       turns: agentRuns.turns,
       createdAt: agentRuns.createdAt,
@@ -880,11 +894,11 @@ export async function listRuns(
     .where(and(eq(usageRecords.orgId, orgId), inArray(usageRecords.runId, ids)))
     .groupBy(usageRecords.runId);
   const byRun = new Map(usage.map((u) => [u.runId, u]));
-  // The start of each message and whether a routine sent it, not its whole body and meta.
+  // The start of each message (more than `what` shows: its marks go) and whether a routine sent it, not all of it.
   const triggers = await db
     .select({
       id: messages.id,
-      body: sql<string>`left(${messages.body}, 200)`,
+      body: sql<string>`left(${messages.body}, 1600)`,
       routine: sql<boolean>`coalesce(jsonb_typeof(${messages.meta}->'routine'), 'null') <> 'null'`,
     })
     .from(messages)
@@ -915,8 +929,9 @@ export async function listRuns(
       threadId: r.threadRootId,
       trigger: r.trigger,
       status: r.status,
+      paused: r.paused,
       error: r.error,
-      what: hidden ? "" : (bodies.get(r.triggerMessageId) ?? "").slice(0, 200),
+      what: hidden ? "" : snippetOf(bodies.get(r.triggerMessageId), 200),
       private: hidden,
       routine: routineTriggers.has(r.triggerMessageId),
       turns: r.turns,
@@ -997,9 +1012,7 @@ export async function usageReport(db: Database, actorId: string, orgId: string, 
   const [platform] = await db
     .select({ calls: sql<number>`count(*)::int`, cost: sql<string>`coalesce(sum(${usageRecords.costNanoUsd}), 0)` })
     .from(usageRecords)
-    .where(
-      and(eq(usageRecords.orgId, orgId), gte(usageRecords.createdAt, since), eq(usageRecords.billedTo, "platform")),
-    );
+    .where(and(eq(usageRecords.orgId, orgId), gte(usageRecords.createdAt, since), billedToPlatform));
   const perAgent = await db
     .select({
       agentId: agents.id,

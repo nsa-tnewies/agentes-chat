@@ -12,6 +12,7 @@ import type {
   BrainKind,
   BrainOption,
   BrainScope,
+  BrainSpeed,
   Model,
   ModelTier,
 } from "../api/types";
@@ -57,6 +58,8 @@ export interface AiChoice {
   /** null: the brain's default. */
   model?: string | null;
   effort?: BrainEffortSetting | null;
+  /** Velocidade (ADR 0149), only as it is picked: a save without it leaves the agent's as it is. */
+  speed?: BrainSpeed;
   /** Takes the account from the agent that thinks with it (a login made for one agent, `aiChoiceTakesFrom`). */
   moveAccount?: true;
 }
@@ -64,6 +67,13 @@ export interface AiChoice {
 /** The picker's sections, in order: Lodi's "A do workspace", the viewer's accounts, others' accounts, API keys. */
 export type AiChoiceGroup = "workspace" | "yours" | "others" | "keys";
 export const AI_CHOICE_GROUPS: readonly AiChoiceGroup[] = ["workspace", "yours", "others", "keys"];
+
+/**
+ * Why a row is dimmed: an account's own `useReason`, or `no_computer`, which the server doesn't send: a plan thinks on
+ * the computer its account is signed in on, so an agent without a computer can take none of them (the server refuses
+ * to save one with `brain.no_computer`).
+ */
+export type AiChoiceReason = AccountUseReason | "no_computer";
 
 /** One option of the "Conta" select. */
 export interface AiChoiceRow {
@@ -77,7 +87,7 @@ export interface AiChoiceRow {
   apiKey?: AiHubKey;
   /** Picking it works; else it shows dimmed with `reason`. */
   usable: boolean;
-  reason?: AccountUseReason;
+  reason?: AiChoiceReason;
   selected: boolean;
 }
 
@@ -89,6 +99,8 @@ export interface AiChoiceContext {
   machineId?: string | null;
   /** The accounts that may think for the target as the server says (an agent's "Quem pensa", `usable`). */
   usable?: ReadonlySet<string>;
+  /** The agent has no computer yet (its brain view says `computer: null`): no plan can think for it. */
+  noComputer?: true;
   /** A mission's brains (it picks a brain and a model, never an account). */
   brains?: readonly BrainOption[];
 }
@@ -121,9 +133,11 @@ export const keyChosen = (c: AiChoice, k: AiHubKey): boolean =>
 const takesKeys = (t: AiChoiceTarget) => t.kind !== "mission" && !(t.kind === "lodi" && t.scope === "mine");
 
 /** Why an account can't think for the target, or null when it can. */
-function blocked(a: AiHubAccount, ctx: AiChoiceContext): AccountUseReason | null {
+function blocked(a: AiHubAccount, ctx: AiChoiceContext): AiChoiceReason | null {
   if (a.status !== "active") return "signed_out";
   if (a.hold) return "held";
+  // The server lists no account for an agent without a computer, so `usable` is empty and would read "not allowed".
+  if (ctx.noComputer) return "no_computer";
   if (ctx.usable) return ctx.usable.has(a.id) ? null : (a.rights.useReason ?? "not_allowed");
   if (ctx.target.kind === "lodi" && ctx.target.scope === "workspace")
     return a.permissions.use.mode === "everyone" ? null : (a.rights.useReason ?? "not_allowed");
@@ -214,6 +228,31 @@ export function aiChoiceRows(hub: AiHub | null | undefined, ctx: AiChoiceContext
 }
 
 /**
+ * The models an API key calls, Automático first: its provider's in the catalog, or its endpoint's own. All of them, in
+ * the server's order (OpenRouter's good picks, then the rest of its list, ADR 0087 §9): `pick: false` only keeps the
+ * long list from a workspace without the key, and here there is one.
+ */
+export function apiKeyModels(
+  t: TFunction,
+  key: { provider: string | null; endpointKey: string | null },
+  chosen: string | null,
+  models: readonly Model[],
+): ModelRow[] {
+  const list = models.filter((m) =>
+    key.endpointKey ? m.endpoint?.credentialId === key.endpointKey : m.provider === key.provider,
+  );
+  return [
+    {
+      value: AUTO,
+      label: t("brain.auto.label"),
+      sub: t("brain.auto.hint"),
+      checked: chosen !== null && isAuto(chosen),
+    },
+    ...list.map((m) => ({ value: m.id, label: m.label, checked: m.id === chosen })),
+  ];
+}
+
+/**
  * The "Modelo" select for a row: a plan's models from its computer's brain options (`options`, Automático first), an
  * API key's from the catalog for its provider (its endpoint's own for a workspace endpoint), the chosen one checked.
  */
@@ -226,14 +265,8 @@ export function aiChoiceModels(
   const same = ctx.current?.brain === row.brain && (row.type !== "plan" || row.selected);
   if (row.type === "key") {
     const k = row.apiKey;
-    const chosen = same ? (ctx.current?.model ?? AUTO) : AUTO;
-    const list = ctx.models.filter((m) =>
-      k?.endpoint ? m.endpoint?.credentialId === k.id : m.provider === k?.provider && m.pick !== false,
-    );
-    return [
-      { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint"), checked: isAuto(chosen) },
-      ...list.map((m) => ({ value: m.id, label: m.label, checked: m.id === chosen })),
-    ];
+    const key = { provider: k?.provider ?? null, endpointKey: k?.endpoint ? k.id : null };
+    return apiKeyModels(t, key, same ? (ctx.current?.model ?? AUTO) : AUTO, ctx.models);
   }
   return modelRows(
     t,
@@ -286,6 +319,7 @@ export function aiChoiceBrainInput(choice: AiChoice, scope?: BrainScope): AgentB
     ...(choice.brain !== "model" ? { account: choice.account ?? null } : {}),
     ...(choice.model !== undefined ? { model: choice.model } : {}),
     ...(choice.effort !== undefined ? { effort: choice.effort } : {}),
+    ...(choice.speed !== undefined ? { speed: choice.speed } : {}),
     ...(choice.moveAccount ? { moveAccount: true } : {}),
   };
 }

@@ -4,13 +4,15 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityRow } from "@/features/activity/ActivityScreen";
+import { ActivityRow } from "@/features/activity/ActivityRow";
 import { SetupAsks } from "@/features/agents/setup/SetupCard";
 import { WorkspaceRowData } from "@/features/chat/row-data";
 import { ConversationItem } from "@/features/chats/ConversationRowView";
-import { BoardRow } from "@/features/dashboards/parts";
+import { ROW_KEYS, type RowKey } from "@/features/chats/row-keys";
 import { silentApi } from "@/features/preview/me-stand-in";
 import {
   PREVIEW_ACCOUNTS,
@@ -39,6 +41,7 @@ import { useOrgId } from "@/providers/org";
 import {
   Card,
   Count,
+  GROUPED_ROW,
   GroupedHeader,
   GroupedList,
   GroupedRow,
@@ -53,6 +56,9 @@ import {
   Text,
 } from "@/ui";
 import { ReorderList } from "@/ui/ReorderList";
+import { SwipeBehind } from "@/ui/SwipeBehind";
+import { SwipeKeys } from "@/ui/SwipeKeys";
+import { keysWidth } from "@/ui/swipe";
 import { TextScaleProvider } from "@/ui/text-scale";
 import { useTheme } from "@/ui/theme";
 import { APP_TEXT_SCALE, type AppTextSize } from "@/ui/type-scale";
@@ -69,6 +75,7 @@ const WALK_FROM_MS = 3500;
 const PARTS = [
   "rows-search",
   "rows-chats",
+  "rows-swipe",
   "rows-inbox",
   "rows-kit",
   "rows-settings",
@@ -85,7 +92,8 @@ const NONE: ReadonlySet<string> = new Set();
 /**
  * Measuring builds only: the rows the app draws beside a face, with one to four lines of words, each list as its screen
  * draws it: the search's empty state with the places I was ("Where you were", `SearchBody`), Chats' rows
- * (`ConversationItem`), the Inbox's (`ActivityRow`) and the kit's row (`ListRow`) with its dot and its chevron; a
+ * (`ConversationItem`), the same as a finger holds them mid swipe, on the iPhone's keys and on Android's, the Inbox's
+ * (`ActivityRow`) and the kit's row (`ListRow`) with its dot and its chevron; a
  * grouped list's, a sheet's and a card's rows; a task's screen (its agent's row and its steps), people, pinned
  * messages, boards and an order that moves by its handles. On stand-in agents, people and conversations
  * (`rows-stand-in`); nothing reaches the server: the page has a cache of its own and an API that never answers. It
@@ -177,6 +185,7 @@ function Rows({ from, count, wait, ms }: { from: string | undefined; count: numb
       >
         {part("rows-search", <EmptySearch />)}
         {part("rows-chats", <Chats />)}
+        {part("rows-swipe", <SwipedRows />)}
         {part("rows-inbox", <Inbox />)}
         {part("rows-kit", <KitRows />)}
         {part("rows-settings", <OtherRows />)}
@@ -203,16 +212,77 @@ function Chats() {
   return (
     <>
       <SectionHeader title="Conversas" />
-      {PREVIEW_CHATS.map((c, i) => (
-        <ConversationItem key={c.row.key} row={c.row} facts={c.facts} divider={i > 0} fresh={Boolean(c.fresh)} />
+      {PREVIEW_CHATS.map((c) => (
+        <ConversationItem key={c.row.key} roomy row={c.row} facts={c.facts} fresh={Boolean(c.fresh)} />
       ))}
     </>
   );
 }
 
+/** What stands under a swiped row, held still: both systems' on either phone, so one picture shows them all. */
+const SWIPED: { name: string; keys: RowKey[]; moved: number; full: boolean; armed?: boolean; android?: boolean }[] = [
+  { name: "coming in", keys: ["mute", "favorite", "read"], moved: 110, full: true },
+  { name: "open", keys: ["mute", "favorite", "read"], moved: keysWidth(3), full: true },
+  { name: "taken", keys: ["mute", "favorite", "read"], moved: 280, full: true, armed: true },
+  { name: "nothing to mark", keys: ["unmute", "unfavorite"], moved: keysWidth(2), full: false },
+  { name: "android, near", keys: ["favorite"], moved: 48, full: true, android: true },
+  { name: "android, taken", keys: ["favorite"], moved: 120, full: true, armed: true, android: true },
+];
+
+function SwipedRows() {
+  return (
+    <>
+      <SectionHeader title="Conversas · deslizar" />
+      {SWIPED.map((swiped, i) => (
+        <SwipedRow key={swiped.name} {...swiped} index={i} />
+      ))}
+    </>
+  );
+}
+
+function SwipedRow({
+  keys,
+  moved,
+  full,
+  armed = false,
+  android = false,
+  index,
+}: (typeof SWIPED)[number] & { index: number }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const x = useSharedValue(-moved);
+  const taken = useSharedValue(armed);
+  const width = useSharedValue(0);
+  const at = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const chat = PREVIEW_CHATS[index % PREVIEW_CHATS.length];
+  const actions = keys.map((key) => ({
+    label: t(ROW_KEYS[key].label),
+    word: t(ROW_KEYS[key].word),
+    icon: ROW_KEYS[key].icon,
+    filled: key === "unfavorite",
+    onAction: () => {},
+  }));
+  const [first] = actions;
+  if (!chat || !first) return null;
+  return (
+    <View>
+      {android ? (
+        <SwipeBehind action={first} toward={-1} x={x} armed={taken} />
+      ) : (
+        <SwipeKeys actions={actions} full={full} toward={-1} x={x} armed={taken} row={width} open onKey={() => {}} />
+      )}
+      <Animated.View style={at}>
+        <View style={{ backgroundColor: colors.bg }}>
+          <ConversationItem roomy row={chat.row} facts={chat.facts} />
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
 /** The Inbox's rows, as its day lists them: one line, two, three, and the workspace's restriction under its title. */
 function Inbox() {
-  const act = useNotificationAction(useOrgId()).mutate;
+  const act = useNotificationAction(useOrgId()).mutateAsync;
   return (
     <>
       <SectionHeader title="Caixa de entrada · Hoje" />
@@ -319,7 +389,7 @@ function OtherRows() {
             onPress={() => {}}
           />
           <GroupedRow
-            leading={<Face who={{ type: "person", id: "preview-person" }} size={30} live={false} />}
+            leading={<Face who={{ type: "person", id: "preview-person" }} size={GROUPED_ROW.lead} live={false} />}
             label="Bia"
             sub="bia@example.com"
             more
@@ -349,7 +419,6 @@ function OtherRows() {
             {
               key: "atlas",
               leading: <Face who={{ type: "agent", id: "preview-agent-atlas" }} size={32} live={false} />,
-              avatar: true,
               label: "Atlas",
               hint: "Analista de vendas",
               oneLine: true,
@@ -456,7 +525,7 @@ function PeopleRows() {
       <GroupedHeader>Mensagens fixadas</GroupedHeader>
       <GroupedList>
         <GroupedRow
-          leading={<Face who={{ type: "agent", id: "preview-agent-leo" }} size={30} live={false} />}
+          leading={<Face who={{ type: "agent", id: "preview-agent-leo" }} size={GROUPED_ROW.lead} live={false} />}
           label="Leo"
           sub="Seis pacotes pra três pessoas dá 2 pra cada um."
           value="9:41"
@@ -469,27 +538,6 @@ function PeopleRows() {
           sub="Fechei a planilha com os números da semana."
           value="Ontem"
           remove={unpin("Bia")}
-          onPress={() => {}}
-        />
-      </GroupedList>
-      <GroupedHeader>Painéis</GroupedHeader>
-      <GroupedList>
-        <BoardRow
-          board={{
-            thumbs: [
-              { agentId: "preview-agent-atlas", w: 4 },
-              { agentId: "preview-agent-leo", w: 2 },
-              { agentId: "preview-agent-nina", w: 2 },
-            ],
-          }}
-          title="Vendas da semana"
-          sub="Criado por você · 4 widgets"
-          onPress={() => {}}
-        />
-        <BoardRow
-          board={{ thumbs: [{ agentId: "preview-agent-nina", w: 4 }] }}
-          title="Metas do time"
-          sub="Criado por Atlas · 2 widgets"
           onPress={() => {}}
         />
       </GroupedList>
@@ -508,7 +556,7 @@ function OrderRows() {
       <GroupedHeader>Contas</GroupedHeader>
       <GroupedList>
         <GroupedRow
-          leading={<ProviderLogo id="anthropic" size="row" />}
+          logo={<ProviderLogo id="anthropic" size="row" />}
           label="Trabalho"
           labelLines={2}
           sub="Claude Max · Mac do estúdio"

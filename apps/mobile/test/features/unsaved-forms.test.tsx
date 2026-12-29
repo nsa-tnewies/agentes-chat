@@ -1,14 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-  type AgentGroup,
-  type Machine,
-  type Memory,
-  type TeamAgentDraft,
-  useSkills,
-  type VaultItemDetail,
-} from "@agenteschat/client";
+import type { Machine, Memory, TeamAgentDraft, VaultItemDetail } from "@agenteschat/client";
 import { type ComponentType, useState } from "react";
-import { act } from "../../../../packages/ui/node_modules/@testing-library/react";
 import { notification } from "../../../web/test/fakes/notifications";
 import {
   ADA_ID,
@@ -16,7 +8,6 @@ import {
   asked,
   ENG_ID,
   field,
-  flickSheet,
   ORG_ID,
   on,
   phone,
@@ -30,7 +21,8 @@ import {
 
 const { QuestionScreen } = await import("../../src/features/activity/QuestionScreen");
 const { AgentEditScreen } = await import("../../src/features/agents/AgentEditScreen");
-const { AgentProfileScreen, MemoryFix } = await import("../../src/features/agents/AgentProfileScreen");
+const { MemoryFix } = await import("../../src/features/agents/MemoryFix");
+const { AgentViewScreen } = await import("../../src/features/agents/views/AgentViewScreen");
 const { NewAgentImportPreviewScreen, NewAgentImportScreen } = await import("../../src/features/agents/NewAgentScreen");
 const { useAgentImport } = await import("../../src/features/agents/useAgentImport");
 const { AgentEditorsScreen } = await import("../../src/features/agents/AgentEditorsScreen");
@@ -40,24 +32,22 @@ const { handKeyToVault } = await import("../../src/features/chat/key-guard");
 const { NewMissionScreen } = await import("../../src/features/chat/NewMissionScreen");
 const { NewCodingScreen } = await import("../../src/features/coding/NewCodingScreen");
 const { RenameConnectionScreen } = await import("../../src/features/connectors/ConnectionScreen");
+const { IssueDescriptionScreen } = await import("../../src/features/issues/IssueDescriptionScreen");
 const { NewIssueForm } = await import("../../src/features/issues/NewIssueForm");
 const { AccountPage } = await import("../../src/features/me/AccountPage");
 const { FeedbackSheet } = await import("../../src/features/me/FeedbackSheet");
 const { SuggestPersonScreen } = await import("../../src/features/members/SuggestPerson");
+const { RoutineForm } = await import("../../src/features/routines/RoutineForm");
 const { RenameMachineScreen } = await import("../../src/features/settings/MachineScreen");
 const { openTeamAdjust, TeamAdjustScreen } = await import("../../src/features/right-hand/TeamAdjustScreen");
-const { InstallSkillScreen, SkillScreen } = await import("../../src/features/settings/SkillsScreen");
 const { StorageScreen } = await import("../../src/features/settings/StorageScreen");
-const { SectionSheetStack } = await import("../../src/features/dock/SectionSheet");
-const { router } = await import("../../src/ui/navigation");
-const { SectorScreen } = await import("../../src/features/team/SectorScreen");
 const { VaultAccessScreen } = await import("../../src/features/vault/VaultAccessScreen");
 const { VaultConnectScreen } = await import("../../src/features/vault/VaultConnectScreen");
 const { VaultEnvScreen } = await import("../../src/features/vault/VaultEnvScreen");
 const { VaultItemScreen } = await import("../../src/features/vault/VaultItemScreen");
 const { VaultNewScreen } = await import("../../src/features/vault/VaultNewScreen");
+const { WikiWriteScreen } = await import("../../src/features/wiki/WikiWrite");
 
-const group = { id: "g1", name: "Support", agentIds: [ADA_ID], position: 0, leadUserId: null, backupUserId: null };
 const machine = { id: "m1", name: "Studio", kind: "own", agents: [] };
 const login = {
   id: "v1",
@@ -106,14 +96,9 @@ const TeamAdjust = () => {
   useState(() => openTeamAdjust({ channelId: ENG_ID, messageId: "m1", agent: draft as unknown as TeamAgentDraft }));
   return <TeamAdjustScreen />;
 };
-const ReportSkill = () => {
-  const report = useSkills(ORG_ID).data?.find((skill) => skill.source === "manual");
-  return report ? <SkillScreen id={report.id} /> : null;
-};
 
 const open = async (Screen: ComponentType) => {
   const state = seedState();
-  state.agentGroups = [group as unknown as AgentGroup];
   state.notifications = [structuredClone(question)];
   for (const agent of state.agents) if (agent.id === ATLAS_ID) agent.setup = { role: null, done: [] };
   return show(<Screen />, {
@@ -150,15 +135,6 @@ const pick = async (person: string) => {
   await press(person);
 };
 
-const writeSkill = async () => {
-  await press("Write");
-  await type("Name", "Weekly report");
-  await type(/When to use/, "On Fridays.");
-  await type("Instructions (Markdown)", "Only what changed.");
-};
-
-const writeOnlyItsText = () => press("Write").then(() => type("Instructions (Markdown)", "Only what changed."));
-
 const suggest = async () => {
   await type("Email", "nina@example.com");
   await type(/^Who they are/, "She runs sales");
@@ -175,19 +151,15 @@ const PASTE_FIELD = /paste/i;
 const FORMS: [string, ComponentType, () => Promise<void>, string?][] = [
   ["an agent", () => <AgentEditScreen id={ADA_ID} />, () => type("Name", "Grace"), "Save"],
   ["who edits it", () => <AgentEditorsScreen agentId={ADA_ID} />, () => pick("Walter"), "Save"],
-  ["my account", AccountPage, () => type("Your @", "grace"), "OK"],
+  ["my account", AccountPage, () => type("Your @", "grace"), "Save"],
   ["a computer's name", () => <RenameMachineScreen machineId="m1" />, () => type("Computer name", "Grace"), "Save"],
-  ["a department's name", () => <SectorScreen id="g1" />, () => type("Name", "Grace")],
   ["a connection's name", () => <RenameConnectionScreen id="conn-gh" />, () => type("Name", "Code"), "Save"],
   ["a new mission", () => <NewMissionScreen channelId={ENG_ID} threadId={null} />, () => type(/get done/, "Ship it")],
   ["an agent of a team not made yet", TeamAdjust, () => type("Name", "Grace")],
   ["a new Vault item", () => <VaultNewScreen scope="personal" />, () => fillLogin(), "Save"],
   ["a Vault item", () => <VaultItemScreen id="v1" />, () => type("Name", "Invoices")],
-  ["who uses a Vault item", () => <VaultAccessScreen itemId="v1" />, () => press("Ada"), "Save"],
+  ["who uses a Vault item", () => <VaultAccessScreen itemId="v1" />, () => press(/^All agents/), "Save"],
   ["a .env pasted for the Vault", () => <VaultEnvScreen scope="personal" />, () => type(/paste/, "API_KEY=made-up")],
-  ["a skill's text", ReportSkill, () => press("Edit").then(() => type("Text", "Only what changed."))],
-  ["a new skill, written by hand", InstallSkillScreen, writeSkill, "Install"],
-  ["a new skill with only its text", InstallSkillScreen, writeOnlyItsText],
   [
     "how a new agent works",
     () => <SetupStepScreen agentId={ATLAS_ID} step="how" />,
@@ -212,6 +184,16 @@ const FORMS: [string, ComponentType, () => Promise<void>, string?][] = [
   ],
   ["a password app's token", () => <VaultConnectScreen kind="passwords" />, () => type("Token", "made-up"), "Connect"],
   ["a new task", NewIssueForm, () => type("Title", "Ship it"), "Create"],
+  ["a task's description", () => <IssueDescriptionScreen number={131} />, () => type("Description", "Ship it"), "Save"],
+  ["a wiki page", () => <WikiWriteScreen slug="deploy" />, () => type(/^Text of/, "Every day."), "Save"],
+  [
+    "a wiki page not made yet",
+    () => <WikiWriteScreen title="Days off" folder="" />,
+    () => type(/^Text of/, "Ask a month ahead."),
+    "Save",
+  ],
+  // Who does it and where it delivers are filled in as the lists load: no change of the person's.
+  ["a new routine", () => <RoutineForm editId={null} />, () => type("What to do", "Count the orders"), "Create"],
   ["agents pasted to import", NewAgentImportScreen, () => type(PASTE_FIELD, "Nina, sales")],
   ["the files' own bucket", StorageScreen, () => press("Your own storage").then(() => type("Bucket", "files"))],
 ];
@@ -223,7 +205,7 @@ test.each(FORMS)(
     await change();
     await swipeBack();
     expect(phone.back).toBe(0);
-    await press("Keep editing");
+    await press("Cancel");
     expect(phone.back).toBe(0);
     await swipeBack();
     await press("Discard");
@@ -250,95 +232,6 @@ test.each(FORMS.filter((form) => form[3]))("%s: saved, it leaves and asks nothin
   await change();
   await press(save as string);
   expect(phone.back + phone.opened.length).toBe(1);
-});
-
-/** The section's sheet slides away, whoever closed it. */
-let sheetGone = async () => {};
-const inSection = (Screen: ComponentType) => () => {
-  const [up, setUp] = useState(true);
-  sheetGone = () => act(async () => setUp(false));
-  return up ? (
-    <SectionSheetStack screenOptions={() => ({})}>
-      <Screen />
-    </SectionSheetStack>
-  ) : null;
-};
-
-test("in a section's sheet, a flick with something not saved asks too, and only Discard lets the sheet go", async () => {
-  await open(inSection(NewIssueForm));
-  await type("Title", "Ship it");
-  await flickSheet();
-  expect(phone.back).toBe(0);
-  await press("Keep editing");
-  expect(phone.back).toBe(0);
-  await flickSheet();
-  await press("Discard");
-  expect(phone.back).toBe(1);
-});
-
-test("in a section's sheet, a flick asks nothing once what was typed is taken back or saved", async () => {
-  await open(inSection(NewIssueForm));
-  await type("Title", "Ship it");
-  await type("Title", "");
-  await flickSheet();
-  expect(phone.back).toBe(1);
-});
-
-const twoForms = () => (
-  <>
-    <NewIssueForm />
-    <EndpointForm orgId={ORG_ID} onDone={() => {}} />
-  </>
-);
-
-test("in a section's sheet, each screen with something not saved is asked about before it goes", async () => {
-  await open(inSection(twoForms));
-  await type("Title", "Ship it");
-  await type("Name", "Lab");
-  await flickSheet();
-  await press("Discard");
-  expect(phone.back).toBe(0);
-  await press("Discard");
-  expect(phone.back).toBe(1);
-});
-
-/** Where a link out of a section's sheet opens: a tab once the sheet is gone, a conversation as the sheet closes. */
-const LINKS = [
-  ["a tab", "/search", "/search"],
-  ["a conversation", `/chat/${ENG_ID}`, `/(main)/chat/${ENG_ID}`],
-] as const;
-const followLink = async (href: string) => {
-  await act(async () => router.navigate(href as never));
-};
-
-test.each(LINKS)(
-  "a link to %s out of a section's sheet asks about what isn't saved: declined, it never opens",
-  async (_, href, lands) => {
-    await open(inSection(NewIssueForm));
-    await type("Title", "Ship it");
-    await followLink(href);
-    await press("Keep editing");
-    expect([phone.opened, phone.back]).toEqual([[], 0]);
-    await type("Title", "");
-    await sheetGone();
-    expect(phone.opened).toEqual([]);
-
-    await open(inSection(NewIssueForm));
-    await type("Title", "Ship it");
-    await followLink(href);
-    expect(phone.opened).toEqual([]);
-    await press("Discard");
-    await sheetGone();
-    expect(phone.opened).toEqual([lands]);
-  },
-);
-
-test("a link to a tab out of a section's sheet with nothing to save closes the sheet and opens once it is gone", async () => {
-  await open(inSection(NewIssueForm));
-  await followLink("/search");
-  expect([phone.opened, phone.back]).toEqual([[], 1]);
-  await sheetGone();
-  expect(phone.opened).toEqual(["/search"]);
 });
 
 test("the files' own bucket: turned on, there is nothing left to discard", async () => {
@@ -368,43 +261,6 @@ test("agents pasted and imported: there is nothing left to discard", async () =>
   await press("Read");
   await press(/^Import/);
   await swipeBack();
-  expect(phone.back).toBe(1);
-});
-
-test("a skill installed from a link leaves without asking about one half written by hand", async () => {
-  await open(InstallSkillScreen);
-  await writeOnlyItsText();
-  await press("GitHub link");
-  await type(/./, "https://github.com/acme/skills/tree/main/report");
-  await press("Install");
-  expect(phone.opened).toEqual([expect.stringMatching(/^\/settings\/skills\//)]);
-});
-
-test("several skills installed from a .zip go back to the list without asking about one half written by hand", async () => {
-  const both = ["report", "notes"].map((name) => ({ path: name, name, description: "On Fridays." }));
-  const installed: string[] = [];
-  await show(<InstallSkillScreen initialFile={{ id: "file-1", name: "skills.zip" }} />, {
-    server: (api) => {
-      api.skills.import = async () => ({ choices: both, skipped: [] }) as never;
-      api.skills.importPickedFile = async (_org, _file, paths) => {
-        installed.push(...paths);
-        return both as never;
-      };
-    },
-  });
-  await writeOnlyItsText();
-  await press("Upload .zip");
-  await press("All");
-  await press("Install");
-  expect(installed).toEqual(["report", "notes"]);
-  expect(phone.back).toBe(1);
-});
-
-test("a department deleted leaves without asking about the name typed on it", async () => {
-  await open(() => <SectorScreen id="g1" />);
-  await type("Name", "Grace");
-  await press("Delete department");
-  await press(/Delete/);
   expect(phone.back).toBe(1);
 });
 
@@ -457,7 +313,7 @@ test("a personal workspace's sentence about its person is asked about too, and s
   await show(<SetupStepScreen agentId={ATLAS_ID} step="about" />, { state });
   await type(/about you/i, "I run a bakery");
   await swipeBack();
-  await press("Keep editing");
+  await press("Cancel");
   expect(phone.back).toBe(0);
   await press("Save");
   expect(phone.back).toBe(1);
@@ -473,7 +329,7 @@ const SHEETS = [
     "Notebook",
     async (saved: string, state = seedState()) => {
       state.notebooks = { [ADA_ID]: { shared: notebookPage(saved), mine: notebookPage("") } } as never;
-      await show(<AgentProfileScreen id={ADA_ID} view="memory" />, { state });
+      await show(<AgentViewScreen id={ADA_ID} view="memory" />, { state });
       await press(saved);
       return state;
     },
@@ -514,3 +370,15 @@ test.each(SHEETS)(
     expect(field(name).value).toBe("Someone's newer text");
   },
 );
+
+test("a memory's title is edited beside its text, and saving sends both", async () => {
+  const state = seedState();
+  const memory = { ...memoryOf("Old text"), summary: "Old title" };
+  state.memories = [memory];
+  const props = { agentId: ADA_ID, agentName: "Ada", g: "", source: "", onSee: undefined };
+  await show(<MemoryFix {...props} memory={memory} onDone={() => {}} />, { state });
+  expect(field("Title").value).toBe("Old title");
+  await type("Title", "New title");
+  await press("Save");
+  expect(asked(state, "memory.patch").at(-1)?.[2]).toEqual({ text: "Old text", title: "New title" });
+});

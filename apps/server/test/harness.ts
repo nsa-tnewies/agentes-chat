@@ -144,6 +144,8 @@ export async function createTestServer(
     webDir?: string;
     /** Whether the process counts as overloaded (`watchLoad`); absent = never. */
     overloaded?: () => string | null;
+    /** The apps' reads worked on at once (`readsInLine`); absent: no line. */
+    readsAtOnce?: number;
     /** Product analytics' collector (`ANALYTICS_API_URL` in `env`): a fake fetch; absent = every call fails. */
     analyticsFetch?: typeof fetch;
     /** The voice service for calls (ADR 0298), as `createFakeVoiceService`; absent = no calls. */
@@ -255,6 +257,8 @@ export async function createTestServer(
       gitProxy: engine.gitProxy,
       desktopFetch: options.desktopFetch,
       browserLive: engine.browserLive,
+      // Read at each call, so a test can spy on it.
+      warmWhileTyping: (where) => engine.warmWhileTyping(where),
       router: engine.router,
       streams: engine.streams,
       jevKey: engine.jevKey,
@@ -275,6 +279,7 @@ export async function createTestServer(
     modules: [],
     pingDatabase: async () => {},
     overloaded: options.overloaded,
+    readsAtOnce: options.readsAtOnce,
     appsFetchDocument:
       options.appsFetchDocument ??
       (async () => {
@@ -614,7 +619,7 @@ export async function joinByInvitation(
   admin: Browser,
   orgId: string,
   email: string,
-  options: { role?: "member" | "admin"; as?: Browser } = {},
+  options: { role?: "member" | "admin"; as?: Browser; origin?: string } = {},
 ) {
   // `admin`: invited with the workspace's role that holds `administrator` (its "Admin", ADR 0085).
   let roleIds: string[] = [];
@@ -631,7 +636,7 @@ export async function joinByInvitation(
   });
   if (invited.status !== 201) throw new Error(`invite failed: ${invited.status} ${await invited.text()}`);
   const token = ((await invited.json()) as { url: string }).url.split("/invite/")[1] ?? "";
-  const b = options.as ?? browser(t);
+  const b = options.as ?? browser(t, options.origin);
   if (!options.as) await signUp(b, email);
   const accepted = await b(`/api/app/invitations/${token}/accept`, { json: {} });
   if (accepted.status !== 200) throw new Error(`accept failed: ${accepted.status} ${await accepted.text()}`);
@@ -668,7 +673,7 @@ export async function pairComputer(
   return (await token.json()) as { machineId: string; token: string; name: string; org: { id: string; name: string } };
 }
 
-/** Owner with an organization, a credential and an agent `@dev` in #general (a fixed model, not Automático). */
+/** Owner with an organization, a credential and an agent `@dev` in #general that answers everyone (a fixed model). */
 export async function seedOrg(b: Browser) {
   const created = (await (
     await b("/api/app/organizations", { json: { name: "Acme", context: "Acme builds rockets." } })
@@ -677,6 +682,8 @@ export async function seedOrg(b: Browser) {
     generalChannelId: string;
   };
   const orgId = created.organization.id;
+  // The tests' workspace asks for what is risky, as every workspace from before new ones started at `never` does.
+  await b(`/api/app/organizations/${orgId}/approvals-level`, { method: "PUT", json: { level: "risky" } });
   const credential = (await (
     await b(`/api/app/organizations/${orgId}/credentials`, {
       json: { provider: "anthropic", label: "main", apiKey: "sk-ant-api-secret-9876" },
@@ -690,6 +697,7 @@ export async function seedOrg(b: Browser) {
         model: "claude-sonnet-5-5",
         credentialId: credential.id,
         monthlyBudgetUsd: 50,
+        audience: { mode: "everyone", userIds: [], consultable: true },
       },
     })
   ).json()) as { id: string };

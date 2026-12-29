@@ -154,6 +154,9 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "feedback.goesServer",
     "feedback.offer.goesServer",
     "feedback.offer.sentServer",
+    // A message's report, the same way (ADR 0347).
+    "moderation.report.goesServer",
+    "moderation.report.serverReads",
     // Only a server that set PROBLEM_REPORT_URL=off, which the Cloud never does.
     "problemReport.off",
     "machines.download.title",
@@ -266,6 +269,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
   // message a rule sent to its one candidate.
   routing: ["channelMembers.replyAloneHelp", "receipts.by.only_agent"],
   system: [
+    // Under a Mac's name in the list of computers (`orcaNeedText` checks its system).
+    "coding.orcaNeed.appMac",
     "wiki.import.howTo",
     "machines.download.step1",
     // The ask and the website's choice name the Mac with the PC and Linux words beside it.
@@ -350,8 +355,6 @@ export const ANYWHERE: readonly string[] = [
   // People connect their own computers and phones in every setup, the Cloud included.
   "devices.",
   "mobile.devices.",
-  // The right hand's plan that needs a computer: the workspace's way out is connecting one, in every setup.
-  "rightHand.brain.unusable.connect",
 ];
 
 /** A key's agent-gender variant (`_female`, ADR 0122) goes where its base key goes. */

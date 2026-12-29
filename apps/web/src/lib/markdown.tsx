@@ -2,6 +2,7 @@ import { splitChannelRefs } from "@agenteschat/client/lib/channel-refs";
 import { loneIdRef, splitIdRefs } from "@agenteschat/client/lib/id-refs";
 import { linkPill, sitePill } from "@agenteschat/client/lib/link-pills";
 import {
+  calloutOf,
   headingId,
   INLINE,
   type MdBlock,
@@ -16,7 +17,7 @@ import {
 import { parseFileLink, parseMessageLink } from "@agenteschat/client/lib/message-links";
 import { splitPhones } from "@agenteschat/client/lib/phones";
 import { CLOSE_QUOTE, OPEN_QUOTE, splitQuoted, wholeQuote } from "@agenteschat/client/lib/quoted-words";
-import { BoundedMap } from "@agenteschat/ui";
+import { BoundedMap, SolidBubble } from "@agenteschat/ui";
 import { type ReactNode, useMemo } from "react";
 import { AppLink } from "@/chat/AppLink";
 import { FileRef } from "@/chat/FileRef";
@@ -283,10 +284,14 @@ export interface MarkdownProps {
   embed?: EmbedRenderer;
   /** Internal ids in the words (what agents write: chat, tasks, the wiki); without it they stay text. */
   idRef?: IdRenderer;
+  /** What stands for quote lines (their words, without the "> "), when they are more than the writer's own; else null. */
+  quote?: (words: string) => ReactNode;
   /** Skip a leading `# Title` equal to this (the page shows the title itself). */
   title?: string;
   /** The first lines of a page (a link's hover card): its ```mermaid blocks stay code, the cut may have split one. */
   excerpt?: boolean;
+  /** Show diagram previews when opening a full wiki page. */
+  autoDrawDiagrams?: boolean;
   /** Added to the wrapper. */
   className?: string;
   /** The blocks without a wrapper of their own: a `<details>`'s body, inside its parent's. */
@@ -297,7 +302,6 @@ export interface MarkdownProps {
   onToggleTask?: (line: number) => void;
 }
 
-const CALLOUT = /^\[!([\w-]+)\][+-]?\s*(.*)$/i;
 /**
  * Texts parsed already, by source: a row drawn again (the conversation opened again, scrolled back to) shows its
  * words without parsing them again. Never mutated. Weighed by characters, not texts: the wiki editor's preview parses
@@ -315,14 +319,6 @@ export function parsedMarkdown(source: string, breaks: boolean) {
   return blocks;
 }
 
-/** Obsidian's callout kinds, in our three looks. */
-const calloutKind = (kind: string) =>
-  /^(warning|caution|attention|danger|error|bug|failure|fail|missing|important)$/.test(kind)
-    ? "warning"
-    : /^(tip|hint|success|check|done)$/.test(kind)
-      ? "tip"
-      : "note";
-
 export function Markdown({
   source,
   variant = "document",
@@ -331,8 +327,10 @@ export function Markdown({
   wikiLink,
   embed,
   idRef,
+  quote,
   title,
   excerpt,
+  autoDrawDiagrams,
   className,
   bare,
   breaks,
@@ -400,7 +398,15 @@ export function Markdown({
         item(b.items[j] ?? "", `${k}-${j}`, () => {
           if (last === sub) return null;
           const L = b.nest?.[sub]?.ordered ? "ol" : "ul";
-          return <L>{items(b, k, sub, last, depth + 1)}</L>;
+          const start = b.nest?.[sub]?.start;
+          return (
+            <L
+              start={start}
+              style={message && start !== undefined ? { counterReset: `md-ol ${start - 1}` } : undefined}
+            >
+              {items(b, k, sub, last, depth + 1)}
+            </L>
+          );
         }),
       );
       j = end;
@@ -439,7 +445,7 @@ export function Markdown({
       case "code": {
         const lang = b.lang.toLowerCase();
         if (lang === "chart") return <ChartOrCode key={k} text={b.text} />;
-        if (lang === "mermaid" && !excerpt) return <MermaidOrCode key={k} text={b.text} />;
+        if (lang === "mermaid" && !excerpt) return <MermaidOrCode key={k} text={b.text} autoDraw={autoDrawDiagrams} />;
         return <CodeBlock key={k} lang={b.lang} text={b.text} />;
       }
       case "list": {
@@ -455,17 +461,23 @@ export function Markdown({
       }
       case "quote": {
         // "> [!note] Título" + lines → a callout (neutral card with an icon), as in Obsidian.
-        const callout = (b.lines[0] ?? "").match(CALLOUT);
-        if (callout && !message) {
-          const kind = calloutKind((callout[1] ?? "note").toLowerCase());
+        const callout = message ? null : calloutOf(b.lines[0] ?? "");
+        if (callout) {
           const rest = b.lines.slice(1).join(" ").trim();
           return (
-            <aside key={k} className="md__callout" data-kind={kind}>
-              {callout[2] ? <b className="md__callout-title">{inline(callout[2], `${k}t`)}</b> : null}
+            <aside key={k} className="md__callout" data-kind={callout.look}>
+              {callout.title ? <b className="md__callout-title">{inline(callout.title, `${k}t`)}</b> : null}
               {rest ? <span className="md__callout-body">{inline(rest, `${k}b`)}</span> : null}
             </aside>
           );
         }
+        const original = quote?.(b.lines.join("\n"));
+        if (original)
+          return (
+            <blockquote key={k} className="md__original">
+              {original}
+            </blockquote>
+          );
         return <blockquote key={k}>{inline(b.text, k)}</blockquote>;
       }
       case "embed":
@@ -486,13 +498,19 @@ export function Markdown({
               embed={embed}
               idRef={idRef}
               excerpt={excerpt}
+              autoDrawDiagrams={autoDrawDiagrams}
               breaks={breaks}
               bare
             />
           </details>
         );
       case "table":
-        return <TableCard key={k} header={b.header} rows={b.rows} align={b.align} inline={inline} preview={message} />;
+        // A table stands on the page's surface, in a solid bubble of mine too.
+        return (
+          <SolidBubble.Provider key={k} value={null}>
+            <TableCard header={b.header} rows={b.rows} align={b.align} inline={inline} preview={message} />
+          </SolidBubble.Provider>
+        );
     }
     return null;
   });

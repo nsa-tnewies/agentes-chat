@@ -28,9 +28,9 @@ test("a task that waits on your approval is approved or declined on its screen, 
   await press("Approve");
   expect(asked(state, "approvals.approve").map((args) => args[1])).toEqual(["merge"]);
   const declined = await open({ status: "waiting_approval" });
-  await press("Decline");
-  await type(/Decline/, "Not today");
-  await press("Decline");
+  await press("Refuse");
+  await type(/Refuse/, "Not today");
+  await press("Refuse");
   expect(asked(declined, "approvals.refuse").map((args) => args.slice(1))).toEqual([["merge", "Not today"]]);
 });
 
@@ -103,15 +103,8 @@ test("a task being stopped isn't offered to be stopped again", async () => {
     },
   });
   await press("Stop task");
-  await press("Stop");
   expect(words()).toContain("Check the invoices");
   expect(controls()).not.toContain("Stop task");
-});
-
-test("stopping a task that asked other agents says they stop with it", async () => {
-  await open({ helpers: 2 });
-  await press("Stop task");
-  expect(words()).toContain("they are all told");
 });
 
 test("stopping every task of an agent stops the agents they asked too", async () => {

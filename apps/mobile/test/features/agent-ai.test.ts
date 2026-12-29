@@ -155,7 +155,7 @@ describe("the agent's AI", () => {
       about: "About the plan's terms",
       text: "Claude plans are for personal use. Letting other people use yours is a gray area in Claude's terms.",
     });
-    expect(says(en, true).line).toBe("Ada answers anyone who can talk to her, on your Claude plan.");
+    expect(says(en, true).line).toBe("Ada answers anyone who can talk to them, on your Claude plan.");
     expect(says(pt, false)).toEqual({
       line: "A Ada só atende você, pelo seu plano do Claude.",
       about: "Sobre os termos do plano",
@@ -201,13 +201,13 @@ describe("the agent's AI", () => {
     expect(says(pt, false, { plan: "team" }).line).toBe("A Ada só atende você, pelo seu assento do Claude.");
     const glm = planOf("zai");
     expect(says(en, true, { coding: glm })).toMatchObject({
-      line: "Ada answers anyone who can talk to her, on your GLM Coding plan.",
+      line: "Ada answers anyone who can talk to them, on your GLM Coding plan.",
       text: "Z.ai says the plan is for its subscriber only. Letting other people use yours is a gray area in Z.ai's terms.",
     });
     expect(says(pt, false, { coding: glm }).line).toBe("A Ada só atende você, pelo seu plano GLM Coding.");
     // The phone's header over it.
     expect([en("mobile.ai.audience", { context: "female" }), pt("mobile.ai.audience", { context: "female" })]).toEqual([
-      "Who she answers",
+      "Who they answer",
       "Quem ela atende",
     ]);
   });
@@ -261,7 +261,7 @@ describe("the agent's AI", () => {
       ["use", "team@example.com", "Team", null],
       ["also", "Claude Pessoal", "walter@acme.com.br · Max · Também usada por Atlas", null],
       ["also", "walt@gmail.com", "Plus · Também usada por Atlas", null],
-      ["again", "ada@acme.com", "Max · Desconectado, entre de novo", null],
+      ["again", "ada@acme.com", "Max · Sessão encerrada, entre de novo", null],
       ["key", "Claude da Acme", "Claude · termina em 7f2a", "Pago por uso. Conta no orçamento da Ada."],
     ]);
     expect(existingNotes(t, view, [])).toEqual([
@@ -520,10 +520,10 @@ describe("the agent's AI", () => {
     expect(setupWords(t, "pt-BR", glm, { now: { ...now, effort: "medium" } })).toBe("GLM-5.3 pelo GLM Coding");
     // Its Autonomia last, as on the web; one that changes only it can take it, and the toast says so.
     expect(setupWords(t, "pt-BR", { ...view, autonomy: "never" }, { now })).toBe(
-      "Opus pelo plano do Claude · Esforço alto · Autonomia: Não pergunta",
+      "Opus pelo plano do Claude · Esforço alto · Autonomia: Nunca perguntar",
     );
-    expect(t("agentPage.work.brain.copy.withAutonomyLine", { value: t("missions.commandApproval.never") })).toBe(
-      "Não pergunta, como neste agente. Desligado, cada um fica com a sua.",
+    expect(t("agentPage.work.brain.copy.withAutonomyLine", { value: t("approvalsLevel.never.title") })).toBe(
+      "Nunca perguntar, como neste agente. Desligado, cada um fica com a sua.",
     );
   });
 
@@ -565,8 +565,8 @@ describe("the agent's AI", () => {
     ).toEqual({
       title: "Usar os planos de João e Bia?",
       description: [
-        "As conversas com Ada e Atlas vão usar o plano do Claude de João e os limites dele. João vai receber um email avisando.",
-        "As conversas com Lia vão usar o plano do Claude de Bia e os limites dele. Bia vai receber um email avisando.",
+        "As conversas com Ada e Atlas vão usar o plano do Claude de João e os limites dele. João vai receber um e-mail avisando.",
+        "As conversas com Lia vão usar o plano do Claude de Bia e os limites dele. Bia vai receber um e-mail avisando.",
       ].join("\n"),
     });
     // Asked before anything saves: Cancelar returns before the one call.
@@ -808,6 +808,16 @@ describe("the order of use at a limit (ADR 0041 §6)", () => {
     });
     expect(at(full)).toEqual({ moves: true, waits: true, with: null });
     expect(at(view({ accountPinned: true }))).toEqual({ moves: false, waits: true, with: null });
+  });
+
+  test("another maker's account of its order takes its runs at its limit", () => {
+    const mixed = view({
+      accounts: [
+        account("own", { usage: limited, shared: true, useOrder: 0 }),
+        account("chatgpt", { kind: "codex", usage: usage(20), shared: true, useOrder: 1 }),
+      ],
+    });
+    expect(at(mixed)).toEqual({ moves: true, waits: false, with: "chatgpt" });
   });
 
   test("on its computer's own sign-in, the accounts of its order take its runs at its limit too", () => {

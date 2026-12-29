@@ -267,6 +267,11 @@ export async function launch(bin: string, profile: string, touch = false, wholeF
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       "--allow-file-access-from-files",
+      // Chrome on Linux downloads its hyphenation dictionaries a minute or two after it starts, and a page that asked
+      // before keeps going without them: of a screen's two tabs, one hyphenated a long name (`hyphens: auto`) and the
+      // other didn't, a line apart, which `cascadeorder` read as a tie between two sheets. Without the download, no
+      // page on Linux ever hyphenates.
+      "--disable-component-update",
       // Text advances as on every machine, not hinted to this one's pixels.
       "--font-render-hinting=none",
       "--hide-scrollbars",
@@ -297,9 +302,18 @@ export async function launch(bin: string, profile: string, touch = false, wholeF
     log += decoder.decode(value);
     url = log.match(/ws:\/\/\S+/)?.[0];
   }
-  // Kept draining: a full stderr pipe would block Chrome mid-run (Linux runners log to it freely).
+  // Kept draining: a full stderr pipe would block Chrome mid-run (Linux runners log to it freely). Its last 40 lines
+  // stay, for a hang to print, less those of the desktop's message bus, which a runner has not and Chrome keeps trying.
   void (async () => {
-    while (!(await reader.read()).done);
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      const lines = (log + decoder.decode(value, { stream: true })).split("\n");
+      log = lines
+        .filter((line) => !line.includes(":ERROR:dbus/"))
+        .slice(-41)
+        .join("\n");
+    }
   })();
   const ws = new WebSocket(url);
   await new Promise((ok, fail) => {
@@ -327,7 +341,7 @@ export async function launch(bin: string, profile: string, touch = false, wholeF
   /** A DevTools event, from any tab, with the tab's session (`shifts.ts` counts each tab's requests in flight). */
   const on = (method: string, fn: (params: Record<string, unknown>, sessionId?: string) => void) =>
     listeners.set(method, [...(listeners.get(method) ?? []), fn]);
-  return { send, on, close: (signal?: number) => chrome.kill(signal), exited: chrome.exited };
+  return { send, on, stderr: () => log.trim(), close: (signal?: number) => chrome.kill(signal), exited: chrome.exited };
 }
 
 type Send = Awaited<ReturnType<typeof launch>>["send"];
@@ -376,6 +390,7 @@ export const SELF_TESTED = [
   "pad",
   "clipped",
   "overlap",
+  "pressover",
   "wordwrap",
   "midword",
   "stub",
@@ -429,6 +444,7 @@ export const SELF_TESTED = [
   "bleed",
   "stampout",
   "msgcard",
+  "emptycard",
   "tailface",
   "stampover",
   "msgaside",
@@ -436,16 +452,19 @@ export const SELF_TESTED = [
   "rowbadge",
   "pillstart",
   "pilljoin",
+  "ownedge",
   "strayend",
   "formfill",
   "imgsize",
   "nowrapmeta",
+  "contrast",
   "platein",
   "closebtn",
   "headplate",
   "headmeet",
   "sidehead",
   "headglyph",
+  "dockwidth",
   "cardbleed",
   "dialogshell",
   "pagebox",
@@ -463,11 +482,13 @@ export const SELF_TESTED = [
   "optheight",
   "tilefill",
   "tilerow",
+  "callstill",
   "scrollthumb",
 ];
 
-/** Rules about a desktop layout only (panes beside the conversation, a toolbar's one row): a phone has none. */
-export const DESKTOP_ONLY = ["floating", "toolorder", "ghostedge", "headmeet"];
+/** Rules about a desktop layout only (panes beside the conversation, a toolbar's one row): a phone has none. `contrast` is
+ * read once, there. */
+export const DESKTOP_ONLY = ["floating", "toolorder", "ghostedge", "headmeet", "contrast"];
 /**
  * Rules about a phone's layout only (a lone main button as wide as its card, a notice's action under its words, details
  * over the whole screen): a desktop keeps its own width, puts the action beside one line of words and docks the details.
@@ -558,8 +579,8 @@ async function selfTest(tab: Tab, reverse: Tab) {
   await tab.run(`geometry.load(${JSON.stringify(far)})`);
   if (!(await tab.run<boolean>('document.querySelector("p").checkVisibility({ contentVisibilityAuto: true })')))
     wrong.push("a message far off the screen was not laid out");
-  // A conversation's thumb and those inside it are clear until the pointer or the focus is in it, and no message in it is
-  // given their color: one they inherit restyles every message on each Tab.
+  // A conversation's thumb and those inside it are clear until the pointer or the keyboard is in it, and no message in it
+  // is given their color: one they inherit restyles every message on each Tab.
   await tab.resize(WIDTHS[0] as number);
   await tab.reload();
   await tab.run(`geometry.load('<div class="channel__messages"><p>Oi</p><pre>oi</pre></div>')`);
@@ -578,7 +599,12 @@ async function selfTest(tab: Tab, reverse: Tab) {
   await pointAt(-1, -1);
   await tab.run('document.querySelector("pre").tabIndex = 0');
   await tab.run('document.querySelector("pre").focus()');
-  await thumbs("with the focus in it", false);
+  await thumbs("with the focus a click left in it", true);
+  // The frame says a pointer is in use: off, the focus is the keyboard's. Back right after, for the screens this tab lays
+  // out next.
+  await tab.run('document.documentElement.removeAttribute("data-pointer")');
+  await thumbs("with the keyboard in it", false);
+  await tab.run('document.documentElement.setAttribute("data-pointer", "")');
   // The pointer stays where it is left: over the window, the screens after this one would be drawn hovered in this tab
   // and not in its twin.
   if (await tab.run<boolean>('document.documentElement.matches(":hover")'))

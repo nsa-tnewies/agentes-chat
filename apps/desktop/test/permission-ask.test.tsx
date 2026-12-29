@@ -135,11 +135,29 @@ test("Automation, which macOS never tells: its pane, and I allowed it ends the w
     expect(el.querySelector(".dk-sh__help")).toBeNull();
     expect(el.querySelector(".dk-sh__code")?.textContent).toBe("osascript -e 'tell app \"Finder\" to quit'");
     expect(button(el, "I allowed it")).toBeUndefined();
+    // Its pane didn't open: the sheet says so, and Open Settings is there to press again.
+    const open = host.openPrivacy;
+    host.openPrivacy = async () => {
+      throw new Error("no pane");
+    };
+    await act(async () => button(el, "Open Settings")?.click());
+    await until(() => document.querySelector(".dk-toast")?.textContent === "Something went wrong. Try again.");
+    expect(button(el, "I allowed it")).toBeUndefined();
+    host.openPrivacy = open;
     await act(async () => button(el, "Open Settings")?.click());
     expect(host.mac.panes).toEqual(["automation"]);
     // Only the person knows: the one button is now I allowed it, and nothing is kept for a reopening.
     expect(button(el, "Open Settings")).toBeUndefined();
     expect(host.mac.setup).toBeNull();
+    // The answer couldn't be recorded: the sheet says so, and the button is there to press again.
+    const send = host.send;
+    host.send = async () => {
+      throw new Error("Offline");
+    };
+    await act(async () => button(el, "I allowed it")?.click());
+    await until(() => document.querySelector(".dk-toast")?.textContent === "Something went wrong. Try again.");
+    host.send = send;
+    await until(() => button(el, "I allowed it")?.disabled === false);
     await act(async () => button(el, "I allowed it")?.click());
     await until(() => runner?.permissions.length === 0);
   }));
@@ -156,7 +174,7 @@ test("Screen Recording: the app asks before macOS, and its one button raises mac
     expect([...el.querySelectorAll(".dk-sh__how li")].map((li) => li.textContent)).toEqual([
       "Open System Settings\u00a0›\u00a0Privacy & Security\u00a0›\u00a0Screen & System Audio Recording.",
       "Turn on agentes.chat. Not in the list? Click +, then choose agentes.chat in Applications.",
-      "When macOS asks, choose Quit & Reopen: agentes.chat opens again here, and the agent goes on by itself.",
+      "When macOS asks, choose Quit & Reopen: agentes.chat opens again here, and the agent continues on their own.",
     ]);
     expect(host.mac.screenAsks).toBe(0);
     await act(async () => button(el, "Allow")?.click());
@@ -169,7 +187,7 @@ test("reopened by macOS with it on: the sheet says so and that the agent goes on
   sheet(
     async (el, host) => {
       await until(() => el.querySelector("h1")?.textContent === "Screen Recording is on");
-      expect(el.textContent).toContain("Dev goes on with what it was doing.");
+      expect(el.textContent).toContain("Dev goes on with what they were doing.");
       await act(async () => button(el, "Done")?.click());
       expect(host.mac.setup).toBeNull();
       expect(host.mac.screenAsks).toBe(0);

@@ -12,6 +12,20 @@ export const featureKeysPtBR = {
     failed: "Não deu certo. Tente de novo.",
     send: "Enviar",
   },
+  aiSharing: {
+    title: "Permitir o envio para a IA?",
+    text: "Para os agentes responderem, o que você envia onde eles estão, o seu nome e a conversa em volta vão para empresas de IA.",
+    who: "Ver quem recebe e como usam",
+    allowSend: "Permitir e enviar",
+    allow: "Permitir",
+    notNow: "Agora não",
+    held: "Não enviada. Falta permitir a IA.",
+    review: "Rever",
+    viewOnly: "Os agentes leem este arquivo. Para editar aqui, permita o envio para a IA.",
+    allowed: "Permitir envio para a IA",
+    allowedNote: "Sem permitir, você não envia mensagens onde há agentes. O que já foi enviado não volta.",
+    whoGets: "Quem recebe",
+  },
   categories: {
     up: "Subir",
     down: "Descer",
@@ -20,6 +34,7 @@ export const featureKeysPtBR = {
   sections: {
     title: "Seção",
     where: "Onde #{{channel}} fica para você",
+    whereAgent: "Onde {{name}} fica para você",
     whereHelp: "Só a sua lista muda. Cada pessoa arruma as próprias seções.",
     none: "Sem seção",
     order: "Lugar na seção",
@@ -62,7 +77,6 @@ export const featureKeysPtBR = {
   },
   chart: {
     table: "Tabela",
-    item: "Item",
     share: "Parte",
     gone: "Esse gráfico não está mais aberto.",
   },
@@ -116,9 +130,13 @@ export const featureKeysPtBR = {
     search: "Buscar",
     withCount: "{{label}}, {{count}}",
   },
-  dock: {
-    goTo: "Ir para",
-    goToWaiting: "{{label}}, {{waiting}}",
+  menu: {
+    title: "Menu",
+    close: "Fechar menu",
+    forToday_one: "{{count}} para hoje",
+    forToday_other: "{{count}} para hoje",
+    allWorkspaces: "Ver todos",
+    unreadElsewhere: "Não lidas em outros workspaces",
   },
   home: {
     greeting: {
@@ -217,6 +235,8 @@ export const featureKeysPtBR = {
     },
     /** Conversas' strip of the person's Favoritos (the web sidebar's, ADR 0260), under Início's widgets. */
     favorites: "Favoritos",
+    /** The home's widgets before there is one: the row that adds it. */
+    firstWidget: "Adicione o primeiro widget",
     /** Conversas' one list: every chat by its latest activity, with no grouping. */
     recent: "Recentes",
     view: {
@@ -230,6 +250,8 @@ export const featureKeysPtBR = {
     seeAll: "Ver todas as conversas",
     /** On a large screen (the iPhone Duo open), where the open chat stands beside the list while there is none yet. */
     splitEmpty: "Suas conversas abrem aqui.",
+    /** A row whose field still holds words I typed and didn't send, before them. */
+    draft: "Rascunho:",
     wait: {
       verb: {
         approval: "precisa do seu ok",
@@ -242,7 +264,6 @@ export const featureKeysPtBR = {
         question: "Pergunta",
         mission: "Missão",
       },
-      review: "Revisar",
       more_one: "e mais {{count}} esperando você",
       more_other: "e mais {{count}} esperando você",
       open: "Ver o que espera você",
@@ -274,7 +295,27 @@ export const featureKeysPtBR = {
     createChannelPersonal: "Criar conversa em grupo",
     waitIn: "em {{where}}",
     /** A conversation's row swiped left: the pane beside Pin, short so the word fits the pane. */
-    swipe: { mute: "Silenciar", unmute: "Reativar" },
+    swipe: {
+      mute: "Silenciar",
+      unmute: "Reativar",
+      /** Uma palavra só para os dois lados: a estrela, ou a estrela cortada, diz qual. */
+      favorite: "Favorito",
+      read: "Lida",
+      unread: "Não lida",
+      /** Um agente arquivado de volta ao trabalho, um aviso feito de volta na caixa: uma palavra curta (10 letras). */
+      restore: "Restaurar",
+    },
+    /** Lido em voz alta depois do nome de um canal que você silenciou (o alto-falante cortado ao lado dele). */
+    mutedMark: "silenciado",
+    /** Em cima da lista: quais conversas aparecem, e o que ela diz quando não sobra nenhuma. */
+    filter: {
+      label: "Quais conversas mostrar",
+      all: "Todas",
+      unread: "Não lidas",
+      waiting: "Esperando",
+      noUnread: "Você leu tudo",
+      noWaiting: "Nada espera por você",
+    },
     first: {
       title: "Comece pelo seu primeiro agente",
       subtitle: "Dê um nome e diga o que ele faz. Ele aparece aqui, como uma conversa.",
@@ -312,9 +353,23 @@ export const featureKeysPtBR = {
     create: "Criar",
     routineHint: "Um agente faz sozinho, no horário",
     wikiPage: "Página na wiki",
+    event: "Evento",
+    /** The strip of people and agents under what there is to start. */
+    talk: "Conversar com alguém",
     inviteHint: "Por e-mail ou link",
     agent: {
       question: "O que esse agente vai fazer?",
+    },
+    kind: "O que criar",
+    write: {
+      task: "O que precisa ser feito?",
+      event: "O que vai acontecer?",
+      routine: "O que fazer, e quando?",
+    },
+    made: {
+      task: "Tarefa criada",
+      event: "Evento criado",
+      routine: "Rotina criada",
     },
   },
   /** The line over the tab bar that goes with you while an agent does long work or waits on you. */
@@ -337,6 +392,7 @@ export const featureKeysPtBR = {
     waiting: "Recebendo…",
     nothing: "Nada para compartilhar",
     nothingHint: "Abra o que quer mandar e toque em Compartilhar.",
+    noneTakes: "Nenhum agente daqui recebe mensagens suas",
     noAgents: "Nenhum agente ainda",
     noAgentsHint: "Crie um e ele aparece aqui, pronto para receber.",
     createAgent: "Criar agente",
@@ -394,16 +450,12 @@ export const featureKeysPtBR = {
     headerAgent: "{{who}}. Abrir o perfil",
     headerChannel: "{{who}}. Opções",
     headerMembers: "{{who}}. Ver quem está aqui",
-    inPortrait: "No mosaico",
-    otherParticipants: "Outros participantes ({{count}})",
-    seeParticipants: "Ver todos os participantes ({{count}})",
     switchHint: "Segure para trocar de conversa",
     switchTitle: "Trocar de conversa",
     switchSearch: "Buscar conversa",
     switchAgents: "Agentes",
     switchChannels: "Canais",
     switchPeople: "Pessoas",
-    switchNone: "Nenhuma conversa com esse nome.",
     switchWorking: "trabalhando",
     join: "Entrar no canal",
     sending: "Enviando…",
@@ -460,6 +512,7 @@ export const featureKeysPtBR = {
     copied: "Copiado",
     seeAgent: "Ver {{name}}",
     summaryMessage: "Resume a conversa para mim: o que aconteceu enquanto eu estava fora?",
+    summedUp: "{{name}} resumiu a conversa",
     noMission: "Esta conversa não tem missão.",
     missionDone: {
       pause: "Missão pausada",
@@ -819,10 +872,17 @@ export const featureKeysPtBR = {
   },
   threads: {
     title: "Threads",
+    /** What the page's glass offers to ask the right hand. */
+    ask: "O que ficou aberto?",
     section: {
       missions: "Missões",
       threads: "Threads",
     },
+  },
+  /** A page's glass while several of its rows are being picked. */
+  picks: {
+    all: "Selecionar tudo",
+    stop: "Parar de selecionar",
   },
   agents: {
     title: "Agentes",
@@ -831,17 +891,25 @@ export const featureKeysPtBR = {
     subtitle_one: "{{count}} na equipe · {{working}} trabalhando",
     subtitle_other: "{{count}} na equipe · {{working}} trabalhando",
     free: "Livre",
-    workingLabel: "{{name}}, trabalhando",
     new: "Novo agente",
     create: "Criar agente",
     created: "{{name}} chegou na equipe",
-    noGroupSection: "Sem setor",
     workingSection: "Trabalhando",
-    /** The free agents, in no department: the team itself. */
-    teamSection: "Equipe",
-    teamSectionPersonal: "Seus agentes",
-    /** Under the task manager's row when nothing runs or waits. */
-    managerQuiet: "Nada em andamento",
+    /** Em cima da lista: quais agentes aparecem, e o que ela diz quando nenhum está livre. */
+    filter: {
+      label: "Quais agentes mostrar",
+      all: "Todos",
+      free: "Livres",
+      archived: "Arquivados",
+      noneFree: "Nenhum agente livre agora",
+    },
+    /** O menu no fim das palavras, e as ordens em que a lista vem. */
+    order: {
+      title: "Ver os agentes",
+      sector: "Por setor",
+      recent: "Por conversa recente",
+      name: "Por nome",
+    },
     /** A row's state, as text in the state's color (amber only for what waits on the person). */
     state: {
       routine: "Na rotina · {{time}}",
@@ -859,13 +927,13 @@ export const featureKeysPtBR = {
     sectorBackup: "{{name}} substitui",
   },
   agentEdit: {
+    reports: "Quem responde a {{name}}: {{names}}.",
     missing: "Este agente não existe mais.",
     saved: "Alterações salvas",
     adminsOnly: "Só quem pode editar este agente muda a função e as instruções. O nome, só admins.",
     discardTitle: "Descartar as alterações?",
     discardText: "O que você mudou ainda não foi salvo.",
     discard: "Descartar",
-    keepEditing: "Continuar editando",
   },
   newAgent: {
     planHint: "Ou conecte o seu plano de IA: o {{name}} passa a pensar por ele, sem gastar a chave.",
@@ -883,7 +951,7 @@ export const featureKeysPtBR = {
           "O OpenClaw guarda os agentes na pasta `~/.openclaw` do computador. Escolha aqui os arquivos .md de um workspace, ou importe a pasta inteira pelo computador.",
         paperclip: "Cole abaixo o link do pacote no GitHub, ou escolha o COMPANY.md e os outros arquivos .md.",
         agenteschat:
-          "No outro workspace: Configurações\u00a0›\u00a0Importar e exportar\u00a0›\u00a0Baixar o arquivo. Depois escolha o .json aqui.",
+          "No outro workspace: Configurações\u00a0›\u00a0Importar e exportar\u00a0›\u00a0Baixar o arquivo. No app Arquivos, um toque descompacta: escolha o agentes-chat.json que está dentro.",
       },
       pick: "Escolher arquivos",
       pasteTitle: "Ou cole a resposta do outro app ou um link do GitHub",
@@ -907,9 +975,20 @@ export const featureKeysPtBR = {
     owner: "responsável: {{name}}",
     cantTalk: "Este agente não atende você.",
     now: "Agora",
+    /** Depois de "Computador", sobre a imagem dele: o que ele faz aparece na hora. */
+    computerLive: "ao vivo",
+    asleep: "Dormindo",
+    lastTime: "Última vez {{when}}",
     does: "O que faz",
     canUse: "Pode usar",
+    /** How many of its built-in tools are on. */
+    toolsOn: "{{on}} de {{total}}",
     month: "Este mês",
+    /** After the number, larger, in the month of its page. */
+    monthDone_one: "trabalho feito",
+    monthDone_other: "trabalhos feitos",
+    monthPerDay: "{{n}} por dia, em média",
+    lookSaved: "{{name}} está de cara nova.",
     ofMonthBudget: "do orçamento do mês",
     exhaustedF: "A {{name}} usou todo o orçamento do mês.",
     exhaustedM: "O {{name}} usou todo o orçamento do mês.",
@@ -920,7 +999,7 @@ export const featureKeysPtBR = {
     },
   },
   activity: {
-    title: "Caixa de entrada",
+    title: "Caixa",
     /** Under `plan_model_dropped`: opens the agent's model. */
     chooseModel: "Escolher outro modelo",
     /** The pills over Atividade: short, no counts (the section and the tab's badge count). */
@@ -960,6 +1039,8 @@ export const featureKeysPtBR = {
       dm_other: "{{names}} mandaram mensagem",
       agent_question_one: "{{names}} pergunta",
       agent_question_other: "{{names}} perguntam",
+      call_incoming: "{{names}} está ligando para você",
+      call_missed: "{{names}} tentou ligar para você",
       issue_assigned_one: "Tarefa para você",
       issue_assigned_other: "Tarefas para você",
       issue_comment_one: "{{names}} comentou numa tarefa",
@@ -1063,6 +1144,7 @@ export const featureKeysPtBR = {
       computer_back_other: "Um computador voltou",
       app_created_one: "Um app de IA criou coisas para você",
       app_created_other: "Um app de IA criou coisas para você",
+      unknown: "Atualize o app para ver esta notificação",
     },
     markRead: "Marcar como lida",
     markUnread: "Marcar como não lida",
@@ -1088,7 +1170,6 @@ export const featureKeysPtBR = {
     filter: {
       all: "Tudo",
     },
-    nothing: "Nada com “{{q}}”.",
     /** Over the recent conversations and the results: the filters in words, each starting its operator. */
     filters: "Filtros",
     filterWord: {
@@ -1121,11 +1202,10 @@ export const featureKeysPtBR = {
     added: "{{name}} entrou no canal",
   },
   settingsSearch: {
-    open: "Buscar nas configurações",
-    title: "Buscar",
     placeholder: "Buscar nas configurações",
     workspace: "Configurações do workspace",
     words: {
+      email: "endereço, domínio, caixa de entrada, correio",
       status: "ausente, ocupado, presença, online",
       account: "nome, foto, e-mail, fuso, senha, @",
       deleteAccount: "excluir, remover, encerrar conta",
@@ -1144,9 +1224,9 @@ export const featureKeysPtBR = {
       language: "língua, inglês, português, espanhol",
       about: "versão, licenças",
       aiAccounts: "chave, API, provedor, plano, modelo",
-      general: "nome, logo, fuso, contexto",
+      general: "nome, logo, cor, fuso, contexto",
       media: "GIFs, figurinhas",
-      members: "pessoas, equipe, time",
+      members: "membros, pessoas, equipe, time",
       invites: "convidar, convite, link",
       roles: "permissões, cargos",
       usage: "custos, gastos, plano, tokens, orçamento, gráficos de uso de IA, consumo, modelos",
@@ -1170,6 +1250,7 @@ export const featureKeysPtBR = {
     top: "No topo",
     field: "Campo do {{name}}",
     fieldHint: "Para falar com {{name}} sob o título",
+    favoritesHint: "Numa faixa de rostos, e não no topo da lista",
     parts: "O que aparece",
     reset: "Voltar ao padrão",
     /** What VoiceOver says a row's handle does. */
@@ -1218,8 +1299,6 @@ export const featureKeysPtBR = {
     issuesWithMe_one: "{{count}} com você",
     issuesWithMe_other: "{{count}} com você",
     connectors: "Aplicativos",
-    preferences: "Preferências",
-    yourAgents: "Seus agentes",
     newAgent: "Novo",
     thinksWith: "Pensam com",
     on: "Ligadas",
@@ -1227,6 +1306,7 @@ export const featureKeysPtBR = {
     notificationsPhone: "Notificações no celular",
     /** Conversa, under "Ao abrir uma conversa": what the last-read choice shows. */
     chatOpenAtHelp: "Onde você parou, a linha “Novas” marca o que chegou depois.",
+    linksNone: "Nada para vincular à sua conta aqui.",
     notificationsOnHint: "Também chegam no navegador e no app do computador, se estiverem ligadas lá.",
     notificationsOffHint: "Ligue para receber avisos aqui. Os tipos abaixo valem para todos os seus aparelhos.",
     notificationsKindsHint: "A Atividade guarda tudo. Vale para este workspace, em todos os seus aparelhos.",
@@ -1247,7 +1327,6 @@ export const featureKeysPtBR = {
     workspaceMoreElsewhere_other: "Mais {{count}}, em outro servidor",
     workspaceMoreServers_one: "Mais {{count}}, em outros servidores",
     workspaceMoreServers_other: "Mais {{count}}, em outros servidores",
-    allAgents: "Ver todos",
     work: "Trabalho",
     dashboards: "Painéis",
     agentStyle: "Como os agentes falam",
@@ -1255,8 +1334,7 @@ export const featureKeysPtBR = {
     workspacesFoot: "Você continua conectado em cada um e recebe os avisos de todos.",
     workspacesUnreachable: "Sem resposta agora",
     addWorkspace: "Adicionar workspace",
-    addWorkspaceCreate: "Criar um workspace novo",
-    addWorkspaceCreateSub: "No agentes.chat",
+    addWorkspaceCreate: "Novo workspace no agentes.chat",
     /** The sheet from holding the workspace's mark in the bar, and its shorter words (ADR 0154). */
     workspacesHoldHint: "Segure para trocar de workspace",
     addWorkspaceTeamShort: "Entrar em um servidor",
@@ -1279,7 +1357,6 @@ export const featureKeysPtBR = {
     },
     account: {
       title: "Conta",
-      save: "OK",
       changePhoto: "Alterar foto",
       fromLibrary: "Escolher da galeria",
       fromCamera: "Tirar foto",
@@ -1310,7 +1387,6 @@ export const featureKeysPtBR = {
       useOrg: "Usar o fuso do workspace",
       suggested: "Sugeridos",
       all: "Todos",
-      none: "Nenhum fuso com esse nome",
     },
   },
   delete: {
@@ -1399,14 +1475,16 @@ export const featureKeysPtBR = {
     viewList: "Lista",
     viewBoard: "Quadro",
     search: "Buscar tarefas",
-    noMatch: "Nenhuma tarefa com esse nome.",
+    ask: "Pedir algo para o time",
+    show: { team: "Do time", all: "Todas", mine: "Para mim", done: "Feitas" },
     list: {
-      mine: "Para você",
-      in_progress: "Em andamento",
       in_review: "Em revisão",
+      in_progress: "Em andamento",
       todo: "A fazer",
       doneToday: "Feitas hoje",
+      doneBefore: "Feitas antes",
     },
+    unreadElsewhere: "Não lidas, fora da lista abaixo",
     filters: "Filtrar tarefas",
     section: {
       todo: "A fazer",
@@ -1428,10 +1506,6 @@ export const featureKeysPtBR = {
       canceled: "Cancelada",
     },
     until: "até {{date}}",
-    createdBy: "criada por {{name}}",
-    fromMessage: "a partir de uma mensagem",
-    fromAgent: "a partir de um pedido a um agente",
-    fromWebhook: "a partir do {{provider}}",
     workingFor_one: "trabalhando há {{count}} min",
     workingFor_other: "trabalhando há {{count}} min",
     justStarted: "começou agora",
@@ -1443,17 +1517,14 @@ export const featureKeysPtBR = {
     removeFileText: "O arquivo continua no Drive.",
     subIssues: "Subtarefas",
     talk: "Conversar",
+    addDescription: "Escrever uma descrição",
     finish: "Concluir",
     reopen: "Reabrir",
     finished: "#{{number}} concluída",
     reopened: "#{{number}} reaberta",
     changed: "Tarefa atualizada",
-    moved: "#{{number}} foi para {{column}}",
     more: "Mais opções",
     actions: {
-      status: "Coluna",
-      priority: "Prioridade",
-      assignee: "Quem faz",
       cancel: "Cancelar tarefa",
       canceled: "#{{number}} cancelada",
       /** The system alert before cancelling a task from its menu. */
@@ -1472,7 +1543,6 @@ export const featureKeysPtBR = {
       due: "Prazo",
       dueChoice: { none: "Nenhum", today: "Hoje", tomorrow: "Amanhã", friday: "Sexta", nextWeek: "Em uma semana" },
       created: "Tarefa #{{number}} criada",
-      createFailed: "Não deu para criar a tarefa.",
     },
   },
   drive: {
@@ -1480,7 +1550,7 @@ export const featureKeysPtBR = {
     search: "Buscar no Drive",
     type: {
       all: "Tudo",
-      documents: "Documentos",
+      documents: "Docs",
       spreadsheets: "Planilhas",
       presentations: "Apresentações",
       canvases: "Quadros",
@@ -1500,8 +1570,13 @@ export const featureKeysPtBR = {
       file: "Arquivo",
     },
     by: "{{name}} · {{when}}",
-    noResults: "Nada com esses filtros.",
+    editing_one: "{{names}} está editando",
+    editing_other: "{{names}} estão editando",
+    noResults: "Nada desse tipo ainda",
     more: "Mostrar mais",
+    latest: "Últimos arquivos",
+    allFolders_one: "Ver {{count}} pasta",
+    allFolders_other: "Ver as {{count}} pastas",
   },
   // Wiki (the rest of its words are the web's, `wiki.*`).
   constellation: {
@@ -1509,13 +1584,11 @@ export const featureKeysPtBR = {
   },
   memory: {
     title: "Memória",
+    line: "O que seus agentes já aprenderam",
     search: "Buscar nas lembranças",
-    all: "Tudo",
-    recent: "Aprenderam agora há pouco",
-    mostUsed: "Mais usadas",
-    noMatch: "Nenhuma lembrança com isso.",
+    ask: "Contar algo para lembrar",
+    tell: "Guarde isto para todos os agentes: {{text}}",
     gone: "Esta lembrança não existe mais.",
-    of: "Lembrança de {{name}}",
     uses_one: "Usada {{count}} vez",
     uses_other: "Usada {{count}} vezes",
     confirmed: "Confirmada por uma pessoa",
@@ -1524,6 +1597,11 @@ export const featureKeysPtBR = {
     fix: "Corrigir",
     forgetTitle: "Esquecer esta lembrança?",
     forgetText: "{{name}} para de usar isso nas próximas conversas.",
+  },
+  skills: {
+    linkOrName: "Link ou nome do repositório",
+    installMany_one: "Instalar {{count}} skill",
+    installMany_other: "Instalar {{count}} skills",
   },
   proposals: {
     title: "Melhorias dos agentes",
@@ -1541,31 +1619,24 @@ export const featureKeysPtBR = {
     undoneByYou: "Desfeito por você",
   },
   wiki: {
+    noPages: "Nenhuma página ainda.",
+    ask: "Perguntar para a wiki",
+    askAbout: "Perguntar sobre a página",
+    tell: "Veja na wiki: {{text}}",
+    tellFolder: "Veja na wiki, em {{folder}}: {{text}}",
     graph: "Conexões",
     links_one: "{{count}} conexão",
     links_other: "{{count}} conexões",
     linksOut: "Liga para",
     continue: "Continuar lendo",
-    more: "Mais opções",
-    usedBy: "Agentes que usam",
-    readsWeek_one: "{{count}} leitura nesta semana",
-    readsWeek_other: "{{count}} leituras nesta semana",
     blank: "Página em branco.",
     folderGone: "Esta pasta não tem mais páginas.",
-    reads_one: "{{count}} vez",
-    reads_other: "{{count}} vezes",
     taskConflict: "A página mudou e já está atualizada. Marque de novo.",
     view: "Ver",
     notSaved: "Prévia · ainda não salva",
     placeholder: "Escreva aqui. [[ liga outra página.",
     hideKeyboard: "Esconder o teclado",
     createLink: "Criar “{{title}}”",
-    discardTitle: "Sair sem salvar?",
-    discardText: "O que você escreveu aqui se perde.",
-    discard: "Descartar",
-    keepWriting: "Continuar escrevendo",
-    conflictText: "A versão salva agora é a v{{version}}. Veja a diferença e escolha qual fica.",
-    conflictDiff: "Diferença: salva → sua",
     createAndWrite: "Criar e escrever",
     exists: "Já existe uma página com esse título.",
     openExisting: "Abrir a página",
@@ -1574,6 +1645,10 @@ export const featureKeysPtBR = {
   // Rotinas (the rest of its words are the web's, `routines.*`).
   routines: {
     create: "Criar",
+    ask: "Peça uma rotina para {{name}}",
+    later: "Depois",
+    active_one: "{{count}} rotina ativa",
+    active_other: "{{count}} rotinas ativas",
     when: {
       custom: "Do seu jeito",
       write: "Escrever do meu jeito",
@@ -1581,38 +1656,52 @@ export const featureKeysPtBR = {
       monthDay: "Dia {{day}}",
       lastDay: "Último dia",
     },
+    sentence: {
+      posts: "{{when}}, {{agent}} conta {{where}}, {{report}}",
+      whenNew: "só quando tiver novidade",
+      always: "toda vez",
+      someAgent: "um agente",
+      reminds: "{{when}}, {{agent}} manda um lembrete {{where}}",
+      updates: "{{when}}, {{agent}} atualiza o widget {{where}}",
+      byDm: "por DM",
+      inDrive: "num documento do Drive",
+    },
+    lastTimes: "Últimas vezes",
+    askAbout: "Sobre a rotina “{{name}}”: {{text}}",
   },
   // Calendário (the web's words are `calendar.*`; these are the phone's own).
   calendar: {
-    // The chosen day's rows under the month.
-    proposalBy: "Proposta do {{name}}",
-    proposalBy_female: "Proposta da {{name}}",
-    confirm: "Confirmar",
-    due: "prazo",
-    allDay: "dia todo",
-    until: "até {{time}}",
-    nothingThatDay: "Nada marcado.",
-    after: "Depois",
-    showWeek: "Mostrar só a semana",
-    showMonth: "Mostrar o mês",
+    tomorrow: "Amanhã",
+    line: "{{what}}, {{more}}",
+    event: "Evento",
+    call: "Chamada",
+    callIn: "Chamada em {{place}}",
+    callWith: "Chamada com {{name}}",
+    taskDue: "Prazo da tarefa",
+    areIn_one: "{{names}} está na chamada",
+    areIn_other: "{{names}} estão na chamada",
+    lodiJoins: "{{name}} participa",
+    callInChannel: "Chamada em um canal",
+    nothingThatDay: "Nada marcado",
+    nextUp: "Próximo: {{what}}, {{when}}",
+    suggests: "{{name}} sugere esse horário",
+    suggestsWith: "{{name}} sugere esse horário, com {{names}}",
+    ask: "Peça para {{name}} marcar",
     // An event's page.
-    day: "Dia",
-    time: "Horário",
     repeats: "Repete",
     going: "Você vai?",
-    participantsCount: "Participantes · {{count}}",
+    youGo: "Você vai",
+    youDont: "Você não vai",
     timeRange: "{{from}} às {{to}}",
     dayRange: "{{from}} a {{to}}",
     noAnswer: "Não respondeu",
-    agentPrepares: "Prepara um resumo antes de começar",
     task: "Tarefa",
     conversation: "Conversa",
-    deleteEvent: "Apagar evento",
     deleteAsk: "Apagar este evento?",
+    cancelReminderAsk: "Cancelar este lembrete?",
     // Novo evento.
     starts: "Começa",
     ends: "Termina",
-    noRepeat: "Não repete",
     addPeople: "Adicionar pessoa ou agente",
   },
   // Código (ADR 0215; the rest of its words are the web's, `codeSessions.*`).
@@ -1684,10 +1773,6 @@ export const featureKeysPtBR = {
     stopAll_other: "Parar as {{count}} tarefas",
     /** The group over who asked for the task, on its screen. */
     request: "Pedido",
-    /** The system alert before stopping one task from its screen. */
-    stopTitle: "Parar “{{title}}”?",
-    stopBody: "O {{name}} para agora e conta o que já fez na conversa.",
-    stopBody_female: "A {{name}} para agora e conta o que já fez na conversa.",
   },
   // intentional: chats/activity/ui
   homeNow: {
@@ -1697,6 +1782,20 @@ export const featureKeysPtBR = {
       approval: "esperando você",
       question: "espera sua resposta",
       mission: "espera sua revisão",
+    },
+    /**
+     * O começo da linha de uma conversa quando algo ali espera você, antes da coisa em si: "Espera seu ok: fazer o
+     * merge do PR #131". Na conversa do próprio agente o nome já é o da linha; num canal ou numa thread diz quem pede.
+     */
+    waitLead: {
+      approval: "Espera seu ok:",
+      question: "Pergunta:",
+      mission: "Espera sua revisão:",
+    },
+    waitLeadBy: {
+      approval: "{{name}} espera seu ok:",
+      question: "{{name}} pergunta:",
+      mission: "{{name}} espera sua revisão:",
     },
     doingLabel: "trabalhando: {{what}}",
     first: {
@@ -1719,7 +1818,7 @@ export const featureKeysPtBR = {
     open: "Abrir",
     clear: {
       title: "Nada esperando você",
-      text: "Quando um agente precisar de você, aparece aqui primeiro.",
+      text: "O time segue sozinho",
     },
     next: {
       title: "Próximo: {{name}}",
@@ -1729,6 +1828,7 @@ export const featureKeysPtBR = {
       tomorrow: "amanhã às {{time}}",
       later: "{{day}} às {{time}}",
     },
+    prefs: "O que me avisa",
   },
   // end intentional: chats/activity/ui
   // intentional: agents
@@ -1736,7 +1836,6 @@ export const featureKeysPtBR = {
     waitingSection: "Esperando você",
     waitingMore_one: "{{title}} · e mais {{count}} esperando você",
     waitingMore_other: "{{title}} · e mais {{count}} esperando você",
-    waitingLabel: "{{name}}, esperando você",
     owner: "Responsável: {{name}}",
     ownerYou: "Responsável: você",
     did: {
@@ -1839,7 +1938,6 @@ export const featureKeysPtBR = {
     switch: "Trocar computador",
     dismiss: "Fechar aviso",
     rowWaiting: "Esperando o {{computer}}",
-    rowWaitingLabel: "{{name}}, esperando o {{computer}}",
     waiting: {
       routines_one: "{{count}} rotina esperando",
       routines_other: "{{count}} rotinas esperando",
@@ -1856,7 +1954,6 @@ export const featureKeysPtBR = {
       hint: "Tarefas que já mexeram em arquivos no {{computer}} esperam por ele.",
       submit_one: "Trocar {{count}} agente",
       submit_other: "Trocar {{count}} agentes",
-      later: "Agora não",
       on: "Ligado",
       cloudTag: "Sempre ligado",
       managedDesc: "Só deste workspace · um usuário para cada agente",
@@ -2069,7 +2166,7 @@ export const featureKeysPtBR = {
       showHow: "Mostrar como",
       name: "Nome",
       stop: "Parar {{name}}",
-      /** The system alert before stopping who uses the phone now. */
+      /** The question before stopping who uses the phone now. */
       stopTitle: "Parar {{name}} no {{device}}?",
       stopText: "O que está rodando nele para agora. Dá para pedir de novo depois.",
       stopped: "{{device}} voltou de {{name}}",
@@ -2229,9 +2326,8 @@ export const featureKeysPtBR = {
       internet_shared: "Agora os agentes abrem sites pela internet de {{device}}",
       allowOnce: "Permitir uma vez",
       always: "Sempre permitir {{name}}",
-      no: "Não",
       stop: "Parar",
-      /** The system alert before stopping an agent on this person's phone, from the inbox. */
+      /** The question before stopping an agent on this person's phone, from the inbox. */
       stopTitle: "Parar o uso do {{device}}?",
     },
     wait: {
@@ -2249,11 +2345,9 @@ export const featureKeysPtBR = {
   connectors: {
     title: "Aplicativos",
     nonePicked: "Nenhum escolhido ainda",
-    search: "Buscar ou colar um endereço",
+    ask: "O que você quer conectar?",
     connected: "Conectados",
     seeAll: "Ver todos",
-    noResults: "Nenhum app com esse nome. Tente pelo endereço.",
-    soon: "Em breve",
     adminsOnly: "Só um admin da {{org}} conecta apps. Peça para um deles.",
     adminsOnlyPersonal: "Só quem cuida deste workspace conecta apps. Peça para essa pessoa.",
     asks: "{{text}} · pede sua aprovação",
@@ -2283,7 +2377,6 @@ export const featureKeysPtBR = {
       custom: "Do seu jeito",
     },
     safe: "Apagar e publicar sempre pedem você antes.",
-    done: "Pronto",
     disconnect: "Desconectar",
     disconnected: "{{name}} desconectado.",
     usedBy_zero: "Nenhum agente usa",
@@ -2296,7 +2389,6 @@ export const featureKeysPtBR = {
       canTitle: "O que os agentes fazem com ele",
       address: "Endereço",
     },
-    fromAgent: "Conectar um app",
     /** O GitHub com o app agentes.chat (ADR 0156): o app primeiro, uma conta como o outro jeito. */
     githubApp: {
       /** O dono do servidor cria o app na web (o fluxo de manifesto do GitHub precisa da sessão do navegador). */
@@ -2352,6 +2444,7 @@ export const featureKeysPtBR = {
   },
   /** Convidar pessoas and the sent invitations' sheet (ADR 0090); the other words are the shared `members.*`. */
   invitePeople: {
+    noChannels: "Nenhum canal ainda.",
     optional: "Opcional",
     ok: "OK",
     noteHelp: "Aparece no e-mail com o seu nome. Até {{max}} letras.",
@@ -2456,13 +2549,12 @@ export const featureKeysPtBR = {
     home: "Ir para as conversas",
   },
   settings: {
-    edit: "Editar workspace",
+    onWebsite: "Abre o site",
     group: {
-      org: "Workspace",
-      people: "Pessoas",
+      agents: "IA e agentes",
+      connections: "Conexões",
     },
     section: {
-      members: "Membros",
       roles: "Cargos",
       access: "Acesso dos agentes",
       connectors: "Aplicativos",
@@ -2538,9 +2630,7 @@ export const featureKeysPtBR = {
     down: "Mover {{name}} para baixo",
     orderChanged: "A lista de cargos mudou enquanto você mexia. Recarregue e tente de novo.",
     none: "Nenhum cargo ainda. Crie um para dar mais a algumas pessoas.",
-    noMatch: "Nenhum cargo com “{{q}}”.",
     tooMany: "Este workspace já tem 100 cargos. Apague um para criar outro.",
-    loadFailed: "Não consegui carregar os cargos. {{cause}}",
     nobody: "Ninguém",
     reach: {
       permissions_one: "{{count}} permissão",
@@ -2584,7 +2674,6 @@ export const featureKeysPtBR = {
     everyoneCan: "Todos podem",
     only: "Só {{names}}",
     notHeld: "Você não tem esta permissão.",
-    noPermissionMatch: "Nenhuma permissão com “{{q}}”.",
     advanced: "Avançado",
     peopleOnly: "Cargos valem para pessoas. Cada agente tem as próprias permissões, na página dele.",
     nowAbove: "Este cargo agora está acima do seu. Só quem está mais alto muda.",
@@ -2641,7 +2730,6 @@ export const featureKeysPtBR = {
       openAllText: "Todo o histórico fica aberto para o workspace.",
       admin: "Com Administrador, quem tem {{name}} vê todos os canais.",
       onlyGeneral: "Só existe o #general por enquanto.",
-      noMatch: "Nenhum canal com “{{q}}”.",
       ungrouped: "Canais",
       whoSees: "Quem vê",
       invited: "Só quem for adicionado",
@@ -2678,9 +2766,9 @@ export const featureKeysPtBR = {
     },
   },
   vault: {
+    env: { tapToSee: "Toque em uma chave para ver o valor." },
     newItem: "Novo item",
     search: "Buscar no Cofre",
-    noResults: "Nada encontrado para “{{q}}”.",
     missing: "Sumiu",
     usedAt: "usado {{when}}",
     neverUsed: "ainda não usado",
@@ -2690,11 +2778,6 @@ export const featureKeysPtBR = {
       team: "Equipe",
       personal: "Pessoal",
       connections: "Conexões",
-    },
-    kind: {
-      login: "Login",
-      key: "Chave",
-      contact: "Contato",
     },
     kinds: {
       all: "Todos",
@@ -2834,10 +2917,6 @@ export const featureKeysPtBR = {
       onlyYou: "Só você",
       everyone: "Todos do workspace",
       everyoneText: "Qualquer pessoa daqui vê, e os agentes usam para ela.",
-      everyoneIn: "Sim",
-      everyoneOut: "Não",
-      levelIn: "Tem acesso",
-      levelOut: "Sem acesso",
       managersHelp: "Quem cuida das chaves do workspace sempre vê os itens da equipe.",
       managersOnly: "Só quem cuida das chaves",
       inRole: "pessoas de {{role}}",
@@ -2886,6 +2965,7 @@ export const featureKeysPtBR = {
   },
   status: {
     title: "Status",
+    write: "Escrever um status",
     doing: "O que você está fazendo",
     placeholder: "Em reunião, almoçando…",
     noEmoji: "Sem emoji",
@@ -2896,30 +2976,31 @@ export const featureKeysPtBR = {
   dashboards: {
     create: "Criar",
     routineTarget: "o widget dela",
+    ask: "Perguntar sobre os números",
+    askAbout: "Sobre o painel “{{name}}”: {{text}}",
+    // An agent's ask to show a board it made to more people than who asked for it.
+    publish: {
+      workspace: "Publicar este painel para todo o workspace?",
+      roles: "Mostrar este painel para {{roles}}?",
+      now: "Hoje só você vê.",
+      act: "Publicar",
+      show: "Mostrar",
+    },
     pin: {
       which: "Qual gráfico",
     },
     organize: {
-      holdHint: "Segure e arraste para mudar de lugar.",
       up: "Subir",
       down: "Descer",
-      position: "{{at}} de {{count}}",
       saved: "Painel organizado",
-    },
-    edit: {
-      saved: "Painel salvo",
     },
     pinned: "Fixado no topo",
     unpinned: "Desafixado",
     widget: {
-      refreshing: "{{name}} está atualizando.",
-      scheduleSaved: "Agora atualiza {{schedule}}",
-      alertSaved: "Aviso salvo",
-      removed: "Widget tirado. A rotina parou.",
-      routine: "A rotina dele",
+      // When its numbers came, and when they come again ("há 2 min", "amanhã 08:00").
+      fresh: "Atualizado {{ago}}, de novo {{next}}",
       title: "Título",
       titlePlaceholder: "Um nome curto para o widget",
-      titleSaved: "Título salvo",
       screenAdd: "Adicionar à tela inicial",
       screenTitle: "Widget da tela inicial",
       screenPrivacy:
@@ -2967,14 +3048,6 @@ export const featureKeysPtBR = {
       testReal: "Testar com dados de verdade",
       addHome: "Adicionar ao Início",
       addTo: "Adicionar em {{where}}",
-    },
-    /** "Who looks after it", pushed from New widget's card. */
-    agentPick: {
-      search: "Buscar agentes",
-      noMatch: "Nenhum agente com esse nome ou função.",
-      note: "Cada agente lê só os apps a que tem acesso.",
-      reads: "Lê {{apps}}",
-      noApps: "Nenhum app conectado",
     },
     notice: {
       widget_alert_one: "{{names}} sinalizou um widget",
@@ -3117,7 +3190,7 @@ export const featureKeysPtBR = {
       text: "Conecte um app e defina aqui o acesso de cada agente.",
       viewerTitle: "O acesso de cada agente aparece aqui",
       viewerText: "Quem gerencia os aplicativos conecta o primeiro app.",
-      action: "Conectar um app",
+      action: "Adicionar app",
     },
     board: {
       title: "Veja o que importa num painel só",
@@ -3161,9 +3234,6 @@ export const featureKeysPtBR = {
     menu: { undo: "Desfazer", redo: "Refazer" },
     here: {
       title: "Quem está aqui",
-      faces_one: "Mais {{count}} aqui. Ver quem",
-      faces_other: "Mais {{count}} aqui. Ver quem",
-      group: { editing: "Editando", viewing: "Vendo" },
       editing: "editando",
       viewing: "vendo",
       editingAt: "editando {{where}}",
@@ -3174,7 +3244,6 @@ export const featureKeysPtBR = {
       editingShapes_other: "mexendo em {{count}} itens",
       followingName: "Seguindo {{name}}",
       stop: "Parar",
-      aloneHint: "Quem abrir este arquivo aparece aqui.",
     },
     card: {
       sheets_one: "{{count}} aba",
@@ -3190,15 +3259,17 @@ export const featureKeysPtBR = {
       editing: "Editando {{cell}}",
       placeholder: "Digite um valor ou =",
       empty: "Vazia",
+      col: "Coluna {{name}}",
+      row: "Linha {{n}}",
+      nextCol: "Próxima coluna",
+      prevCol: "Coluna anterior",
       cancel: "Deixar como estava",
       done: "Pronto",
       typeKey: "Digitar {{key}}",
-      stats: "Soma {{sum}} · Média {{average}} · Contagem {{count}}",
-      countOnly: "Contagem {{count}}",
-      cantDo: "Não dá para fazer isso aqui",
       copied: "Copiado",
       newSheet: "Nova aba",
       sheetWord: "Planilha",
+      renameSheet: "Renomear aba",
       duplicateSheet: "Duplicar aba",
       copyOf: "{{name}} (cópia)",
       deleteSheet: "Excluir aba",
@@ -3216,6 +3287,8 @@ export const featureKeysPtBR = {
         colsLeft_other: "Inserir {{count}} colunas à esquerda",
         colsRight_one: "Inserir uma coluna à direita",
         colsRight_other: "Inserir {{count}} colunas à direita",
+        rowsCols: "Linhas e colunas",
+        sort: "Ordenar",
         sortUp: "Classificar de A a Z",
         sortDown: "Classificar de Z a A",
         deleteRows_one: "Excluir a linha",
@@ -3265,7 +3338,8 @@ export const featureKeysPtBR = {
       openHint: "Abre o slide",
       editHint: "Edita o texto",
       place: "Slide {{n}} de {{count}}",
-      placeHidden: "Slide {{n}} de {{count}} · oculto na apresentação",
+      /** Under a slide that presenting goes past. */
+      skipped: "Oculto na apresentação",
       deleteTitle: "Excluir o slide {{n}}?",
       deleteText: "Ele sai para todos no arquivo. Desfazer traz de volta.",
       notesPlaceholder: "Escreva o que falar neste slide",
@@ -3275,16 +3349,14 @@ export const featureKeysPtBR = {
         text: "Texto",
         photo: "Foto",
         sending: "Enviando…",
+        add: "Adicionar",
       },
     },
     /** A text box's words on a screen of their own (a slide's, or a canvas's note). */
     text: {
       title: "Texto",
-      noteTitle: "Nota",
-      done: "OK",
       placeholder: "Escreva o texto",
       titlePlaceholder: "Escreva o título",
-      hint: "Cada linha é um parágrafo.",
     },
     /** Presenting. */
     show: {
@@ -3313,11 +3385,9 @@ export const featureKeysPtBR = {
         star: "Estrela",
         line: "Linha",
       },
-      penHint: "Desenhe com o dedo. Dois dedos movem o quadro.",
-      arrowHint: "Arraste de um lugar a outro",
       commentHint: "Toque onde quer comentar",
       pin: "Comentário {{n}} de {{name}}",
-      addToSelection: "Escolher esta também",
+      several: "Escolher outras também",
       emptyText: "Adicione uma nota ou uma foto, ou peça a um agente na conversa.",
     },
     /** A live file's own conversation, from the file: the line under it, its quote, where the file came from. */
@@ -3335,6 +3405,21 @@ export const featureKeysPtBR = {
       imported: "Importado de {{file}} por <0>{{name}}</0>",
       variationsText: "faz variações desta imagem",
     },
+    dock: {
+      ask: "Pedir mudança para {{name}}",
+      askShort: "Pedir mudança",
+      sentTo: "Enviado para {{name}}",
+      sent: "Enviado",
+      notSent: "Não enviado",
+    },
+    now: {
+      document_one: "{{names}} está escrevendo",
+      document_other: "{{names}} estão escrevendo",
+      canvas_one: "{{names}} está desenhando",
+      canvas_other: "{{names}} estão desenhando",
+      here_one: "{{names}} está aqui",
+      here_other: "{{names}} estão aqui",
+    },
     /** A document on the phone (ADR 0200): its blocks, edited one at a time, and the bar over the keyboard. */
     doc: {
       styles: {
@@ -3350,7 +3435,6 @@ export const featureKeysPtBR = {
       italic: "Itálico",
       bullets: "Lista",
       numbers: "Lista numerada",
-      quote: "Citação",
       link: "Adicionar um link",
       linkChoose: "Escolha primeiro as palavras do link",
       linkBad: "Esse endereço não serve para um link",
@@ -3359,15 +3443,15 @@ export const featureKeysPtBR = {
       placeholder: "Escreva aqui",
       add: "Adicionar um parágrafo",
       editHint: "Edita esta parte",
-      notHere: "Esta parte se edita no computador",
+      chooseHint: "Seleciona até aqui",
+      deleted: "Excluído",
     },
   },
   aiHub: {
+    ownerSignsIn: "{{name}} precisa entrar de novo.",
     order: "Ordem de uso",
     orderSub: "No limite, os agentes passam para a próxima conta.",
-    skipped: "pulada",
     orderGroup: "{{plan}} · {{computer}}",
-    noOrder: "Com duas contas da mesma IA num computador, a ordem delas aparece aqui.",
     keyFallback: "Continuar com a chave de API quando todos os planos estiverem no limite",
     keyFallbackHint:
       "Depois da última conta, os agentes seguem pela chave de API do workspace, que cobra por uso. Missões nunca passam para a chave.",
@@ -3499,9 +3583,11 @@ export const featureKeysPtBR = {
     openChat: "Abrir o chat",
     mute: "Silenciar",
     unmute: "Ativar som",
-    cameraOn: "Câmera",
-    cameraOff: "Desligar câmera",
-    speaker: "Alto-falante",
+    microphone: "Microfone",
+    camera: "Câmera",
+    speaker: "Viva-voz",
+    earpiece: "Telefone",
+    headphones: "Fones",
     more: "Mais",
     leave: "Sair",
     captionsOn: "Mostrar legendas",
@@ -3510,11 +3596,12 @@ export const featureKeysPtBR = {
     inviteTitle: "Convidar para a chamada",
     you: "Você",
     speaking: "{{name}} está falando",
+    thinking: "{{name}} está pensando",
+    otherCall: "Você está em outra ligação",
     chip: {
       thinking: "Pensando",
       working: "Trabalhando",
       ringing: "Chamando",
-      joining: "{{name}} entra em um instante",
       sharing: "Compartilhando a tela",
     },
     watchScreen: "Ver a tela de {{name}}",
@@ -3540,7 +3627,6 @@ export const featureKeysPtBR = {
     endedIdle: "A chamada terminou depois de um tempo em silêncio.",
     endedLength: "Durou {{time}}.",
     endedOther: "Todos saíram da chamada.",
-    movedTitle: "Em outro dispositivo",
     movedText: "Você entrou nesta chamada em outro dispositivo.",
     joinHere: "Entrar aqui",
     failedTitle: "A chamada não conectou",
@@ -3550,6 +3636,9 @@ export const featureKeysPtBR = {
     voiceNoteWaits: "As mensagens de voz esperam a chamada terminar",
     channel: "Chamadas",
     channelDescription: "Alguém ligando para você",
+    fullScreen: "Chamadas em tela cheia",
+    fullScreenHint:
+      "Seu celular mostra as chamadas num aviso no topo. Permita a tela cheia para vê-las na tela de bloqueio.",
     recap: {
       title: "Resumo da chamada",
       outside: "Reunião de fora",

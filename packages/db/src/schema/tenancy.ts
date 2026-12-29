@@ -102,6 +102,12 @@ export const organizations = pgTable("organizations", {
   deletionHoldAt: timestamp({ withTimezone: true }),
   deletionHoldReason: text(),
   /**
+   * Set while an admin keeps every agent and routine of the workspace paused, and who did (`agents-pause.ts` in the
+   * engine). A person's own switch: never read nor written by the operator's `standing`.
+   */
+  agentsPausedAt: timestamp({ withTimezone: true }),
+  agentsPausedByUserId: text().references(() => users.id, { onDelete: "set null" }),
+  /**
    * Set while an owner's reset is under way (`org.reset` job): its content goes and it starts over as a new one. The
    * job clears both in the transaction that erases it, so a retry after that erases nothing new.
    */
@@ -449,4 +455,35 @@ export const organizationJoinCodeEvents = pgTable(
     at: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index().on(t.mailbox, t.at), index().on(t.at)],
+);
+
+/**
+ * One person blocking another in a workspace (ADR 0347), read only by who blocked. Leaving the workspace, or deleting
+ * either account, takes the row with the membership.
+ */
+export const personBlocks = pgTable(
+  "person_blocks",
+  {
+    orgId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    blockerId: text().notNull(),
+    blockedId: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.blockerId, t.blockedId] }),
+    // Who blocked the author of what is about to notify people.
+    index().on(t.orgId, t.blockedId),
+    foreignKey({
+      name: "person_blocks_blocker_fk",
+      columns: [t.orgId, t.blockerId],
+      foreignColumns: [organizationMembers.orgId, organizationMembers.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "person_blocks_blocked_fk",
+      columns: [t.orgId, t.blockedId],
+      foreignColumns: [organizationMembers.orgId, organizationMembers.userId],
+    }).onDelete("cascade"),
+  ],
 );

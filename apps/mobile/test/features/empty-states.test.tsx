@@ -14,7 +14,7 @@ const { DriveScreen } = await import("../../src/features/drive/DriveScreen");
 const { IssuesScreen } = await import("../../src/features/issues/IssuesScreen");
 const { MemoryScreen } = await import("../../src/features/memory/MemoryScreen");
 const { ChatTargets } = await import("../../src/features/new/ChatTargets");
-const { RoutinesScreen } = await import("../../src/features/routines/RoutinesScreen");
+const { CalendarPlace } = await import("../../src/features/calendar/CalendarPlace");
 const { AgentAccessScreen } = await import("../../src/features/settings/AccessScreen");
 const { VaultScreen } = await import("../../src/features/vault/VaultScreen");
 const { WikiScreen } = await import("../../src/features/wiki/WikiScreen");
@@ -51,7 +51,7 @@ describe("an empty place offers its first step, and its bar the +, only to who m
     ["tasks", <IssuesScreen key="" />, ["post"], ["New task", "New task"], asIs],
     [
       "routines",
-      <RoutinesScreen key="" />,
+      <CalendarPlace key="" first="routines" />,
       ["manage_routines", "talk_to_agents"],
       ["New routine", "New routine"],
       asIs,
@@ -80,9 +80,9 @@ describe("an empty place offers its first step, and its bar the +, only to who m
   test("an agent's page of apps: who edits it but adds no app to the workspace isn't sent to the store", async () => {
     const page = <AgentAccessScreen agentId={ADA_ID} />;
     await empty(page, ["manage_agents", "talk_to_agents", "manage_connectors"]);
-    expect(offered("Connect an app")).toHaveLength(1);
+    expect(offered("Add an app")).toHaveLength(1);
     await empty(page, ["manage_agents", "talk_to_agents"]);
-    expect(offered("Connect an app")).toEqual([]);
+    expect(offered("Add an app")).toEqual([]);
   });
 
   test.each([true, false])(

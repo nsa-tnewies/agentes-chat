@@ -22,6 +22,12 @@ export const APP_PAGES = {
     label: "deleteAccount.menu",
   },
   account: { web: "/settings/account", phone: "/me/account", may: null, label: "settings.section.account" },
+  appearance: {
+    web: "/settings/appearance",
+    phone: "/me/appearance",
+    may: null,
+    label: "settings.section.appearance",
+  },
   ai_accounts: {
     web: "/settings/usage?tab=accounts",
     phone: "/ai-accounts",
@@ -34,7 +40,7 @@ export const APP_PAGES = {
     may: "configure",
     label: "settings.section.general",
   },
-  members: { web: "/settings/members", phone: "/me/members", may: null, label: "settings.section.members" },
+  members: { web: "/settings/members", phone: "/me/members", may: null, label: "settings.section.membersPersonal" },
   roles: { web: "/settings/roles", phone: "/settings/roles", may: "manage_roles", label: "settings.section.roles" },
   audit: { web: "/settings/audit", phone: "/settings/audit", may: "view_audit", label: "settings.section.audit" },
   usage: { web: "/settings/usage?tab=usage", phone: "/usage", may: null, label: "settings.section.usage" },
