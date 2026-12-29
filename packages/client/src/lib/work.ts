@@ -2,7 +2,15 @@ import { codingToolBaseName } from "@agenteschat/providers/coding";
 import type { TFunction } from "i18next";
 import type { ConnectorDef, Message, OrgSummary, Run, RunStep } from "../api/types";
 import type { LiveCode, LiveOutput, LivePhase, LiveRun, LiveStep, LiveWork } from "../realtime/streams";
-import { type Activity, type ActivityKind, activityVerb, appLabel, PERMISSION_TOOL, toolActivity } from "./activity";
+import {
+  type Activity,
+  type ActivityKind,
+  activityVerb,
+  appLabel,
+  behindText,
+  PERMISSION_TOOL,
+  toolActivity,
+} from "./activity";
 import {
   type CliLine,
   cliLineOf,
@@ -18,6 +26,7 @@ import { capitalize, joinNames, lowerFirst, shortTarget } from "./format";
 import { workDuration } from "./long-work";
 import { MAIL_BRANDS } from "./mail";
 import { catalogLabel, connectorToolWords, toolKey } from "./tool-labels";
+import { readingSites } from "./web-sites";
 
 /**
  * Whether a finished reply shows what the agent did ("Usou 4 ferramentas"): only for a person who turned it on in this
@@ -29,7 +38,7 @@ export const showsActivity = (org: Pick<OrgSummary, "showActivity"> | null | und
 export const toolLabel = (name: string) => name.replace(/[_-]+/g, " ").trim();
 
 /** A tool in "Usou a ferramenta …": the catalog's words, else its own name in words, without the app it starts with. */
-function toolWords(t: TFunction, tool: string, locale?: string) {
+export function toolWords(t: TFunction, tool: string, locale?: string) {
   const worded = catalogLabel(t, tool);
   return worded ? lowerFirst(worded, locale) : toolLabel(toolKey(tool).key || tool);
 }
@@ -55,6 +64,8 @@ export interface WorkItem extends Activity {
   refusal?: string | null;
   /** No result: it never ran (it waited on a person, or the run stopped first). */
   held?: boolean;
+  /** The run was stopped during it. */
+  stopped?: boolean;
   /** What it was given and what it answered, for its open line (shortened). */
   input?: string | null;
   result?: string | null;
@@ -116,6 +127,7 @@ export interface LeftOutServer {
 const LEFT_OUT = {
   app: "app",
   webhook: "webhook",
+  watch: "watch",
   not_lent: "notLent",
   computer: "computer",
   vault_off: "vaultOff",
@@ -146,7 +158,7 @@ export function leftOutLine(t: TFunction, l: LeftOutServer): string {
   const reason = LEFT_OUT[l.reason];
   const name = l.every ? t("chat.work.leftOut.every") : l.name;
   const why = t(`chat.work.leftOut.why.${reason}`, { keys: l.keys.join(", ") });
-  return reason === "app" || reason === "webhook"
+  return reason === "app" || reason === "webhook" || reason === "watch"
     ? t("chat.work.leftOut.line", { name, why })
     : t("chat.work.leftOut.lineFix", { name, why, fix: t(`chat.work.leftOut.fix.${reason}`) });
 }
@@ -285,7 +297,7 @@ const time = (iso: string) => new Date(iso).getTime();
 /** Tool calls of a run (paired with their results), the apps it used and how long it took. */
 export function workFromSteps(
   steps: RunStep[],
-  run?: Pick<Run, "createdAt" | "finishedAt">,
+  run?: Pick<Run, "createdAt" | "finishedAt"> & Partial<Pick<Run, "status">>,
   /** `quietChecks`: a code session's run, where a check that let a command through at once is no line (`quietCheck`). */
   options: { quietChecks?: boolean } = {},
 ): Work {
@@ -408,6 +420,7 @@ export function workFromSteps(
       why,
       ...(refusal ? { refusal } : {}),
       ...(held ? { held: true } : {}),
+      ...(!result && run?.status === "canceled" ? { stopped: true } : {}),
       ...(autoApproved ? { autoApproved } : {}),
       // A permission check opens on the whole command it checked (recorded masked), not on its JSON.
       input: source !== null ? null : typeof s.data.command === "string" ? s.data.command : shortJson(input),
@@ -715,6 +728,8 @@ export interface ToolLine extends Activity {
   ms: number | null;
   count: number;
   why: string | null;
+  /** The run was stopped during it: its line says so in words. */
+  stopped?: boolean;
   /** Refused for its arguments and made right, or being made right: quiet, its own line. */
   slip?: boolean;
   /** A refused command: the refusal's code (`toolWhy` says it in the person's words). */
@@ -743,9 +758,10 @@ const sameLine = (a: ToolLine, b: Activity & { tool: string }) =>
  * Reactions, tool lookups and the line before slow work are left out (`unlisted`), as in `workFromSteps`. `stopped`:
  * the run is over, so the call still running shows as stopped. A call refused for its arguments reads as still at it
  * while the agent tries again, and quietly once one of the same tool works; an error only if the run ends or moves on
- * without that.
+ * without that. `canceled`: someone stopped it, so the call it cut says "Stopped" (`ToolLine.stopped`); false for a
+ * reply that ended by itself.
  */
-export function toolItemsLive(work: LiveWork[], stopped = false): ToolItem[] {
+export function toolItemsLive(work: LiveWork[], stopped = false, canceled = stopped): ToolItem[] {
   const items: ToolItem[] = [];
   const listed = work.filter(listedCall);
   const cliRun = work.some((w) => w.kind === "call" && w.cli !== undefined);
@@ -769,6 +785,7 @@ export function toolItemsLive(work: LiveWork[], stopped = false): ToolItem[] {
           : w.failed
             ? "fail"
             : "done";
+    const cut = canceled && state === "stop" && w.running && !slip;
     const hasCode = Boolean(w.code) || w.output.length > 0;
     const prev = items[items.length - 1];
     const autoApproved = w.autoApproved ?? null;
@@ -785,6 +802,7 @@ export function toolItemsLive(work: LiveWork[], stopped = false): ToolItem[] {
     ) {
       prev.line.count += 1;
       prev.line.state = state;
+      if (cut) prev.line.stopped = true;
       prev.line.ms = prev.line.ms !== null && w.ms !== undefined ? prev.line.ms + w.ms : (prev.line.ms ?? w.ms ?? null);
       return;
     }
@@ -800,6 +818,7 @@ export function toolItemsLive(work: LiveWork[], stopped = false): ToolItem[] {
         ms: w.ms ?? null,
         count: 1,
         why: w.why ? plainWhy(w.why) : null,
+        ...(cut ? { stopped: true } : {}),
         ...(slip ? { slip: true } : {}),
         refusal: w.refusal ?? null,
         input: w.command ?? w.cli?.target ?? null,
@@ -831,6 +850,7 @@ export function toolItemsSaved(work: Work): ToolItem[] {
           ...(s.icon ? { icon: s.icon } : {}),
           tool: s.tool,
           state: slip ? "stop" : s.failed ? "fail" : s.held ? "stop" : "done",
+          ...(s.stopped && !slip ? { stopped: true } : {}),
           ...(slip ? { slip: true } : {}),
           hint: s.hint ?? null,
           ms: s.ms,
@@ -992,14 +1012,19 @@ export function waitStep(
  * The bar's words for one agent at work: its step with a lower-case start, after its name ("Nina consultando o Email ·
  * …"), or "escrevendo…" while it writes (`running`: its words show whole once posted) and no call runs, both with
  * what it is about to do in their place when the server wrote it (`intent`). Its own words
- * only once the turn has gone on for `STEP_WORDS_AFTER_MS`.
+ * only once the turn has gone on for `STEP_WORDS_AFTER_MS`. While it hasn't taken in the newest message here, that it is
+ * on another request or reads this one next (`runsOnLine`): under that message its step would read as an answer to it.
  */
 export function barStep(
   t: TFunction,
-  run: Pick<LiveRun, "status" | "work" | "step" | "startedAt" | "workingSince" | "intent" | "phase">,
+  run: Pick<LiveRun, "status" | "work" | "step" | "startedAt" | "workingSince" | "intent" | "phase" | "web" | "behind">,
   locale?: string,
   now = Date.now(),
 ): string {
+  if (run.behind) return behindText(t, run.behind, 1);
+  // The sites it reads stand under the line: it says how many.
+  const reading = readingSites(t, run);
+  if (reading) return reading;
   const calling = (run.work ?? []).some((w) => w.kind === "call" && w.running);
   if (!calling && run.status === "running")
     return run.intent ? `${lowerFirst(run.intent, locale)}…` : `${activityVerb(t, { kind: "writing" })}…`;

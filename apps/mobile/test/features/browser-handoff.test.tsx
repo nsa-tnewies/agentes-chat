@@ -1,15 +1,21 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import type { BrowserHandoff } from "@agenteschat/client";
-import { fakeBrowserOf } from "../../../web/test/fake-api";
+import { act } from "../../../../packages/ui/node_modules/@testing-library/react";
+import { fakeBrowserOf, fakeMachinesOf } from "../../../web/test/fake-api";
 import { ADA_ID, asked, press, pressable, seedState, show, type, words } from "../render";
 
 /** What went to the agent's page over the app's socket. */
 const sent: { type: string; [key: string]: unknown }[] = [];
 const listen = () => () => {};
+/** The cards listening to the app's socket. */
+const heard = new Set<(message: unknown) => void>();
 const connection = {
   isOpen: true,
   sendBrowserFrame: (frame: (typeof sent)[number]) => sent.push(frame),
-  onBrowserFrame: listen,
+  onBrowserFrame: (hear: (message: unknown) => void) => {
+    heard.add(hear);
+    return () => heard.delete(hear);
+  },
   onStatus: listen,
 };
 mock.module("../../src/providers/realtime", () => ({ useRealtime: () => ({ connection, status: "open" }) }));
@@ -48,11 +54,11 @@ const handedBack = (state: Parameters<typeof asked>[0]) => asked(state, "browser
 const typedInPage = () => sent.filter((frame) => JSON.stringify(frame).includes("482913"));
 
 test.each([true, false])(
-  "in control (full screen %p): codes go in the page, said there, and Done hands back at once",
+  "in control (full screen %p): codes go in the page, said there, and Hand back does it at once",
   async (surface) => {
     const state = await inControl(surface);
     expect(words()).toContain("Codes and passwords go right into the page's field.");
-    await press("Done");
+    await press("Hand back");
     expect(handedBack(state)).toEqual([["ask-1"]]);
   },
 );
@@ -60,9 +66,10 @@ test.each([true, false])(
 test("a note shaped like a code never goes on the first press: the page's field is offered, and only insisting sends it", async () => {
   const state = await inControl(false);
   const note = async (text: string) => {
+    await press("More options");
     await press("Leave a note");
     await type("Anything to add?", text);
-    await press("Done");
+    await press("Hand back");
   };
   await note("482913");
   expect(handedBack(state)).toEqual([]);
@@ -74,19 +81,56 @@ test("a note shaped like a code never goes on the first press: the page's field 
   // Another one typed over it is asked about too.
   await note("482913");
   await type("Anything to add?", "771204");
-  await press("Done");
+  await press("Hand back");
   expect(handedBack(state)).toEqual([]);
   await type("Anything to add?", "482913");
-  await press("Done");
+  await press("Hand back");
   await press("Send anyway");
   expect(handedBack(state)).toEqual([["ask-1", "482913"]]);
 });
 
 test("a note in words goes at once", async () => {
   const state = await inControl(false);
+  await press("More options");
   await press("Leave a note");
   await type("Anything to add?", "Use the test account");
-  await press("Done");
+  await press("Hand back");
   expect(handedBack(state)).toEqual([["ask-1", "Use the test account"]]);
   expect(pressable("Send anyway")).toBeNull();
+});
+
+test("a computer without Google Chrome says so at once, with its name, through the retries", async () => {
+  await show(
+    <SheetHostProvider>
+      <BrowserCard agentId={ADA_ID} surface opens />
+    </SheetHostProvider>,
+    {
+      state: seedState(),
+      server: (api) => {
+        const machines = fakeMachinesOf.get(api);
+        machines?.pair({ id: "m-home", name: "Laptop", agents: [{ id: ADA_ID, name: "Ada", handle: "ada" }] });
+        machines?.pair({ id: "m-asked", name: "Server box" });
+      },
+    },
+  );
+  const push = (message: Record<string, unknown>) =>
+    act(async () => {
+      for (const hear of heard) hear({ agentId: ADA_ID, ...message });
+      await Bun.sleep(20);
+    });
+  await push({
+    type: "browser.unavailable",
+    reason: "unavailable",
+    code: "browser.chrome_missing",
+    machineId: "m-asked",
+  });
+  const missing = "Server box has no Google Chrome, which the browser runs on. Install it there, then try again.";
+  expect(words()).toContain(missing);
+  // A retry's status comes before the computer refuses again.
+  const status = { type: "browser.status", mode: "watch", controllerUserId: null, handoff: null };
+  await push(status);
+  expect(words()).toContain(missing);
+  // Someone else holds the page there now: it opened, and no frame comes to this viewer.
+  await push({ ...status, hidden: true });
+  expect(words()).not.toContain(missing);
 });

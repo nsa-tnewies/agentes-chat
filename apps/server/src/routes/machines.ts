@@ -3,6 +3,7 @@ import {
   CLI_FETCH_FAILURES,
   CLI_INSTALL_CAUSES,
   CLI_INSTALL_STATES,
+  createMemoryRateLimiter,
   FETCH_NAMES,
   INSTALLABLE_CLIS,
   limitIp,
@@ -242,6 +243,17 @@ export const Machine = z
       description:
         "Windows: what holds Codex's commands there (`mxc`; `unelevated`, Codex's own sandbox where MXC is missing; `none`, nothing could). Null elsewhere, or until its runner knows.",
     }),
+    geminiHeld: z
+      .object({
+        program: z.string().nullable().openapi({
+          description: "The program an AppArmor profile has to let through, where AppArmor is what holds it.",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "Linux: the Antigravity CLI's terminal sandbox doesn't start there, so Gemini's own commands never run. Null where it does, or until its runner knows.",
+      }),
     remotePause: z.boolean().openapi({
       description:
         "Its app takes a pause from here (`POST …/pause`); `false`: update the app on it. Never the workspace's own computer.",
@@ -340,6 +352,10 @@ export const Machine = z
         description:
           "The workspace's own computer: its agents use only this person's computer's internet (ADR 0237, \"Use only this computer's internet\"), and it is offline, paused or passing nothing on (`stalled`), so they have none now. Null: they have internet.",
       }),
+    egressOnlyEnded: z.object({ name: z.string(), at: z.string() }).nullable().optional().openapi({
+      description:
+        "A computer that borrows: the person's computer its agents used only the internet of was removed in the last 7 days, which ended that (ADR 0237). Null: nothing to say.",
+    }),
     moving: z.boolean().optional().openapi({
       description:
         "The workspace's own computer is away for what we do to it (`maintenance` says what; a move for apps from before it): it comes back by itself. A change comes as `machine.updated`.",
@@ -705,6 +721,8 @@ export function machineAppRoutes(deps: AppDeps) {
       tags,
       security,
       summary: "Connected computers of the organization (every member)",
+      description:
+        "A connected computer's `hostname`, `arch`, `model`, `runnerVersion`, `lastSeenAt`, `codexSandbox`, `geminiHeld` and browser versions come empty or null unless you paired it or may configure the workspace (`canManage`).",
       request: { params: OrgParams },
       responses: { 200: json(z.object({ machines: z.array(Machine) })), ...errors },
     }),
@@ -1426,7 +1444,7 @@ const HostSyncBody = z.object({
     .openapi({ description: "Organizations whose token the server refused: they get new ones." }),
 });
 
-/** The server's computer syncs every minute; this leaves room for restarts. */
+/** The server's computer syncs every minute, every 3 seconds before its first workspace; this leaves room for restarts. */
 const HOST_SYNC_LIMIT = { limit: 30, windowMs: 60_000 };
 /** Looks for a computer's programs, and installs of them, per person. */
 const CLI_LIMIT = { limit: 20, windowMs: 10 * 60_000 };
@@ -1457,6 +1475,9 @@ const DEVICE_POLL_LIMIT = { limit: 60, windowMs: 60_000 };
  */
 export function registerMachinePublicRoutes(api: OpenAPIHono, deps: AppDeps) {
   const { db, config, adapters } = deps;
+  // Counted in this process: computers ask this all day, and a row written for each call would be the server's most
+  // frequent write. Computers behind one address share its count.
+  const addressAsks = createMemoryRateLimiter();
   api.openapi(
     createRoute({
       method: "get",
@@ -1471,7 +1492,7 @@ export function registerMachinePublicRoutes(api: OpenAPIHono, deps: AppDeps) {
     async (c) => {
       c.header("Cache-Control", "no-store");
       const ip = requestIp(c.req.raw.headers, config.TRUSTED_PROXIES);
-      const limit = await adapters.rateLimiter.consume(`machine-ip:${limitIp(ip)}`, { limit: 120, windowMs: 60_000 });
+      const limit = await addressAsks.consume(limitIp(ip), { limit: 1_200, windowMs: 60_000 });
       if (!limit.allowed) return apiError(c, 429, "rate_limited", "Try again in a minute.");
       const country = c.req.header("cf-ipcountry") ?? "";
       return c.json(

@@ -3,6 +3,20 @@
     "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
     "send": "Senden"
   },
+  "aiSharing": {
+    "title": "Senden an KI erlauben?",
+    "text": "Damit Agenten antworten können, gehen deine Nachrichten dort, wo sie sind, dein Name und die Unterhaltung drumherum an KI-Unternehmen.",
+    "who": "Ansehen, wer es bekommt und wie es genutzt wird",
+    "allowSend": "Erlauben und senden",
+    "allow": "Erlauben",
+    "notNow": "Nicht jetzt",
+    "held": "Nicht gesendet. KI ist noch nicht erlaubt.",
+    "review": "Prüfen",
+    "viewOnly": "Agenten lesen diese Datei. Um sie hier zu bearbeiten, erlaube das Senden an KI.",
+    "allowed": "Senden an KI erlauben",
+    "allowedNote": "Ohne Erlaubnis sendest du keine Nachrichten, wo Agenten sind. Was schon gesendet wurde, kommt nicht zurück.",
+    "whoGets": "Wer es bekommt"
+  },
   "categories": {
     "up": "Nach oben",
     "down": "Nach unten",
@@ -11,6 +25,7 @@
   "sections": {
     "title": "Abschnitt",
     "where": "Wo #{{channel}} für dich steht",
+    "whereAgent": "Wo {{name}} für dich steht",
     "whereHelp": "Nur deine Liste ändert sich. Jede Person ordnet ihre eigenen Abschnitte.",
     "none": "Kein Abschnitt",
     "order": "Platz im Abschnitt",
@@ -52,7 +67,6 @@
   },
   "chart": {
     "table": "Tabelle",
-    "item": "Eintrag",
     "share": "Teilen",
     "gone": "Dieses Diagramm ist nicht mehr geöffnet."
   },
@@ -105,9 +119,13 @@
     "search": "Suche",
     "withCount": "{{label}}, {{count}}"
   },
-  "dock": {
-    "goTo": "Gehe zu",
-    "goToWaiting": "{{label}}, {{waiting}}"
+  "menu": {
+    "title": "Menü",
+    "close": "Menü schließen",
+    "forToday_one": "{{count}} für heute",
+    "forToday_other": "{{count}} für heute",
+    "allWorkspaces": "Alle ansehen",
+    "unreadElsewhere": "Ungelesenes in anderen Workspaces"
   },
   "home": {
     "greeting": {
@@ -197,6 +215,7 @@
       "kept": "Du siehst, was schon in der App war."
     },
     "favorites": "Favoriten",
+    "firstWidget": "Füge dein erstes Widget hinzu",
     "recent": "Zuletzt",
     "view": {
       "title": "Unterhaltungen anzeigen",
@@ -207,6 +226,7 @@
     },
     "seeAll": "Alle Chats ansehen",
     "splitEmpty": "Deine Chats öffnen sich hier.",
+    "draft": "Entwurf:",
     "wait": {
       "verb": {
         "approval": "braucht dein Okay",
@@ -219,7 +239,6 @@
         "question": "Frage",
         "mission": "Mission"
       },
-      "review": "Prüfen",
       "more_one": "und {{count}} weitere wartet auf dich",
       "more_other": "und {{count}} weitere warten auf dich",
       "open": "Sehen, was auf dich wartet"
@@ -250,7 +269,20 @@
     "waitIn": "in {{where}}",
     "swipe": {
       "mute": "Stumm",
-      "unmute": "Ton an"
+      "unmute": "Ton an",
+      "favorite": "Favorit",
+      "read": "Gelesen",
+      "unread": "Ungelesen",
+      "restore": "Zurück"
+    },
+    "mutedMark": "stummgeschaltet",
+    "filter": {
+      "label": "Welche Chats zu sehen sind",
+      "all": "Alle",
+      "unread": "Ungelesen",
+      "waiting": "Wartet",
+      "noUnread": "Du hast alles gelesen",
+      "noWaiting": "Nichts wartet auf dich"
     },
     "first": {
       "title": "Starte mit deinem ersten Agenten",
@@ -281,16 +313,29 @@
     "channelFine": "Für ein Team oder ein Thema.",
     "channelPersonal": "Gruppenunterhaltung",
     "channelFinePersonal": "Für ein Thema, mit mehreren Agenten.",
-    "chatSearch": "Nach einer Person oder einem Agenten suchen",
+    "chatSearch": "Person oder Agent suchen",
     "to": "An:",
     "people": "Personen",
     "search": "Person oder Agent",
     "create": "Erstellen",
     "routineHint": "Ein Agent erledigt es selbst, nach Zeitplan",
     "wikiPage": "Wiki-Seite",
+    "event": "Termin",
+    "talk": "Mit jemandem chatten",
     "inviteHint": "Per E-Mail oder Link",
     "agent": {
       "question": "Was soll er machen?"
+    },
+    "kind": "Was erstellt wird",
+    "write": {
+      "task": "Was soll erledigt werden?",
+      "event": "Was steht an?",
+      "routine": "Was soll passieren, und wann?"
+    },
+    "made": {
+      "task": "Aufgabe erstellt",
+      "event": "Termin erstellt",
+      "routine": "Routine erstellt"
     }
   },
   "along": {
@@ -311,6 +356,7 @@
     "waiting": "Wird empfangen…",
     "nothing": "Nichts zu teilen",
     "nothingHint": "Öffne, was du senden willst, und tippe auf Teilen.",
+    "noneTakes": "Kein Agent hier nimmt Nachrichten von dir an",
     "noAgents": "Noch keine Agenten",
     "noAgentsHint": "Erstelle einen, dann erscheint er hier, bereit zum Empfangen.",
     "createAgent": "Agent erstellen"
@@ -364,16 +410,12 @@
     "headerAgent": "{{who}}. Profil öffnen",
     "headerChannel": "{{who}}. Optionen",
     "headerMembers": "{{who}}. Sehen, wer hier ist",
-    "inPortrait": "Im Gruppenbild",
-    "otherParticipants": "Weitere Mitglieder ({{count}})",
-    "seeParticipants": "Alle Mitglieder anzeigen ({{count}})",
     "switchHint": "Gedrückt halten, um die Unterhaltung zu wechseln",
     "switchTitle": "Unterhaltung wechseln",
     "switchSearch": "Unterhaltungen durchsuchen",
     "switchAgents": "Agenten",
     "switchChannels": "Kanäle",
     "switchPeople": "Personen",
-    "switchNone": "Keine Unterhaltung mit diesem Namen.",
     "switchWorking": "arbeitet",
     "join": "Dem Kanal beitreten",
     "sending": "Wird gesendet…",
@@ -430,6 +472,7 @@
     "copied": "Kopiert",
     "seeAgent": "{{name}} ansehen",
     "summaryMessage": "Fass mir den Chat zusammen: Was ist passiert, während ich weg war?",
+    "summedUp": "{{name}} hat den Chat zusammengefasst",
     "noMission": "Dieser Chat hat keine Mission.",
     "missionDone": {
       "pause": "Mission pausiert",
@@ -780,10 +823,15 @@
   },
   "threads": {
     "title": "Threads",
+    "ask": "Was ist noch offen?",
     "section": {
       "missions": "Missionen",
       "threads": "Threads"
     }
+  },
+  "picks": {
+    "all": "Alles auswählen",
+    "stop": "Auswahl beenden"
   },
   "agents": {
     "title": "Agenten",
@@ -791,15 +839,23 @@
     "subtitle_one": "{{count}} im Team · {{working}} arbeiten",
     "subtitle_other": "{{count}} im Team · {{working}} arbeiten",
     "free": "Frei",
-    "workingLabel": "{{name}}, arbeitet",
     "new": "Neuer Agent",
     "create": "Agent erstellen",
     "created": "{{name}} ist jetzt im Team",
-    "noGroupSection": "Keine Abteilung",
     "workingSection": "Bei der Arbeit",
-    "teamSection": "Team",
-    "teamSectionPersonal": "Deine Agenten",
-    "managerQuiet": "Nichts in Arbeit",
+    "filter": {
+      "label": "Welche Agenten zu sehen sind",
+      "all": "Alle",
+      "free": "Frei",
+      "archived": "Archiviert",
+      "noneFree": "Gerade ist kein Agent frei"
+    },
+    "order": {
+      "title": "Agenten anzeigen",
+      "sector": "Nach Abteilung",
+      "recent": "Nach letzter Unterhaltung",
+      "name": "Nach Name"
+    },
     "state": {
       "noAi": "Keine KI verbunden",
       "connect": "Verbinden",
@@ -814,13 +870,13 @@
     "sectorBackup": "{{name}} vertritt"
   },
   "agentEdit": {
+    "reports": "Wer an {{name}} berichtet: {{names}}.",
     "missing": "Diesen Agenten gibt es nicht mehr.",
     "saved": "Änderungen gespeichert",
     "adminsOnly": "Nur wer diesen Agenten bearbeiten darf, ändert Rolle und Anweisungen. Den Namen nur Admins.",
     "discardTitle": "Änderungen verwerfen?",
     "discardText": "Deine Änderungen sind noch nicht gespeichert.",
-    "discard": "Verwerfen",
-    "keepEditing": "Weiter bearbeiten"
+    "discard": "Verwerfen"
   },
   "newAgent": {
     "planHint": "Oder verbinde dein KI-Abo: Dann denkt {{name}} damit, ohne den Schlüssel zu belasten.",
@@ -832,7 +888,7 @@
         "hermes": "Hermes exportiert über ein Terminal (`hermes profile export`) als .tar.gz, die das Handy nicht öffnen kann. Importiere sie am Computer oder wähle hier die .md- und .yaml-Dateien des Profils.",
         "openclaw": "OpenClaw speichert Agenten im Ordner `~/.openclaw` auf dem Computer. Wähle hier die .md-Dateien eines Workspace oder importiere den ganzen Ordner am Computer.",
         "paperclip": "Füge unten den GitHub-Link des Pakets ein oder wähle seine COMPANY.md und die anderen .md-Dateien.",
-        "agenteschat": "Im anderen Workspace: Einstellungen › Import und Export › Datei herunterladen. Wähle dann hier die .json."
+        "agenteschat": "Im anderen Workspace: Einstellungen › Import und Export › Datei herunterladen. In der Dateien-App entpackt ein Tippen sie: Wähle hier die agentes-chat.json darin."
       },
       "pick": "Dateien auswählen",
       "pasteTitle": "Oder füge die Antwort der anderen App oder einen GitHub-Link ein",
@@ -854,9 +910,17 @@
     "owner": "Verantwortlich: {{name}}",
     "cantTalk": "Dieser Agent arbeitet nicht mit dir.",
     "now": "Jetzt",
+    "computerLive": "live",
+    "asleep": "Schläft",
+    "lastTime": "Zuletzt {{when}}",
     "does": "Was er macht",
     "canUse": "Kann nutzen",
+    "toolsOn": "{{on}} von {{total}}",
     "month": "Diesen Monat",
+    "monthDone_one": "Arbeit erledigt",
+    "monthDone_other": "Arbeiten erledigt",
+    "monthPerDay": "{{n}} pro Tag im Schnitt",
+    "lookSaved": "{{name}} hat einen neuen Look.",
     "ofMonthBudget": "des Budgets dieses Monats",
     "exhaustedF": "{{name}} hat das ganze Budget dieses Monats verbraucht.",
     "exhaustedM": "{{name}} hat das ganze Budget dieses Monats verbraucht.",
@@ -902,6 +966,8 @@
       "dm_other": "{{names}} haben dir Nachrichten geschickt",
       "agent_question_one": "{{names}} fragt",
       "agent_question_other": "{{names}} fragen",
+      "call_incoming": "{{names}} ruft dich an",
+      "call_missed": "{{names}} hat versucht, dich anzurufen",
       "issue_assigned_one": "Eine Aufgabe für dich",
       "issue_assigned_other": "Aufgaben für dich",
       "issue_comment_one": "{{names}} hat eine Aufgabe kommentiert",
@@ -1002,7 +1068,8 @@
       "computer_back_one": "Ein Computer ist wieder da",
       "computer_back_other": "Ein Computer ist wieder da",
       "app_created_one": "Eine KI-App hat etwas für dich erstellt",
-      "app_created_other": "KI-Apps haben etwas für dich erstellt"
+      "app_created_other": "KI-Apps haben etwas für dich erstellt",
+      "unknown": "Aktualisiere die App, um diese Benachrichtigung zu sehen"
     },
     "markRead": "Als gelesen markieren",
     "markUnread": "Als ungelesen markieren",
@@ -1027,7 +1094,6 @@
     "filter": {
       "all": "Alle"
     },
-    "nothing": "Nichts für „{{q}}“.",
     "filters": "Filter",
     "filterWord": {
       "from": "Von",
@@ -1059,11 +1125,10 @@
     "added": "{{name}} ist dem Kanal beigetreten"
   },
   "settingsSearch": {
-    "open": "Einstellungen durchsuchen",
-    "title": "Suchen",
     "placeholder": "Einstellungen durchsuchen",
     "workspace": "Workspace-Einstellungen",
     "words": {
+      "email": "Adresse, Domain, Posteingang, Mail",
       "status": "abwesend, beschäftigt, Präsenz, online",
       "account": "Name, Foto, E-Mail, Zeitzone, Passwort, Handle",
       "deleteAccount": "löschen, entfernen, Konto schließen",
@@ -1082,9 +1147,9 @@
       "language": "Sprache, Deutsch, Englisch",
       "about": "Version, Lizenzen",
       "aiAccounts": "Schlüssel, API, Anbieter, Plan, Modell",
-      "general": "Name, Logo, Zeitzone, Kontext",
+      "general": "Name, Logo, Farbe, Zeitzone, Kontext",
       "media": "GIFs, Sticker",
-      "members": "Personen, Team",
+      "members": "Mitglieder, Personen, Team",
       "invites": "einladen, Einladung, Link",
       "roles": "Berechtigungen, Rollen",
       "usage": "Kosten, Ausgaben, Plan, Tokens, Budget, Diagramme zur KI-Nutzung, Verbrauch, Modelle",
@@ -1107,6 +1172,7 @@
     "top": "Oben",
     "field": "Feld für {{name}}",
     "fieldHint": "Um {{name}} unter dem Titel zu schreiben",
+    "favoritesHint": "Als Leiste mit Gesichtern statt oben in der Liste",
     "parts": "Was angezeigt wird",
     "reset": "Auf Standard zurücksetzen",
     "move": "{{name}} verschieben",
@@ -1151,14 +1217,13 @@
     "issuesWithMe_one": "{{count}} bei dir",
     "issuesWithMe_other": "{{count}} bei dir",
     "connectors": "Apps",
-    "preferences": "Einstellungen",
-    "yourAgents": "Deine Agenten",
     "newAgent": "Neu",
     "thinksWith": "Sie denken mit",
     "on": "An",
     "off": "Aus",
     "notificationsPhone": "Benachrichtigungen auf diesem Handy",
     "chatOpenAtHelp": "Wo du aufgehört hast, markiert eine Linie „Neu“, was danach kam.",
+    "linksNone": "Hier gibt es nichts mit deinem Konto zu verknüpfen.",
     "notificationsOnHint": "Sie kommen auch im Browser und in der Desktop-App an, wenn sie dort eingeschaltet sind.",
     "notificationsOffHint": "Schalte sie ein, um hier Benachrichtigungen zu bekommen. Die Arten unten gelten für alle deine Geräte.",
     "notificationsKindsHint": "In der Aktivität bleibt alles. Das gilt für diesen Workspace, auf all deinen Geräten.",
@@ -1177,7 +1242,6 @@
     "workspaceMoreElsewhere_other": "{{count}} weitere, auf einem anderen Server",
     "workspaceMoreServers_one": "{{count}} weiterer, auf anderen Servern",
     "workspaceMoreServers_other": "{{count}} weitere, auf anderen Servern",
-    "allAgents": "Alle ansehen",
     "work": "Arbeit",
     "dashboards": "Dashboards",
     "agentStyle": "Wie Agenten sprechen",
@@ -1185,8 +1249,7 @@
     "workspacesFoot": "Du bleibst in jedem angemeldet und bekommst die Benachrichtigungen von allen.",
     "workspacesUnreachable": "Gerade keine Antwort",
     "addWorkspace": "Workspace hinzufügen",
-    "addWorkspaceCreate": "Neuen Workspace erstellen",
-    "addWorkspaceCreateSub": "Auf agentes.chat",
+    "addWorkspaceCreate": "Neuer Workspace auf agentes.chat",
     "workspacesHoldHint": "Gedrückt halten, um den Workspace zu wechseln",
     "addWorkspaceTeamShort": "Bei einem Server anmelden",
     "addWorkspaceTeamSubShort": "Adresse oder QR-Code des Computers",
@@ -1205,7 +1268,6 @@
     },
     "account": {
       "title": "Konto",
-      "save": "Fertig",
       "changePhoto": "Foto ändern",
       "fromLibrary": "Aus der Mediathek wählen",
       "fromCamera": "Foto aufnehmen",
@@ -1234,8 +1296,7 @@
       "search": "Stadt oder Zeitzone suchen",
       "useOrg": "Zeitzone des Workspace nutzen",
       "suggested": "Vorgeschlagen",
-      "all": "Alle",
-      "none": "Keine Zeitzone mit diesem Namen"
+      "all": "Alle"
     }
   },
   "delete": {
@@ -1324,14 +1385,21 @@
     "viewList": "Liste",
     "viewBoard": "Board",
     "search": "Aufgaben suchen",
-    "noMatch": "Keine Aufgabe mit diesem Namen.",
-    "list": {
-      "mine": "Für dich",
-      "in_progress": "In Arbeit",
-      "in_review": "In Prüfung",
-      "todo": "Zu erledigen",
-      "doneToday": "Heute erledigt"
+    "ask": "Das Team um etwas bitten",
+    "show": {
+      "team": "Team",
+      "all": "Alle",
+      "mine": "Für mich",
+      "done": "Erledigt"
     },
+    "list": {
+      "in_review": "In Prüfung",
+      "in_progress": "In Arbeit",
+      "todo": "Zu erledigen",
+      "doneToday": "Heute erledigt",
+      "doneBefore": "Früher erledigt"
+    },
+    "unreadElsewhere": "Ungelesen, unten nicht angezeigt",
     "filters": "Aufgaben filtern",
     "section": {
       "todo": "Zu erledigen",
@@ -1353,10 +1421,6 @@
       "canceled": "Abgebrochen"
     },
     "until": "fällig {{date}}",
-    "createdBy": "erstellt von {{name}}",
-    "fromMessage": "aus einer Nachricht",
-    "fromAgent": "aus einer Anfrage an einen Agenten",
-    "fromWebhook": "von {{provider}}",
     "workingFor_one": "arbeitet seit {{count}} Min.",
     "workingFor_other": "arbeitet seit {{count}} Min.",
     "justStarted": "gerade gestartet",
@@ -1368,17 +1432,14 @@
     "removeFileText": "Die Datei bleibt im Drive.",
     "subIssues": "Unteraufgaben",
     "talk": "Chat",
+    "addDescription": "Beschreibung schreiben",
     "finish": "Als erledigt markieren",
     "reopen": "Wieder öffnen",
     "finished": "#{{number}} erledigt",
     "reopened": "#{{number}} wieder geöffnet",
     "changed": "Aufgabe aktualisiert",
-    "moved": "#{{number}} nach {{column}} verschoben",
     "more": "Weitere Optionen",
     "actions": {
-      "status": "Spalte",
-      "priority": "Priorität",
-      "assignee": "Wer sie erledigt",
       "cancel": "Aufgabe abbrechen",
       "canceled": "#{{number}} abgebrochen",
       "cancelTitle": "Aufgabe #{{number}} abbrechen?",
@@ -1401,8 +1462,7 @@
         "friday": "Freitag",
         "nextWeek": "In einer Woche"
       },
-      "created": "Aufgabe #{{number}} erstellt",
-      "createFailed": "Die Aufgabe ließ sich nicht erstellen."
+      "created": "Aufgabe #{{number}} erstellt"
     }
   },
   "drive": {
@@ -1433,21 +1493,24 @@
       "file": "Datei"
     },
     "by": "{{name}} · {{when}}",
-    "noResults": "Nichts mit diesen Filtern.",
-    "more": "Mehr zeigen"
+    "editing_one": "{{names}} bearbeitet gerade",
+    "editing_other": "{{names}} bearbeiten gerade",
+    "noResults": "Noch nichts von diesem Typ",
+    "more": "Mehr zeigen",
+    "latest": "Neueste Dateien",
+    "allFolders_one": "{{count}} Ordner anzeigen",
+    "allFolders_other": "Alle {{count}} Ordner anzeigen"
   },
   "constellation": {
     "openHint": "Öffnet, was du am Himmel angetippt hast"
   },
   "memory": {
     "title": "Gedächtnis",
+    "line": "Was deine Agenten gelernt haben",
     "search": "Erinnerungen durchsuchen",
-    "all": "Alle",
-    "recent": "Gerade gelernt",
-    "mostUsed": "Am meisten genutzt",
-    "noMatch": "Keine Erinnerung dazu.",
+    "ask": "Etwas zum Merken sagen",
+    "tell": "Merke dir das für alle Agenten: {{text}}",
     "gone": "Diese Erinnerung gibt es nicht mehr.",
-    "of": "Gedächtnis von {{name}}",
     "uses_one": "{{count}}-mal genutzt",
     "uses_other": "{{count}}-mal genutzt",
     "confirmed": "Von einer Person bestätigt",
@@ -1456,6 +1519,11 @@
     "fix": "Korrigieren",
     "forgetTitle": "Diese Erinnerung vergessen?",
     "forgetText": "{{name}} nutzt das in künftigen Unterhaltungen nicht mehr."
+  },
+  "skills": {
+    "linkOrName": "Link oder Name des Repositorys",
+    "installMany_one": "{{count}} Skill installieren",
+    "installMany_other": "{{count}} Skills installieren"
   },
   "proposals": {
     "title": "Verbesserungen der Agenten",
@@ -1473,71 +1541,84 @@
     "undoneByYou": "Von dir rückgängig gemacht"
   },
   "wiki": {
+    "noPages": "Noch keine Seiten.",
+    "ask": "Das Wiki fragen",
+    "askAbout": "Zu dieser Seite fragen",
+    "tell": "Schau im Wiki nach: {{text}}",
+    "tellFolder": "Schau im Wiki unter {{folder}} nach: {{text}}",
     "graph": "Verknüpfungen",
     "links_one": "{{count}} Verknüpfung",
     "links_other": "{{count}} Verknüpfungen",
     "linksOut": "Verlinkt auf",
     "continue": "Weiterlesen",
-    "more": "Weitere Optionen",
-    "usedBy": "Agenten, die sie nutzen",
-    "readsWeek_one": "{{count}}-mal gelesen diese Woche",
-    "readsWeek_other": "{{count}}-mal gelesen diese Woche",
     "blank": "Leere Seite.",
     "folderGone": "Dieser Ordner hat keine Seiten mehr.",
-    "reads_one": "{{count}}-mal",
-    "reads_other": "{{count}}-mal",
     "taskConflict": "Die Seite hat sich geändert und ist jetzt aktuell. Prüf sie noch einmal.",
     "view": "Ansehen",
     "notSaved": "Vorschau · noch nicht gespeichert",
     "placeholder": "Schreib hier. [[ verlinkt eine andere Seite.",
     "hideKeyboard": "Tastatur ausblenden",
     "createLink": "„{{title}}“ erstellen",
-    "discardTitle": "Ohne Speichern verlassen?",
-    "discardText": "Was du hier geschrieben hast, geht verloren.",
-    "discard": "Verwerfen",
-    "keepWriting": "Weiter schreiben",
-    "conflictText": "Die gespeicherte Version ist jetzt v{{version}}. Sieh dir den Unterschied an und wähle, welche bleibt.",
-    "conflictDiff": "Unterschied: gespeichert → deine",
     "createAndWrite": "Erstellen und schreiben",
     "exists": "Eine Seite mit diesem Titel gibt es schon.",
     "openExisting": "Seite öffnen"
   },
   "routines": {
     "create": "Erstellen",
+    "ask": "{{name}} um eine Routine bitten",
+    "later": "Später",
+    "active_one": "{{count}} aktive Routine",
+    "active_other": "{{count}} aktive Routinen",
     "when": {
       "custom": "Auf deine Art",
       "write": "Auf deine Art schreiben",
       "day": "Tag",
       "monthDay": "Tag {{day}}",
       "lastDay": "Letzter Tag"
-    }
+    },
+    "sentence": {
+      "posts": "{{when}}: {{agent}} postet {{where}}, {{report}}",
+      "whenNew": "nur wenn es etwas Neues gibt",
+      "always": "jedes Mal",
+      "someAgent": "ein Agent",
+      "reminds": "{{when}}: {{agent}} schickt eine Erinnerung {{where}}",
+      "updates": "{{when}}: {{agent}} aktualisiert das Widget {{where}}",
+      "byDm": "per Direktnachricht",
+      "inDrive": "in ein Dokument im Drive"
+    },
+    "lastTimes": "Letzte Ausführungen",
+    "askAbout": "Zur Routine „{{name}}“: {{text}}"
   },
   "calendar": {
-    "proposalBy": "Vorschlag von {{name}}",
-    "confirm": "Bestätigen",
-    "due": "fällig",
-    "allDay": "ganztägig",
-    "until": "bis {{time}}",
-    "nothingThatDay": "Nichts geplant.",
-    "after": "Danach",
-    "showWeek": "Nur die Woche zeigen",
-    "showMonth": "Den Monat zeigen",
-    "day": "Tag",
-    "time": "Uhrzeit",
+    "tomorrow": "Morgen",
+    "line": "{{what}}, {{more}}",
+    "event": "Termin",
+    "call": "Anruf",
+    "callIn": "Anruf in {{place}}",
+    "callWith": "Anruf mit {{name}}",
+    "taskDue": "Aufgabe fällig",
+    "areIn_one": "{{names}} ist dabei",
+    "areIn_other": "{{names}} sind dabei",
+    "lodiJoins": "{{name}} nimmt teil",
+    "callInChannel": "Anruf in einem Kanal",
+    "nothingThatDay": "Nichts geplant",
+    "nextUp": "Als Nächstes: {{what}}, {{when}}",
+    "suggests": "{{name}} schlägt diese Zeit vor",
+    "suggestsWith": "{{name}} schlägt diese Zeit vor, mit {{names}}",
+    "ask": "{{name}} um einen Termin bitten",
     "repeats": "Wiederholt sich",
     "going": "Bist du dabei?",
-    "participantsCount": "Teilnehmende · {{count}}",
+    "youGo": "Du bist dabei",
+    "youDont": "Du bist nicht dabei",
     "timeRange": "{{from}} bis {{to}}",
     "dayRange": "{{from}} bis {{to}}",
     "noAnswer": "Noch keine Antwort",
-    "agentPrepares": "Bereitet vor dem Start eine Zusammenfassung vor",
     "task": "Aufgabe",
     "conversation": "Unterhaltung",
-    "deleteEvent": "Termin löschen",
     "deleteAsk": "Diesen Termin löschen?",
+    "cancelReminderAsk": "Diese Erinnerung abbrechen?",
     "starts": "Beginnt",
     "ends": "Endet",
-    "noRepeat": "Wiederholt sich nicht",
     "addPeople": "Person oder Agent hinzufügen"
   },
   "coding": {
@@ -1588,9 +1669,7 @@
     "allSteps_other": "Alle {{count}} Schritte ansehen",
     "stopAll_one": "Die Aufgabe stoppen",
     "stopAll_other": "Alle {{count}} Aufgaben stoppen",
-    "request": "Anfrage",
-    "stopTitle": "„{{title}}“ stoppen?",
-    "stopBody": "{{name}} stoppt sofort und schreibt in die Unterhaltung, was bisher erledigt ist."
+    "request": "Anfrage"
   },
   "homeNow": {
     "working_one": "{{count}} arbeitet",
@@ -1599,6 +1678,16 @@
       "approval": "wartet auf dich",
       "question": "wartet auf deine Antwort",
       "mission": "wartet auf deine Prüfung"
+    },
+    "waitLead": {
+      "approval": "Braucht dein Okay:",
+      "question": "Fragt:",
+      "mission": "Braucht deine Prüfung:"
+    },
+    "waitLeadBy": {
+      "approval": "{{name}} braucht dein Okay:",
+      "question": "{{name}} fragt:",
+      "mission": "{{name}} braucht deine Prüfung:"
     },
     "doingLabel": "arbeitet an: {{what}}",
     "first": {
@@ -1621,7 +1710,7 @@
     "open": "Öffnen",
     "clear": {
       "title": "Nichts wartet auf dich",
-      "text": "Wenn ein Agent dich braucht, erscheint es zuerst hier."
+      "text": "Das Team macht allein weiter"
     },
     "next": {
       "title": "Als Nächstes: {{name}}",
@@ -1630,13 +1719,13 @@
       "today": "heute um {{time}}",
       "tomorrow": "morgen um {{time}}",
       "later": "{{day}} um {{time}}"
-    }
+    },
+    "prefs": "Was mich benachrichtigt"
   },
   "intentAgents": {
     "waitingSection": "Wartet auf dich",
     "waitingMore_one": "{{title}} · und {{count}} weitere wartet auf dich",
     "waitingMore_other": "{{title}} · und {{count}} weitere warten auf dich",
-    "waitingLabel": "{{name}}, wartet auf dich",
     "owner": "Inhaber: {{name}}",
     "ownerYou": "Inhaber: du",
     "did": {
@@ -1744,7 +1833,6 @@
     "switch": "Computer wechseln",
     "dismiss": "Hinweis schließen",
     "rowWaiting": "Wartet auf {{computer}}",
-    "rowWaitingLabel": "{{name}}, wartet auf {{computer}}",
     "waiting": {
       "routines_one": "{{count}} Routine wartet",
       "routines_other": "{{count}} Routinen warten",
@@ -1761,7 +1849,6 @@
       "hint": "Aufgaben, die schon Dateien auf {{computer}} geändert haben, warten auf ihn.",
       "submit_one": "Für {{count}} Agenten wechseln",
       "submit_other": "Für {{count}} Agenten wechseln",
-      "later": "Nicht jetzt",
       "on": "An",
       "cloudTag": "Immer an",
       "managedDesc": "Nur für diesen Workspace · ein Benutzer pro Agent",
@@ -2131,7 +2218,6 @@
       "internet_shared": "Agenten öffnen Websites jetzt über die Internetverbindung von {{device}}",
       "allowOnce": "Einmal erlauben",
       "always": "{{name}} immer erlauben",
-      "no": "Nein",
       "stop": "Stoppen",
       "stopTitle": "Die Nutzung von {{device}} stoppen?"
     },
@@ -2150,11 +2236,9 @@
   "connectors": {
     "title": "Apps",
     "nonePicked": "Noch keiner ausgewählt",
-    "search": "Suchen oder Adresse einfügen",
+    "ask": "Was möchtest du verbinden?",
     "connected": "Verbunden",
     "seeAll": "Alle anzeigen",
-    "noResults": "Keine App mit diesem Namen. Versuch es mit ihrer Adresse.",
-    "soon": "Bald",
     "adminsOnly": "Nur ein Admin von {{org}} verbindet Apps. Frag einen von ihnen.",
     "adminsOnlyPersonal": "Nur wer diesen Workspace betreut, verbindet Apps. Frag diese Person.",
     "asks": "{{text}} · bittet um deine Freigabe",
@@ -2184,7 +2268,6 @@
       "custom": "Auf deine Art"
     },
     "safe": "Löschen und Veröffentlichen fragen dich immer vorher.",
-    "done": "Fertig",
     "disconnect": "Trennen",
     "disconnected": "{{name}} getrennt.",
     "usedBy_one": "{{names}} nutzt es",
@@ -2196,7 +2279,6 @@
       "canTitle": "Was Agenten damit machen",
       "address": "Adresse"
     },
-    "fromAgent": "App verbinden",
     "githubApp": {
       "createInBrowser": "Im Browser erstellen"
     },
@@ -2242,6 +2324,7 @@
     "blocked": "Die Prüfung wurde nicht geladen. Versuch ein anderes Netzwerk."
   },
   "invitePeople": {
+    "noChannels": "Noch keine Kanäle.",
     "optional": "Optional",
     "ok": "Fertig",
     "noteHelp": "Erscheint in der E-Mail mit deinem Namen. Bis zu {{max}} Zeichen.",
@@ -2312,7 +2395,7 @@
     "rowKeys_one": "{{count}} Schlüssel",
     "rowKeys_other": "{{count}} Schlüssel",
     "taskNoAi": "{{name}} hat noch keine KI: Die Aufgabe wartet, bis eine verbunden ist.",
-    "connect": "KI verbinden",
+    "connect": "Eine KI verbinden",
     "moveHere": "Hierher verschieben",
     "audience": "Wem er antwortet",
     "audience_female": "Wem sie antwortet",
@@ -2331,13 +2414,12 @@
     "home": "Zu den Chats"
   },
   "settings": {
-    "edit": "Workspace bearbeiten",
+    "onWebsite": "Öffnet die Website",
     "group": {
-      "org": "Workspace",
-      "people": "Personen"
+      "agents": "KI und Agenten",
+      "connections": "Verbindungen"
     },
     "section": {
-      "members": "Mitglieder",
       "roles": "Rollen",
       "access": "Zugriff der Agenten",
       "connectors": "Apps"
@@ -2407,9 +2489,7 @@
     "down": "{{name}} nach unten",
     "orderChanged": "Die Rollen haben sich geändert, während du sie verschoben hast. Lade neu und versuch es noch einmal.",
     "none": "Noch keine Rollen. Erstelle eine, um manchen Personen mehr zu geben.",
-    "noMatch": "Keine Rolle passt zu „{{q}}“.",
     "tooMany": "Dieser Workspace hat schon 100 Rollen. Lösche eine, um eine neue zu erstellen.",
-    "loadFailed": "Die Rollen konnten nicht geladen werden. {{cause}}",
     "nobody": "Niemand",
     "reach": {
       "permissions_one": "{{count}} Berechtigung",
@@ -2453,7 +2533,6 @@
     "everyoneCan": "Alle dürfen das",
     "only": "Nur {{names}}",
     "notHeld": "Du hast diese Berechtigung nicht.",
-    "noPermissionMatch": "Keine Berechtigung passt zu „{{q}}“.",
     "advanced": "Erweitert",
     "peopleOnly": "Rollen gelten für Personen. Jeder Agent hat eigene Berechtigungen, auf seiner Seite.",
     "nowAbove": "Diese Rolle steht jetzt über deiner. Nur jemand weiter oben kann sie ändern.",
@@ -2510,7 +2589,6 @@
       "openAllText": "Der ganze Verlauf wird für den Workspace sichtbar.",
       "admin": "Mit Administrator sieht, wer {{name}} hat, alle Kanäle.",
       "onlyGeneral": "Bisher gibt es nur #general.",
-      "noMatch": "Kein Kanal passt zu „{{q}}“.",
       "ungrouped": "Kanäle",
       "whoSees": "Wer sieht",
       "invited": "Nur wer hinzugefügt wird",
@@ -2547,9 +2625,11 @@
     }
   },
   "vault": {
+    "env": {
+      "tapToSee": "Tippe auf einen Schlüssel, um seinen Wert zu sehen."
+    },
     "newItem": "Neuer Eintrag",
     "search": "Im Vault suchen",
-    "noResults": "Nichts passt zu „{{q}}“.",
     "missing": "Fehlt",
     "usedAt": "verwendet {{when}}",
     "neverUsed": "noch nicht verwendet",
@@ -2559,11 +2639,6 @@
       "team": "Team",
       "personal": "Persönlich",
       "connections": "Verbindungen"
-    },
-    "kind": {
-      "login": "Login",
-      "key": "Schlüssel",
-      "contact": "Kontakt"
     },
     "kinds": {
       "all": "Alle",
@@ -2702,10 +2777,6 @@
       "onlyYou": "Nur du",
       "everyone": "Alle im Workspace",
       "everyoneText": "Alle hier sehen es, und Agenten verwenden es für sie.",
-      "everyoneIn": "Ja",
-      "everyoneOut": "Nein",
-      "levelIn": "Hat Zugriff",
-      "levelOut": "Kein Zugriff",
       "managersHelp": "Wer die Schlüssel des Workspace verwaltet, sieht die Team-Einträge immer.",
       "managersOnly": "Nur wer Schlüssel verwaltet",
       "inRole": "Personen mit {{role}}",
@@ -2754,6 +2825,7 @@
   },
   "status": {
     "title": "Status",
+    "write": "Status schreiben",
     "doing": "Was du gerade machst",
     "placeholder": "Im Meeting, beim Mittagessen…",
     "noEmoji": "Kein Emoji",
@@ -2763,30 +2835,29 @@
   "dashboards": {
     "create": "Erstellen",
     "routineTarget": "sein Widget",
+    "ask": "Nach den Zahlen fragen",
+    "askAbout": "Zum Dashboard „{{name}}“: {{text}}",
+    "publish": {
+      "workspace": "Dieses Dashboard im ganzen Workspace veröffentlichen?",
+      "roles": "Dieses Dashboard {{roles}} zeigen?",
+      "now": "Heute siehst nur du es.",
+      "act": "Veröffentlichen",
+      "show": "Zeigen"
+    },
     "pin": {
       "which": "Welches Diagramm"
     },
     "organize": {
-      "holdHint": "Gedrückt halten und ziehen, um es zu verschieben.",
       "up": "Nach oben",
       "down": "Nach unten",
-      "position": "{{at}} von {{count}}",
       "saved": "Dashboard angeordnet"
-    },
-    "edit": {
-      "saved": "Dashboard gespeichert"
     },
     "pinned": "Oben angeheftet",
     "unpinned": "Gelöst",
     "widget": {
-      "refreshing": "{{name}} aktualisiert es.",
-      "scheduleSaved": "Es aktualisiert sich jetzt {{schedule}}",
-      "alertSaved": "Alarm gespeichert",
-      "removed": "Widget entfernt. Seine Routine wurde gestoppt.",
-      "routine": "Seine Routine",
+      "fresh": "Aktualisiert {{ago}}, wieder {{next}}",
       "title": "Titel",
       "titlePlaceholder": "Ein kurzer Name für das Widget",
-      "titleSaved": "Titel gespeichert",
       "screenAdd": "Zum Startbildschirm hinzufügen",
       "screenTitle": "Widget auf dem Startbildschirm",
       "screenPrivacy": "Dieses Widget erscheint in der Widget-Galerie deines Geräts. Wer deinen Startbildschirm sieht, kann die Daten lesen.",
@@ -2830,13 +2901,6 @@
       "testReal": "Mit echten Daten testen",
       "addHome": "Zum Start hinzufügen",
       "addTo": "Zu {{where}} hinzufügen"
-    },
-    "agentPick": {
-      "search": "Agenten suchen",
-      "noMatch": "Kein Agent mit diesem Namen oder dieser Rolle.",
-      "note": "Jeder Agent liest nur die Apps, auf die er Zugriff hat.",
-      "reads": "Liest {{apps}}",
-      "noApps": "Keine verbundenen Apps"
     },
     "notice": {
       "widget_alert_one": "{{names}} hat ein Widget markiert",
@@ -2979,7 +3043,7 @@
       "text": "Verbinde eine App und lege hier den Zugriff jedes Agenten fest.",
       "viewerTitle": "Der Zugriff jedes Agenten erscheint hier",
       "viewerText": "Wer die Apps verwaltet, verbindet die erste.",
-      "action": "App verbinden"
+      "action": "App hinzufügen"
     },
     "board": {
       "title": "Sieh das Wichtige auf einem Dashboard",
@@ -3025,12 +3089,6 @@
     },
     "here": {
       "title": "Wer da ist",
-      "faces_one": "Noch {{count}} Person hier. Ansehen",
-      "faces_other": "Noch {{count}} Personen hier. Ansehen",
-      "group": {
-        "editing": "Bearbeiten gerade",
-        "viewing": "Sehen gerade zu"
-      },
       "editing": "bearbeitet",
       "viewing": "sieht zu",
       "editingAt": "bearbeitet {{where}}",
@@ -3040,8 +3098,7 @@
       "editingShapes_one": "bearbeitet {{count}} Element",
       "editingShapes_other": "bearbeitet {{count}} Elemente",
       "followingName": "Du folgst {{name}}",
-      "stop": "Stopp",
-      "aloneHint": "Alle, die diese Datei öffnen, erscheinen hier."
+      "stop": "Stopp"
     },
     "card": {
       "sheets_one": "{{count}} Blatt",
@@ -3057,15 +3114,17 @@
       "editing": "{{cell}} wird bearbeitet",
       "placeholder": "Wert oder = eingeben",
       "empty": "Leer",
+      "col": "Spalte {{name}}",
+      "row": "Zeile {{n}}",
+      "nextCol": "Nächste Spalte",
+      "prevCol": "Vorherige Spalte",
       "cancel": "So lassen, wie es war",
       "done": "Fertig",
       "typeKey": "{{key}} eingeben",
-      "stats": "Summe {{sum}} · Mittelwert {{average}} · Anzahl {{count}}",
-      "countOnly": "Anzahl {{count}}",
-      "cantDo": "Das geht hier nicht",
       "copied": "Kopiert",
       "newSheet": "Neues Blatt",
       "sheetWord": "Blatt",
+      "renameSheet": "Blatt umbenennen",
       "duplicateSheet": "Blatt duplizieren",
       "copyOf": "{{name}} (Kopie)",
       "deleteSheet": "Blatt löschen",
@@ -3083,6 +3142,8 @@
         "colsLeft_other": "{{count}} Spalten links einfügen",
         "colsRight_one": "Eine Spalte rechts einfügen",
         "colsRight_other": "{{count}} Spalten rechts einfügen",
+        "rowsCols": "Zeilen und Spalten",
+        "sort": "Sortieren",
         "sortUp": "Von A bis Z sortieren",
         "sortDown": "Von Z bis A sortieren",
         "deleteRows_one": "Die Zeile löschen",
@@ -3129,7 +3190,7 @@
       "openHint": "Öffnet die Folie",
       "editHint": "Bearbeitet den Text",
       "place": "Folie {{n}} von {{count}}",
-      "placeHidden": "Folie {{n}} von {{count}} · beim Präsentieren ausgeblendet",
+      "skipped": "Beim Präsentieren ausgeblendet",
       "deleteTitle": "Folie {{n}} löschen?",
       "deleteText": "Sie verschwindet für alle in der Datei. Rückgängig holt sie zurück.",
       "notesPlaceholder": "Schreib, was du zu dieser Folie sagen willst",
@@ -3137,16 +3198,14 @@
       "tools": {
         "text": "Textfeld",
         "photo": "Foto",
-        "sending": "Wird gesendet…"
+        "sending": "Wird gesendet…",
+        "add": "Hinzufügen"
       }
     },
     "text": {
       "title": "Text bearbeiten",
-      "noteTitle": "Notiz",
-      "done": "Fertig",
       "placeholder": "Text eingeben",
-      "titlePlaceholder": "Titel eingeben",
-      "hint": "Jede Zeile ist ein Absatz."
+      "titlePlaceholder": "Titel eingeben"
     },
     "show": {
       "nothing": "Alle Folien sind ausgeblendet, daher gibt es nichts zu zeigen.",
@@ -3173,11 +3232,9 @@
         "star": "Stern",
         "line": "Linie"
       },
-      "penHint": "Zeichne mit dem Finger. Mit zwei Fingern verschiebst du das Whiteboard.",
-      "arrowHint": "Zieh von einer Stelle zu einer anderen",
       "commentHint": "Tippe dort, wo du kommentieren willst",
       "pin": "Kommentar {{n}} von {{name}}",
-      "addToSelection": "Das auch auswählen",
+      "several": "Weitere auswählen",
       "emptyText": "Füge eine Notiz oder ein Foto hinzu oder frag einen Agenten in der Unterhaltung."
     },
     "talk": {
@@ -3194,6 +3251,21 @@
       "imported": "Von <0>{{name}}</0> aus {{file}} importiert",
       "variationsText": "erstelle Varianten dieses Bildes"
     },
+    "dock": {
+      "ask": "{{name}} um eine Änderung bitten",
+      "askShort": "Änderung anfragen",
+      "sentTo": "An {{name}} gesendet",
+      "sent": "Gesendet",
+      "notSent": "Nicht gesendet"
+    },
+    "now": {
+      "document_one": "{{names}} schreibt gerade",
+      "document_other": "{{names}} schreiben gerade",
+      "canvas_one": "{{names}} zeichnet gerade",
+      "canvas_other": "{{names}} zeichnen gerade",
+      "here_one": "{{names}} ist hier",
+      "here_other": "{{names}} sind hier"
+    },
     "doc": {
       "styles": {
         "paragraph": "Fließtext",
@@ -3208,7 +3280,6 @@
       "italic": "Kursiv",
       "bullets": "Aufzählung",
       "numbers": "Nummerierte Liste",
-      "quote": "Zitat",
       "link": "Link hinzufügen",
       "linkChoose": "Wähl zuerst die Wörter für den Link aus",
       "linkBad": "Diese Adresse kann kein Link sein",
@@ -3217,15 +3288,15 @@
       "placeholder": "Hier schreiben",
       "add": "Absatz hinzufügen",
       "editHint": "Bearbeitet diesen Teil",
-      "notHere": "Dieser Teil wird am Computer bearbeitet"
+      "chooseHint": "Wählt bis hierher aus",
+      "deleted": "Gelöscht"
     }
   },
   "aiHub": {
+    "ownerSignsIn": "{{name}} muss sich erneut anmelden.",
     "order": "Nutzungsreihenfolge",
     "orderSub": "Am Limit machen die Agenten mit dem nächsten Konto weiter.",
-    "skipped": "übersprungen",
     "orderGroup": "{{plan}} · {{computer}}",
-    "noOrder": "Mit zwei Konten derselben KI auf einem Computer erscheint ihre Reihenfolge hier.",
     "keyFallback": "Mit dem API-Schlüssel weitermachen, wenn alle Abos am Limit sind",
     "keyFallbackHint": "Nach dem letzten Konto machen die Agenten mit dem API-Schlüssel des Workspaces weiter, der pro Nutzung abrechnet. Missionen wechseln nie zum Schlüssel.",
     "keyFallbackLocked": "Nur ein Admin ändert das.",
@@ -3350,9 +3421,11 @@
     "openChat": "Chat öffnen",
     "mute": "Stummschalten",
     "unmute": "Ton an",
-    "cameraOn": "Kamera",
-    "cameraOff": "Kamera aus",
+    "microphone": "Mikrofon",
+    "camera": "Kamera",
     "speaker": "Lautsprecher",
+    "earpiece": "Telefon",
+    "headphones": "Kopfhörer",
     "more": "Mehr",
     "leave": "Verlassen",
     "captionsOn": "Untertitel zeigen",
@@ -3361,11 +3434,12 @@
     "inviteTitle": "Zum Anruf einladen",
     "you": "Du",
     "speaking": "{{name}} spricht",
+    "thinking": "{{name}} denkt nach",
+    "otherCall": "Du bist in einem anderen Anruf",
     "chip": {
       "thinking": "Denkt nach",
       "working": "Arbeitet",
       "ringing": "Klingelt",
-      "joining": "{{name}} kommt gleich dazu",
       "sharing": "Teilt den Bildschirm"
     },
     "watchScreen": "Bildschirm von {{name}} ansehen",
@@ -3390,7 +3464,6 @@
     "endedIdle": "Der Anruf endete nach einer stillen Weile.",
     "endedLength": "Er dauerte {{time}}.",
     "endedOther": "Alle haben den Anruf verlassen.",
-    "movedTitle": "Auf einem anderen Gerät",
     "movedText": "Du bist diesem Anruf auf einem anderen Gerät beigetreten.",
     "joinHere": "Hier beitreten",
     "failedTitle": "Der Anruf kam nicht zustande",
@@ -3400,6 +3473,8 @@
     "voiceNoteWaits": "Sprachnachrichten warten, bis der Anruf endet",
     "channel": "Anrufe",
     "channelDescription": "Jemand ruft dich an",
+    "fullScreen": "Anrufe im Vollbild",
+    "fullScreenHint": "Dein Handy zeigt Anrufe als Banner. Erlaube den Vollbildmodus, um sie auf dem Sperrbildschirm zu sehen.",
     "recap": {
       "title": "Zusammenfassung des Anrufs",
       "outside": "Externes Meeting",

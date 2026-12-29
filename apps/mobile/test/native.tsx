@@ -39,6 +39,7 @@ const {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -97,19 +98,43 @@ const noop = () => {};
 export const phone = {
   opened: [] as unknown[],
   links: [] as string[],
+  /** What a provider's sign-in page does with the person: the link it comes back by, or null for one they close. */
+  signInPage: (async () => null) as (url: string) => Promise<string | null>,
   /** A text the system may show in its preview of the copy, or `secret`, one it may not. */
   copied: [] as (string | { secret: string })[],
+  /** What went to the system's share sheet, by address. */
+  shared: [] as string[],
   /** The system refuses to copy. */
   refusesCopy: false,
   said: [] as string[],
+  /**
+   * How often a field went away with the keyboard, which leaves it to nobody: React Native puts it down. Android's may
+   * have it still until it told that it let go of it (`lag`), and then the system gives it to the next field there is.
+   */
+  letGo: 0,
+  /** How often one of Android's was asked to take the keyboard before it was in the window: nobody hears of it then. */
+  unheard: 0,
+  /** How often the iPhone's keyboard came up for a field not drawn yet: what rides it is at its place before it starts. */
+  ahead: 0,
+  /** It vibrates over and over until told to stop. */
+  vibrating: false,
   back: 0,
-  /** The section's sheet goes when it is flicked down (`dismissible`); one that doesn't hears of it. */
-  flicks: true,
+  /** How many views keep the screen on. */
+  awake: 0,
   noSheets: false,
+  /** The system opens no menu at the finger. */
+  noMenus: false,
+  /** How often the iPhone's keyboard gave way to a menu that wasn't told somebody was writing. */
+  gaveWay: 0,
   /** What the system's files picker hands over: none, the person closed it. */
   picks: [] as { uri: string; name: string; size?: number }[],
+  /** What the app asked of the picker of files, each time. */
+  pickerAsked: [] as unknown[],
+  /** The rows a list was told to go to by itself (`scrollToIndex`), in order. */
+  rows: [] as number[],
   /** The window's width: a phone's held upright; a large screen's shows two panes. */
   width: 390,
+  height: 844,
   /** The system's text size, 1 at its default. */
   fontScale: 1,
   /** The screen's address parameters (`useLocalSearchParams`). */
@@ -126,8 +151,11 @@ export const hear = (event: string, run: (what?: unknown) => void) => {
 export const tell = (event: string, what?: unknown) => {
   for (const run of [...(heard.get(event) ?? [])]) run(what);
 };
-/** The app in front ("active") or not, this screen on top or under another one, or only peeked at, and the keyboard up. */
-export const now = { app: "active", focused: true, peeking: false, keyboard: false };
+/**
+ * The app in front ("active") or not, this screen on top or under another one, or only peeked at, the keyboard up, and
+ * the path of the screen on top.
+ */
+export const now = { app: "active", focused: true, peeking: false, keyboard: false, path: "/" };
 export const goTo = (next: Partial<typeof now>) => {
   const { app } = now;
   Object.assign(now, next);
@@ -139,6 +167,27 @@ const hideKeyboard = () => {
   now.keyboard = false;
 };
 
+/** What the system itself holds over the app. */
+function overTheApp<T>(first: T) {
+  let held = first;
+  const changed = new Set<() => void>();
+  return {
+    get: () => held,
+    set(next: T) {
+      held = next;
+      for (const tell of changed) tell();
+    },
+    use: () =>
+      useSyncExternalStore(
+        (tell) => {
+          changed.add(tell);
+          return () => void changed.delete(tell);
+        },
+        () => held,
+      ),
+  };
+}
+
 interface SystemAlert {
   title: string;
   text?: string | undefined;
@@ -147,22 +196,11 @@ interface SystemAlert {
   field?: boolean;
 }
 /** The alerts up: one that comes over another leaves it to answer after. */
-let alerts: SystemAlert[] = [];
-const alertChanged = new Set<() => void>();
-const setAlerts = (next: SystemAlert[]) => {
-  alerts = next;
-  for (const tell of alertChanged) tell();
-};
+const alerts = overTheApp<SystemAlert[]>([]);
 
 /** The system's alert, over the screen until a button is pressed. */
 export function SystemAlerts() {
-  const shown = useSyncExternalStore(
-    (tell) => {
-      alertChanged.add(tell);
-      return () => void alertChanged.delete(tell);
-    },
-    () => alerts.at(-1),
-  );
+  const shown = alerts.use().at(-1);
   const typed = useRef("");
   if (!shown) return null;
   const buttons = shown.buttons.length ? shown.buttons : [{ text: "OK" }];
@@ -175,7 +213,7 @@ export function SystemAlerts() {
           key={b.text}
           type="button"
           onClick={() => {
-            setAlerts(alerts.filter((other) => other !== shown));
+            alerts.set(alerts.get().filter((other) => other !== shown));
             b.onPress?.(shown.field ? typed.current : undefined);
           }}
         >
@@ -186,18 +224,79 @@ export function SystemAlerts() {
   );
 }
 
+interface MenuEntry {
+  id: string;
+  title: string;
+  subtitle?: string;
+  on?: boolean;
+  disabled?: boolean;
+  /** The words over the group it opens. */
+  section?: string;
+}
+/** The system's menu up over the app: iOS's at the finger, or Compose's. */
+const systemMenu = overTheApp<{ rows: ReactNode; leave: () => void } | null>(null);
+export function SystemMenu() {
+  const up = systemMenu.use();
+  return up ? <div role="menu">{up.rows}</div> : null;
+}
+/** The person taps outside the menu up: it goes, with no pick. */
+export const leaveMenu = () => systemMenu.get()?.leave();
+/** iOS's (`modules/finger-menu`), answered with the row picked, or none. */
+const FINGER_MENU = {
+  available: true,
+  place: async () => ({ x: 0, y: 0, width: 44, height: 44 }),
+  show: async ({ entries, overKeys }: { entries: MenuEntry[]; overKeys: boolean }) => {
+    if (phone.noMenus) throw new Error("no menu showed");
+    if (now.keyboard && !overKeys) phone.gaveWay++;
+    return new Promise<string | null>((done) => {
+      const answer = (id: string | null) => {
+        systemMenu.set(null);
+        done(id);
+      };
+      const rows = entries.map(({ id, title, subtitle, section, ...row }) => (
+        <React.Fragment key={id}>
+          {section ? <p>{section}</p> : null}
+          <MenuRow {...row} said={subtitle ? `${title}, ${subtitle}` : title} onPick={() => answer(id)} />
+        </React.Fragment>
+      ));
+      systemMenu.set({ rows, leave: () => answer(null) });
+    });
+  },
+  close: async () => leaveMenu(),
+};
+/** A row of a system's menu: one of several ways, one of them in effect, or something it does. */
+function MenuRow({ said, on, disabled, onPick, children }: Props) {
+  const way = on === undefined ? { role: "menuitem" } : { role: "menuitemradio", "aria-checked": on };
+  return (
+    <button type="button" {...way} aria-label={said} disabled={disabled} onClick={onPick}>
+      {children ?? said}
+    </button>
+  );
+}
+
 export function resetPhone() {
+  Object.assign(lag, { ms: 0, words: 0 });
   Object.assign(phone, {
     opened: [],
     links: [],
+    signInPage: async () => null,
     copied: [],
+    shared: [],
     refusesCopy: false,
     said: [],
+    letGo: 0,
+    unheard: 0,
+    ahead: 0,
+    vibrating: false,
     back: 0,
-    flicks: true,
     noSheets: false,
+    noMenus: false,
+    gaveWay: 0,
     picks: [],
+    pickerAsked: [],
+    rows: [],
     width: 390,
+    height: 844,
     fontScale: 1,
     params: {},
   });
@@ -216,10 +315,12 @@ export function resetPhone() {
     at: 0,
   });
   Object.assign(chatList, { gap: 0, ready: true, moves: [], props: {}, firstEnd: 0 });
-  Object.assign(now, { app: "active", focused: true, peeking: false, keyboard: false });
+  Object.assign(now, { app: "active", focused: true, peeking: false, keyboard: false, path: "/" });
   keyboard.height.set(0);
   keyboard.progress.set(0);
-  setAlerts([]);
+  scrolled.length = 0;
+  alerts.set([]);
+  systemMenu.set(null);
 }
 
 // ---------------------------------------------------------------- views
@@ -227,13 +328,16 @@ export function resetPhone() {
 const ROLES: Record<string, string> = { header: "heading", image: "img", adjustable: "slider", none: "presentation" };
 
 /** A native view's accessibility as the page's: what a screen reader is told is what a test finds. */
+/** Moved past any screen's side. */
+const farOff = ({ transform }: Props) =>
+  Array.isArray(transform) && transform.some((step) => Math.abs(step?.translateX ?? 0) >= 5000);
 function aria(p: Props): Props {
   const state = { ...p.accessibilityState };
   const role = p.role ?? p.accessibilityRole;
   const style = flatten(p.style);
   return {
-    // Not drawn, its state kept: `words`, `field` and Testing Library's queries pass over it.
-    ...(style.display === "none" ? { hidden: true, style: { display: "none" } } : {}),
+    // Not drawn or off the screen, its state kept: `words`, `field` and Testing Library's queries pass over it.
+    ...(style.display === "none" || farOff(style) ? { hidden: true, style: { display: "none" } } : {}),
     // No finger reaches it, nor anything in it (`isOff`, render.tsx).
     "data-untouchable": (p.pointerEvents ?? style.pointerEvents) === "none" ? "" : undefined,
     // A mark that loops by itself: "running", or "paused" where it is.
@@ -264,34 +368,56 @@ function aria(p: Props): Props {
   };
 }
 
-const press = () => ({
-  nativeEvent: { locationX: 0, locationY: 0, pageX: 0, pageY: 0 },
+/** The time a finger's own events carry (ms): a busy phone hears them later, all at once (`press`'s `rests`). */
+export const finger = { time: 0 };
+/** A finger's event, this far across and down the page. */
+const press = (x = 0, y = 0) => ({
+  nativeEvent: { identifier: 1, locationX: 0, locationY: 0, pageX: x, pageY: y, timestamp: finger.time },
   stopPropagation: noop,
   preventDefault: noop,
 });
+/** Its landing, as every part under it hears it, the innermost first: one event, told of each part it reaches. */
+let landing: { of: Event | null; told: ReturnType<typeof press> } = { of: null, told: press() };
+const lands = (e: { nativeEvent: Event }, part: HTMLElement) => {
+  if (landing.of !== e.nativeEvent) landing = { of: e.nativeEvent, told: press() };
+  return { ...landing.told, currentTarget: native(part) };
+};
 
+/**
+ * Where a view stands and how tall it is each time the app measures it, where a test says so. Any other is 44 tall at
+ * the window's top, and nowhere in the list around it.
+ */
+export const places = new WeakMap<Element, () => readonly [y: number, height: number]>();
 const native = (el: HTMLElement | null) =>
   el &&
   Object.assign(el, {
     measure: noop,
-    measureInWindow: (where: (x: number, y: number, w: number, h: number) => void) => where(0, 0, 44, 44),
-    measureLayout: noop,
+    measureInWindow: (where: (x: number, y: number, w: number, h: number) => void) => {
+      const [y, height] = places.get(el)?.() ?? [0, 44];
+      where(0, y, 44, height);
+    },
+    measureLayout: (_in: unknown, where: (x: number, y: number, w: number, h: number) => void) => {
+      const at = places.get(el)?.();
+      if (at) where(0, at[0], 44, at[1]);
+    },
+    getInnerViewRef: () => el,
     setNativeProps: noop,
     scrollToEnd: noop,
     scrollToOffset: noop,
-    scrollToIndex: noop,
+    scrollToIndex: ({ index }: Props) => void phone.rows.push(index),
     scrollResponderScrollTo: noop,
     reportContentInset: noop,
     getScrollableNode: () => el,
     flashScrollIndicators: noop,
   });
 
-/** What the app gave each view it drew: its style, its `onLayout` (a test says the sizes). */
+/** What the app gave each view it drew: its style, its `onLayout` (a test says the sizes), a button's `onPress`. */
 export const given = new WeakMap<Element, Props>();
 function useNative(ref: Any, p: Props) {
   const own = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => void (own.current && given.set(own.current, p)));
-  useImperativeHandle(ref, () => native(own.current) as HTMLElement);
+  // Once, as a phone's view has it: one that is drawn again keeps its ref all along, also for what is laid out in it.
+  useImperativeHandle(ref, () => native(own.current) as HTMLElement, []);
   return own as Any;
 }
 
@@ -311,6 +437,8 @@ function useSpokenActions(own: RefObject<Any>, p: Props) {
 }
 
 function View({ ref, children, ...p }: Props) {
+  const bare = [children].flat().find((c) => (typeof c === "string" && c !== "") || typeof c === "number");
+  if (bare !== undefined) throw new Error(`words in a View, which draws none: put "${bare}" in a Text`);
   const own = useNative(ref, p);
   useSpokenActions(own, p);
   // A part pressed by a gesture (a toast's Undo) says so to screen readers: their double tap is its press here.
@@ -325,20 +453,31 @@ function View({ ref, children, ...p }: Props) {
   }, []);
   return (
     // biome-ignore lint: the stand-in of a native view, whose role is the app's own
-    <div ref={own} {...aria(p)} onTouchStart={p.onTouchStart} onClick={activates ? activate : undefined}>
+    <div
+      ref={own}
+      {...aria(p)}
+      onTouchStart={p.onTouchStart ? (e) => p.onTouchStart(lands(e, e.currentTarget)) : undefined}
+      onClick={activates ? activate : undefined}
+    >
       {children}
     </div>
   );
 }
 
 function Text({ ref, children, onPress, ...p }: Props) {
+  // The innermost thing pressed takes the finger: a link's press never reaches the button it stands in.
+  const pressed = (e: Any) => {
+    e.stopPropagation();
+    onPress(press(e.clientX, e.clientY));
+  };
   return (
     // biome-ignore lint: the stand-in of a native text, pressable or not
     <span
       ref={useNative(ref, p)}
       {...aria(p)}
       data-selectable={p.selectable ? "" : undefined}
-      onClick={onPress && !p.disabled ? () => onPress(press()) : undefined}
+      onTouchStart={onPress ? (e) => p.onResponderGrant?.(lands(e, e.currentTarget)) : undefined}
+      onClick={onPress && !p.disabled ? pressed : undefined}
     >
       {children}
     </span>
@@ -351,13 +490,14 @@ function Text({ ref, children, onPress, ...p }: Props) {
  */
 function Pressable({ ref, children, onPress, onPressIn, onPressOut, onLongPress, ...given }: Props) {
   const p: Props = typeof given.style === "function" ? { ...given, style: given.style({ pressed: false }) } : given;
-  const own = useNative(ref, p);
+  const own = useNative(ref, { ...p, onPress });
   const saidOff = p["aria-disabled"] ?? p.accessibilityState?.disabled;
   if (saidOff && p.disabled == null && (onPress || onPressIn || onLongPress))
     throw new Error(`"${p["aria-label"] ?? p.accessibilityLabel}" is said to be off and can be pressed: set disabled`);
-  const finger = (run?: (e: unknown) => void) => (e: { stopPropagation: () => void }) => {
+  const finger = (run?: (e: unknown) => void) => (e: MouseEvent | { stopPropagation: () => void }) => {
     e.stopPropagation();
-    if (!p.disabled) run?.(press());
+    const { clientX, clientY } = e as MouseEvent;
+    if (!p.disabled) run?.(press(clientX, clientY));
   };
   useSpokenActions(own, p);
   return (
@@ -365,6 +505,7 @@ function Pressable({ ref, children, onPress, onPressIn, onPressOut, onLongPress,
     <div
       ref={own}
       {...aria(p)}
+      onTouchStart={p.onTouchStart ? (e) => p.onTouchStart(lands(e, e.currentTarget)) : undefined}
       onMouseDown={finger(onPressIn)}
       onMouseUp={finger(onPressOut)}
       onClick={finger(onPress)}
@@ -375,11 +516,228 @@ function Pressable({ ref, children, onPress, onPressIn, onPressOut, onLongPress,
   );
 }
 
-function TextInput({ ref, value, defaultValue, onChangeText, onSubmitEditing, editable = true, ...p }: Props) {
+/** Counts a field that goes away with the keyboard (`phone.letGo`), and tells the app when one let go of it. */
+function useLetsGo(own: RefObject<Any>) {
+  const has = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (own.current && (has.current || own.current === document.activeElement)) phone.letGo++;
+    },
+    [own],
+  );
+  return (tell: () => void) => {
+    if (system.OS !== "android" || !lag.ms) return tell();
+    has.current = true;
+    setTimeout(() => {
+      has.current = false;
+      if (own.current?.isConnected) tell();
+    }, lag.ms);
+  };
+}
+
+/**
+ * A field asked to take the keyboard. Android's takes it by itself as it comes into the window (`autoFocus`), and the
+ * keyboard's library hears of it then. Asked in the commit it comes in with, it has it before that, and no one is told.
+ * The iPhone's brings it up in the middle of that commit either way, unless it is up for another field already.
+ */
+function useAsked(own: RefObject<Any>, byItself: boolean) {
+  const inWindow = useRef(false);
+  const itself = useRef(byItself);
+  useEffect(() => {
+    if (itself.current && system.OS === "ios") phone.ahead++;
+    const mounted = setTimeout(() => {
+      inWindow.current = true;
+    });
+    return () => clearTimeout(mounted);
+  }, []);
+  return () => {
+    if (!inWindow.current) {
+      if (system.OS === "android") phone.unheard++;
+      else if (document.activeElement === document.body) phone.ahead++;
+    }
+    if (own.current) HTMLElement.prototype.focus.call(own.current);
+  };
+}
+
+/**
+ * How long what the app asks of an Android field takes to reach it, and what it tells to reach the app (ms). Its words may
+ * take longer still, and come after what was asked behind them.
+ */
+export const lag = { ms: 0, words: 0 };
+
+/**
+ * A field whose words are its children, with their marks (a document's block): it shows what they say, whatever the
+ * person typed over them. When they change by themselves its caret goes where each system leaves it. iOS keeps it as far
+ * from the words' end, and lets go of what was chosen unless `selection` chooses it again. Android has it at its share
+ * of the words, and then React Native has it as far from their end as it was, once any command of the same commit has
+ * run. It tells the app of every place it has the caret in, in turn with what the person's own fingers have it tell.
+ *
+ * One with a `value` (a slide's box) is the same field with plain words: it goes back to them whenever the app gives
+ * others than those typed, and what `selection` chooses comes with them, in one command.
+ */
+function MarkedInput({ ref, children, value, selection, ...p }: Props) {
   const own = useRef<Any>(null);
+  const drawn = useRef<Any>(null);
+  /** The words and marks last drawn, how much was typed by then, and what React Native last knew to be chosen. */
+  const last = useRef({ look: "", typed: 0, start: -1, end: -1 });
+  /**
+   * The place the field has yet to tell: in React Native's queue the last one takes the place of any before it. It waits
+   * while the caret of something typed is still to come, which was first.
+   */
+  const toTell = useRef<Any>(null);
+  const typing = useRef(false);
+  /** React Native looks at `selection` again at every place it is told, and asks for it anew while it is given it. */
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const ios = system.OS === "ios";
+  const letsGo = useLetsGo(own);
+  const focus = useAsked(own, Boolean(p.autoFocus));
+  const hears = (e: Any) => {
+    p.onSelectionChange?.(e);
+    Object.assign(last.current, e.nativeEvent.selection);
+    again();
+  };
+  const heardBy = useRef(hears);
+  const tells = () => {
+    const selection = toTell.current;
+    if (typing.current || !selection) return;
+    toTell.current = null;
+    if (own.current?.isConnected) heardBy.current({ nativeEvent: { selection } });
+  };
+  const later = (run: () => void, ms = lag.ms) => void (ms ? setTimeout(run, ms) : queueMicrotask(run));
+  const choose = (start: number, end = start) => {
+    const el = own.current;
+    if (!el || (el.selectionStart === start && el.selectionEnd === end)) return;
+    el.setSelectionRange(start, end);
+    if (ios) return;
+    toTell.current = { start: el.selectionStart, end: el.selectionEnd };
+    later(tells);
+  };
+  /** What the app has a field do before it hears of something typed since is left aside. */
+  const unlessTyped = (run: () => void) => {
+    const { typed } = last.current;
+    return () => typed === last.current.typed && run();
+  };
+  const asks = (start: number, end?: number) => {
+    if (ios || !lag.ms) choose(start, end);
+    else later(unlessTyped(() => choose(start, end)));
+  };
+  const redraw = (text: string) => {
+    const el = own.current;
+    if (!el) return;
+    const { value: was, selectionStart, selectionEnd } = el;
+    const back = text.length - (was.length - selectionStart);
+    el.value = text;
+    if (ios) {
+      if (selectionStart === selectionEnd) choose(back);
+      else if (selection?.end > selection?.start) choose(selection.start, selection.end);
+      else choose(text.length);
+      return;
+    }
+    const share = (at: number) =>
+      at > 0 && at < was.length ? Math.floor((at * text.length) / was.length) : at && text.length;
+    el.setSelectionRange(selectionStart, selectionEnd);
+    if (text.length === was.length) return;
+    choose(share(selectionStart), share(selectionEnd));
+    if (selectionStart === selectionEnd) choose(Math.max(0, back));
+  };
+  useLayoutEffect(() => {
+    const now = last.current;
+    heardBy.current = hears;
+    given.set(own.current, {
+      ...p,
+      onChangeText: (text: string) => {
+        tells();
+        typing.current = true;
+        now.typed++;
+        p.onChangeText?.(text);
+        if (value !== undefined) again();
+      },
+      onTouchEnd: (e: Any) => {
+        tells();
+        p.onTouchEnd?.(e);
+      },
+      onSelectionChange: (e: Any) => {
+        tells();
+        typing.current = false;
+        hears(e);
+        later(tells);
+      },
+    });
+    const parts = [...drawn.current.querySelectorAll("*")] as Element[];
+    const text: string = drawn.current.textContent ?? "";
+    const look = JSON.stringify([text, parts.map((el) => [el.textContent, flatten(given.get(el)?.style)])]);
+    const comes = now.look === "";
+    const draws = value === undefined ? look !== now.look : own.current.value !== value;
+    now.look = look;
+    const asked = selection && (now.start !== selection.start || now.end !== selection.end);
+    if (asked) Object.assign(now, selection);
+    // Plain words and what is chosen in them are one command, which says both when either is another.
+    const chooses = asked || (value !== undefined && selection && draws);
+    if (ios || comes) {
+      if (draws) redraw(text);
+      // Nothing can be asked of Android's before it is there: its caret is at the end of its words.
+      if (ios && chooses) choose(selection.start, selection.end);
+      return;
+    }
+    if (value !== undefined) {
+      if (draws || asked)
+        later(
+          unlessTyped(() => {
+            if (draws) redraw(text);
+            if (chooses) choose(selection.start, selection.end);
+          }),
+        );
+      return;
+    }
+    if (asked) asks(selection.start, selection.end);
+    if (draws)
+      later(
+        unlessTyped(() => redraw(text)),
+        lag.ms + lag.words,
+      );
+  });
   useImperativeHandle(ref, () =>
     Object.assign(native(own.current) as object, {
       isFocused: () => own.current === document.activeElement,
+      focus,
+      setSelection: asks,
+    }),
+  );
+  return (
+    <>
+      <span ref={drawn} hidden>
+        {value ?? children}
+      </span>
+      <textarea
+        ref={own}
+        {...aria(p)}
+        placeholder={p.placeholder}
+        // biome-ignore lint/a11y/noAutofocus: the stand-in of a field that takes the keyboard as it comes
+        autoFocus={p.autoFocus}
+        onFocus={(e) => {
+          lastField = e.currentTarget;
+          p.onFocus?.(press());
+        }}
+        onBlur={() => letsGo(() => p.onBlur?.(press()))}
+      />
+    </>
+  );
+}
+
+/** The app follows the caret of a field others write in too, by the finger that puts it there. */
+const followed = (p: Props) => p.children !== undefined || Boolean(p.onTouchEnd && p.onSelectionChange);
+function TextInput(props: Props) {
+  return followed(props) ? <MarkedInput {...props} /> : <PlainInput {...props} />;
+}
+
+function PlainInput({ ref, value, defaultValue, onChangeText, onSubmitEditing, editable = true, ...p }: Props) {
+  const own = useRef<Any>(null);
+  const letsGo = useLetsGo(own);
+  const focus = useAsked(own, Boolean(p.autoFocus));
+  useImperativeHandle(ref, () =>
+    Object.assign(native(own.current) as object, {
+      isFocused: () => own.current === document.activeElement,
+      focus,
       clear: () => onChangeText?.(""),
       setSelection: noop,
     }),
@@ -394,11 +752,13 @@ function TextInput({ ref, value, defaultValue, onChangeText, onSubmitEditing, ed
     autoFocus: p.autoFocus,
     disabled: !editable,
     onChange: (e: Any) => onChangeText?.(e.target.value),
-    onFocus: () => {
-      lastField = own.current;
+    onSelect: ({ currentTarget: { selectionStart: start, selectionEnd: end } }: Any) =>
+      p.onSelectionChange?.({ nativeEvent: { selection: { start, end } } }),
+    onFocus: (e: Any) => {
+      lastField = e.currentTarget;
       p.onFocus?.(press());
     },
-    onBlur: () => p.onBlur?.(press()),
+    onBlur: () => letsGo(() => p.onBlur?.(press())),
     onKeyDown: (e: Any) => {
       if (e.key === "Enter") onSubmitEditing?.({ nativeEvent: { text: e.target.value } });
     },
@@ -410,10 +770,14 @@ function ScrollView({ children, refreshControl, stickyHeaderIndices: _s, ...p }:
   return (
     <View {...p}>
       {refreshControl}
-      {children}
+      <ScrollView.Context.Provider value={{ horizontal: Boolean(p.horizontal) }}>
+        {children}
+      </ScrollView.Context.Provider>
     </View>
   );
 }
+/** What React Native's own says to what stands in it. */
+ScrollView.Context = React.createContext<{ horizontal: boolean } | null>(null);
 
 const part = (value: Any) => (typeof value === "function" ? h(value) : (value ?? null));
 
@@ -444,24 +808,39 @@ const flatten = (style: Any): Props =>
 
 /** Less motion is asked of the phone, so nothing plays in a test unless it says otherwise. */
 export const motion = { less: true };
-/** A pull down the list on screen, which asks for it again. */
+/** A pull down the list on screen, which asks for it again: the system's control, or the list's own (`useBouncePull`). */
 let refresh: (() => void) | null = null;
 export const pullDown = () => {
-  if (!refresh) throw new Error("nothing on screen reads its list again on a pull");
-  refresh();
+  if (refresh) return refresh();
+  if (scrollHears.size === 0) throw new Error("nothing on screen reads its list again on a pull");
+  // Well past any header: a finger takes the list, brings it down and lets it go.
+  const down = { x: 0, y: -600 };
+  scroll({ eventName: "onScrollBeginDrag", contentOffset: { x: 0, y: 0 } });
+  scroll({ eventName: "onScroll", contentOffset: down });
+  scroll({ eventName: "onScrollEndDrag", contentOffset: down, targetContentOffset: down });
 };
 
 const WINDOW = {
   get width() {
     return phone.width;
   },
-  height: 844,
+  get height() {
+    return phone.height;
+  },
   scale: 3,
   get fontScale() {
     return phone.fontScale;
   },
 };
 const listener = () => ({ remove: noop });
+/** Who hears Android's Back, the last to ask first. */
+const backs: (() => boolean | null | undefined)[] = [];
+/** Android's Back pressed; false: nobody took it. */
+export const pressBack = () => [...backs].reverse().some((hears) => hears());
+/** The person goes back with Android's own gesture or button: what nothing in the app takes closes the sheet in front. */
+export const goesBack = () => {
+  if (!pressBack()) flickDown();
+};
 
 const system = only("Platform", {
   OS: "ios",
@@ -508,9 +887,9 @@ standIn("react-native", () => ({
   Platform: system,
   Alert: {
     alert: (title: string, text?: string, buttons: SystemAlert["buttons"] = []) =>
-      setAlerts([...alerts, { title, text, buttons }]),
+      alerts.set([...alerts.get(), { title, text, buttons }]),
     prompt: (title: string, text?: string, buttons: SystemAlert["buttons"] = []) =>
-      setAlerts([...alerts, { title, text, buttons, field: true }]),
+      alerts.set([...alerts.get(), { title, text, buttons, field: true }]),
   },
   Linking: only("Linking", {
     openURL: async (url: string) => void phone.links.push(url),
@@ -519,6 +898,15 @@ standIn("react-native", () => ({
     addEventListener: listener,
   }),
   Share: { share: async (what: unknown) => void phone.opened.push(what) },
+  findNodeHandle: () => 1,
+  Vibration: only("Vibration", {
+    vibrate: (_pattern: number | number[], repeat = false) => {
+      phone.vibrating = repeat;
+    },
+    cancel: () => {
+      phone.vibrating = false;
+    },
+  }),
   // Closing it leaves the field it was open on.
   Keyboard: only("Keyboard", {
     dismiss: () => {
@@ -527,12 +915,16 @@ standIn("react-native", () => ({
     },
     addListener: hear,
     isVisible: () => now.keyboard,
+    metrics: () =>
+      now.keyboard ? { screenX: 0, screenY: phone.height - 336, width: phone.width, height: 336 } : undefined,
   }),
   AppState: {
     get currentState() {
       return now.app;
     },
-    addEventListener: (_change: string, run: (state?: unknown) => void) => hear("app", run),
+    // Android's window has the touches or another over it does (`tell("app focus")`).
+    addEventListener: (what: string, run: (state?: unknown) => void) =>
+      hear(what === "change" ? "app" : `app ${what}`, run),
   },
   AccessibilityInfo: only("AccessibilityInfo", {
     announceForAccessibility: (text: string) => void phone.said.push(text),
@@ -545,7 +937,13 @@ standIn("react-native", () => ({
     addEventListener: hear,
     sendAccessibilityEvent: (to: HTMLElement, what: string) => void phone.said.push(`${what}: ${to.textContent}`),
   }),
-  BackHandler: { addEventListener: listener, exitApp: noop },
+  BackHandler: {
+    addEventListener: (_event: string, hears: (typeof backs)[number]) => {
+      backs.push(hears);
+      return { remove: () => void (backs.includes(hears) && backs.splice(backs.lastIndexOf(hears), 1)) };
+    },
+    exitApp: noop,
+  },
   Dimensions: only("Dimensions", { get: () => WINDOW, addEventListener: listener }),
   PixelRatio: only("PixelRatio", {
     get: () => 3,
@@ -564,6 +962,8 @@ type Href = string | { pathname: string; params?: Record<string, string | number
 /** What `Stacked` holds over its first screen, the top one last, and how it draws them; none: a screen on its own. */
 let over: Href[] = [];
 let stack: ((over: Href[]) => void) | null = null;
+/** Its first screens are up. */
+let up = true;
 /** The routes `Stacked` draws. */
 let routes: string[] = [];
 const put = (next: Href[]) => {
@@ -616,14 +1016,16 @@ const useParams = () => {
   );
   return React.useContext(Placed)?.params ?? first;
 };
-/** Changes the parameters of the screen on top. */
-const setParams = (params: Record<string, string>) => {
+/** Changes the parameters of the screen on top, those of its path too. */
+const setParams = (params: Record<string, string | undefined>) => {
   const top = over.at(-1);
   if (top) {
-    const now = Object.fromEntries(new URLSearchParams(resolveHref(top).split("?")[1]));
-    return put([...over.slice(0, -1), { pathname: pathOf(top), params: { ...now, ...params } }]);
+    const is = routed(top, routes);
+    const now = is?.params ?? Object.fromEntries(new URLSearchParams(resolveHref(top).split("?")[1]));
+    const next: Record<string, string> = JSON.parse(JSON.stringify({ ...now, ...params }));
+    return put([...over.slice(0, -1), { pathname: is?.route ?? pathOf(top), params: next }]);
   }
-  phone.params = { ...phone.params, ...params };
+  phone.params = JSON.parse(JSON.stringify({ ...phone.params, ...params }));
   tell("params");
 };
 const pathOf = (to: Href) => resolveHref(to).split("?")[0] as string;
@@ -641,18 +1043,32 @@ function routed(to: Href, routes: string[]) {
 }
 /**
  * A flow's screens as the phone stacks them: what one pushes covers it, its state kept, and back uncovers it. `screens`:
- * each by its route's path; one that isn't there is only told (`phone.opened`).
+ * each by its route's path; one that isn't there is only told (`phone.opened`). `starts`: the app starts with these
+ * over the first, and its router says that nothing can be dismissed until they are up.
  */
-export function Stacked({ first, screens }: { first: ReactNode; screens: Record<string, ComponentType> }) {
-  const [links, setLinks] = useState<Href[]>([]);
-  useEffect(() => {
+export function Stacked({
+  first,
+  screens,
+  starts = [],
+}: {
+  first: ReactNode;
+  screens: Record<string, ComponentType>;
+  starts?: Href[];
+}) {
+  const [links, setLinks] = useState(starts);
+  useLayoutEffect(() => {
     stack = setLinks;
     routes = Object.keys(screens);
+    over = starts;
+    up = starts.length === 0;
     return () => {
       stack = null;
       routes = [];
       over = [];
     };
+  }, []);
+  useEffect(() => {
+    up = true;
   }, []);
   const drawn = links.flatMap((to, i) => {
     const { route, params } = routed(to, Object.keys(screens)) ?? {};
@@ -675,7 +1091,7 @@ const router = only("router", {
   dismiss: (screens = 1) => back(screens),
   dismissAll: () => back(over.length || 1),
   canGoBack: () => true,
-  canDismiss: () => true,
+  canDismiss: () => up,
   setParams,
 });
 
@@ -701,28 +1117,60 @@ interface BarItem {
   label?: string;
   subtitle?: string;
   accessibilityLabel?: string;
+  labelStyle?: object;
   disabled?: boolean;
   onPress?: () => void;
   element?: ReactNode;
-  menu?: { items: BarItem[] };
+  menu?: { items: BarItem[]; multiselectable?: boolean };
   items?: BarItem[];
+  multiselectable?: boolean;
 }
-function BarItems({ items, role }: { items: BarItem[]; role?: string }) {
+/** A menu of the bar. The system ticks the last row picked of one that isn't said to hold several choices. */
+function BarMenu({ name, disabled, menu }: { name: string; disabled?: boolean | undefined; menu: Props }) {
+  const [last, setLast] = useState<Record<string, string>>({});
+  const rows = ({ items, multiselectable }: Props, group: string): ReactNode =>
+    items.map(({ title, label, subtitle, disabled: off, onPress, ...row }: BarItem, i: number) => {
+      const said = title || label || "";
+      const key = `${group} ${i} ${said}`;
+      if (row.items) return <React.Fragment key={key}>{rows(row, key)}</React.Fragment>;
+      const picks = () => {
+        setLast({ ...last, [group]: key });
+        onPress?.();
+      };
+      return (
+        <MenuRow
+          key={key}
+          on={!multiselectable && last[group] === key ? true : undefined}
+          disabled={off}
+          onPick={picks}
+        >
+          {said}
+          {subtitle}
+        </MenuRow>
+      );
+    });
+  return (
+    <Menu name={name} disabled={disabled}>
+      {rows(menu, "")}
+    </Menu>
+  );
+}
+function BarItems({ items }: { items: BarItem[] }) {
   return items.map((item, i) => {
     const name = item.accessibilityLabel || item.title || item.label || "";
     const key = `${i} ${name}`;
     if (item.type === "custom") return <React.Fragment key={key}>{item.element}</React.Fragment>;
-    if (item.items) return <BarItems key={key} items={item.items} {...(role ? { role } : {})} />;
-    if (item.menu)
-      return (
-        <Menu key={key} name={name} disabled={item.disabled}>
-          <BarItems items={item.menu.items} role="menuitem" />
-        </Menu>
-      );
+    if (item.menu) return <BarMenu key={key} name={name} disabled={item.disabled} menu={item.menu} />;
     return (
-      <button key={key} type="button" role={role} disabled={item.disabled} onClick={() => item.onPress?.()}>
+      // One whose words have a color of their own is off for whoever looks at it: the system isn't told, so it is pressed.
+      <button
+        key={key}
+        type="button"
+        disabled={item.disabled}
+        {...(item.labelStyle ? { "aria-disabled": true } : {})}
+        onClick={() => item.onPress?.()}
+      >
         {name}
-        {item.subtitle}
       </button>
     );
   });
@@ -741,38 +1189,60 @@ function Bar({ options: o = {} }: { options?: Props }) {
   );
 }
 const inContext = (name: string) => Object.assign(React.createContext<Any>(undefined), { displayName: name });
-let setBar: (options: Props) => void = noop;
-/** The bar a screen sets through `navigation.setOptions`. */
+/** What the screen has the system draw round it, as it last said it (`navigation.setOptions`). */
+let said: Props = {};
+const barChanged = new Set<() => void>();
+const setBar = (options: Props) => {
+  said = { ...said, ...options };
+  for (const changed of barChanged) changed();
+};
+const useSaid = () =>
+  useSyncExternalStore(
+    (changed) => {
+      barChanged.add(changed);
+      return () => void barChanged.delete(changed);
+    },
+    () => said,
+  );
+/**
+ * The bar a screen sets through `navigation.setOptions`, and a route sheet's own head. A peek at a screen has none:
+ * only what the screen draws.
+ */
 export function ScreenBar() {
-  const [options, set] = useState<Props>({});
-  useEffect(() => {
-    setBar = (next) => set((now) => ({ ...now, ...next }));
-    return () => {
-      setBar = noop;
-    };
-  }, []);
-  return Object.keys(options).length ? (
+  const options = useSaid();
+  useEffect(
+    () => () => {
+      said = {};
+    },
+    [],
+  );
+  return Object.keys(options).length && !now.peeking ? (
     <>
       <Bar options={options} />
       {typeof options.header === "object" ? options.header : null}
     </>
   ) : null;
 }
-const navigation = only("navigation", {
-  setOptions: ({ dismissible, ...options }: Props) => {
-    if (dismissible !== undefined) phone.flicks = dismissible;
-    queueMicrotask(() => setBar(options));
-  },
+/** What a route sheet keeps under what it scrolls. */
+export function ScreenFoot() {
+  const { footer } = useSaid();
+  return typeof footer === "object" && !now.peeking ? footer : null;
+}
+/** The one navigation every screen asks for, for a test that opens a screen with nothing under it. */
+export const navigation = only("navigation", {
+  setOptions: (options: Props) => queueMicrotask(() => setBar(options)),
   addListener: (event: string, run: () => void) => hear(event, run).remove,
   dispatch: ({ type }: { type: string }) => {
     if (type !== "DISMISS" && type !== "POP_TO") return;
     phone.back++;
     tell("sheet closed");
   },
+  dispatchSync: noop,
+  setParams,
   goBack: router.back,
   getParent: () => undefined,
   getState: () => ({ routes: [{ key: "under", name: "under" }], index: 0 }),
-  isFocused: () => true,
+  isFocused: () => now.focused,
   canGoBack: () => true,
 });
 standIn("expo-router", () => ({
@@ -780,10 +1250,25 @@ standIn("expo-router", () => ({
   useRouter: () => router,
   useLocalSearchParams: useParams,
   useGlobalSearchParams: useParams,
-  usePathname: () => "/",
+  usePathname: () =>
+    useSyncExternalStore(
+      (changed) => hear("screen", changed).remove,
+      () => now.path,
+    ),
   useSegments: () => [],
   useRoute: () => ({ key: "screen", name: "screen", params: useParams() }),
-  useNavigation: () => navigation,
+  // In `Stacked`, what the system tells one screen alone too: `tell("sheetWillDismiss 1")`, by its place.
+  useNavigation: () => {
+    const at = React.useContext(Placed)?.at;
+    return React.useMemo(() => {
+      if (at === undefined) return navigation;
+      const addListener = (event: string, run: () => void) => {
+        const hears = [hear(event, run), hear(`${event} ${at}`, run)];
+        return () => hears.forEach((h) => void h.remove());
+      };
+      return only("navigation", { ...navigation, addListener });
+    }, [at]);
+  },
   useRootNavigationState: () => ({ routes: [], index: 0 }),
   useIsFocused: () => {
     const inApp = useSyncExternalStore(
@@ -796,17 +1281,15 @@ standIn("expo-router", () => ({
   useFocusEffect: (effect: () => (() => void) | undefined) => useEffect(effect, [effect]),
   usePreventRemove: (on: boolean, ask: Hold["ask"]) => {
     const at = React.useContext(Placed)?.at ?? 0;
-    const own = useRef<Hold | null>(null);
+    // One for the screen's life: drawn again between the question and its answer, it is still the one that let go.
+    const own = useRef<Hold>({ at, ask }).current;
     useEffect(() => {
+      Object.assign(own, { at, ask });
       if (!on) return;
-      const hold = { at, ask };
-      own.current = hold;
-      holds.add(hold);
-      return () => void holds.delete(hold);
+      holds.add(own);
+      return () => void holds.delete(own);
     });
-    return useCallback(() => {
-      if (own.current) holds.delete(own.current);
-    }, []);
+    return useCallback(() => void holds.delete(own), [own]);
   },
   Redirect: ({ href }: Props) => {
     useEffect(() => router.replace(href), [href]);
@@ -825,6 +1308,7 @@ standIn("expo-router", () => ({
   DefaultTheme: { colors: {} },
 }));
 standIn("expo-router/react-navigation", () => ({
+  CommonActions: { navigate: (name: string) => ({ type: "NAVIGATE", payload: { name } }) },
   useHeaderHeight: () => 0,
   HeaderHeightContext: inContext("HeaderHeight"),
   NavigationContext: inContext("Navigation"),
@@ -871,19 +1355,59 @@ standIn("@expo/ui/swift-ui", () => ({
       {p.children}
     </button>
   ),
+  // One of several ways, in a menu: the one in effect has the system's check.
+  Toggle: (p: Props) => (
+    <MenuRow
+      said={p.label}
+      on={Boolean(p.isOn)}
+      disabled={modified(p).disabled}
+      onPick={() => p.onIsOnChange?.(!p.isOn)}
+    />
+  ),
   Menu: (p: Props) => <Menu name={modified(p).accessibilityLabel}>{p.children}</Menu>,
 }));
 
-/** Compose's (Android): the bar's menu, closed. Opening it takes a stand-in that draws its rows. */
-const MENU_PARTS = { Items: View, LeadingIcon: View, SelectedLeadingIcon: View, Text: View };
+/** Compose's menu (Android): its rows are there while it is open. */
+const inside = ({ children }: Props) => <>{children}</>;
+const MENU_PARTS = {
+  Items: inside,
+  LeadingIcon: nothing,
+  SelectedLeadingIcon: nothing,
+  Text: inside,
+  TrailingContent: nothing,
+};
+/** A window of its own over the app, from where it stands. One that takes the focus takes the keyboard down. */
+function ComposeMenu({ expanded, onDismissRequest, properties, children }: Props) {
+  const takesFocus = properties?.focusable !== false;
+  useEffect(() => {
+    if (!expanded || !takesFocus || !now.keyboard) return;
+    hideKeyboard();
+    tell("keyboardDidHide");
+  }, [expanded, takesFocus]);
+  useEffect(() => {
+    if (!expanded) return;
+    systemMenu.set({ rows: children, leave: onDismissRequest });
+    return () => systemMenu.set(null);
+  });
+  return null;
+}
+const ComposeRow = ({ enabled, selected, onClick, children }: Props) => (
+  <MenuRow on={selected} disabled={enabled === false} onPick={onClick}>
+    {children}
+  </MenuRow>
+);
 standIn("@expo/ui/jetpack-compose", () => ({
   Host: View,
-  DropdownMenu: Object.assign((p: Props) => {
-    if (p.expanded) throw new Error("An open Compose menu has no stand-in. Add one to apps/mobile/test/native.tsx");
-    return null;
-  }, MENU_PARTS),
-  DropdownMenuItem: Object.assign(() => null, MENU_PARTS),
-  SelectableDropdownMenuItem: Object.assign(() => null, MENU_PARTS),
+  // A row's name and the line under it, said as a list's row says them.
+  Column: ({ children }: Props) => (
+    <>{React.Children.toArray(children).flatMap((line, i) => (i > 0 ? [", ", line] : [line]))}</>
+  ),
+  HorizontalDivider: nothing,
+  RNHostView: nothing,
+  Text: ({ children }: Props) => <span>{children}</span>,
+  DropdownMenu: Object.assign(ComposeMenu, MENU_PARTS),
+  DropdownMenuItem: Object.assign(ComposeRow, MENU_PARTS),
+  SelectableDropdownMenuItem: Object.assign((p: Props) => <ComposeRow {...p} />, MENU_PARTS),
 }));
 standIn("@expo/ui/jetpack-compose/modifiers", () => ({ fillMaxSize: () => ({}), padding: () => ({}) }));
 
@@ -893,8 +1417,12 @@ standIn("@expo/ui/jetpack-compose/modifiers", () => ({ fillMaxSize: () => ({}), 
  * nothing. `phone.noSheets`: the system presents none.
  */
 const sheetsUp = new Set<TrueSheet>();
-/** The person flicks the sheet on top down. */
-export const flickDown = () => [...sheetsUp].at(-1)?.dismiss();
+/** The person flicks the sheet on top down: one that may not go like that hears of it. */
+export const flickDown = () => {
+  const top = [...sheetsUp].at(-1);
+  if (top?.props.dismissible === false) top.props.onDismissAttempt?.({ nativeEvent: {} });
+  else void top?.dismiss();
+};
 let sheetGone = Promise.resolve();
 let sheetLeaving = false;
 class TrueSheet extends React.Component<Props, { up: boolean }> {
@@ -956,7 +1484,9 @@ const shared = (start: unknown) => {
     set: (next: unknown) => {
       box.value = typeof next === "function" ? next(box.value) : next;
     },
-    modify: noop,
+    modify: (change: (now: unknown) => unknown) => {
+      box.value = change(box.value);
+    },
     addListener: noop,
     removeListener: noop,
   };
@@ -980,9 +1510,15 @@ export const animate = () => {
     reaction.react(now, was);
   }
 };
-/** What listens to a list's scroll on the UI thread, sent `event` as the phone would. */
+/** What the UI thread does at every frame while the app has it on (`useFrameCallback`): a test lets so many go by. */
+const everyFrame = new Set<{ tick: (frame: { timeSincePreviousFrame: number }) => void }>();
+export const frames = (count: number, each = 16) => {
+  for (let i = 0; i < count; i++) for (const { tick } of [...everyFrame]) tick({ timeSincePreviousFrame: each });
+};
+/** Where a scroll view was sent from the UI thread. */
+export const scrolled: { x: number; y: number }[] = [];
 const scrollHears = new Map<(event: Props) => void, string[]>();
-/** Gives how many heard it. */
+/** Sends a list's `event` to what listens to it on the UI thread, as the phone would: gives how many heard it. */
 export const scroll = (event: Props) => {
   const heard = [...scrollHears].filter(([, names]) => names.includes(event.eventName));
   for (const [run] of heard) run(event);
@@ -999,6 +1535,11 @@ function ReducedMotionConfig({ mode }: Props) {
     };
   }, [mode]);
   return null;
+}
+/** As the library's: with several children each gets a wrapper of its own, so the last one left is drawn all over. */
+function LayoutAnimationConfig({ skipExiting, children }: Props): ReactNode {
+  if (!skipExiting || React.Children.count(children) < 2) return children;
+  return React.Children.map(children, (child) => <LayoutAnimationConfig skipExiting>{child}</LayoutAnimationConfig>);
 }
 /**
  * An animated part is its own plain one. One that comes in with an entrance while nothing is to move isn't drawn:
@@ -1028,18 +1569,31 @@ standIn("react-native-reanimated", () => ({
     },
     get: () => compute(),
   }),
-  // Worked out when a test asks (`styleOf`): it stands beside what the view is given.
-  useAnimatedStyle: (now: () => Props) => ({ [Symbol()]: now }),
+  // Worked out when a test asks (`styleOf`): it stands beside what the view is given. A view just drawn has the one it
+  // was drawn with, and one there already what the UI thread last heard of (`screenFirst`).
+  useAnimatedStyle: (now: () => Props) => {
+    const [own] = useState(() => ({ key: Symbol(), now }));
+    useEffect(() =>
+      onUI(() => {
+        own.now = now;
+      }),
+    );
+    return { [own.key]: () => own.now() };
+  },
   useAnimatedProps: () => ({}),
   // Its view is there from the start.
   useAnimatedRef: () => useState(() => ({ current: null, observe: (seen: (tag: number) => unknown) => seen(1) }))[0],
-  useAnimatedReaction: (read: () => unknown, react: (now: unknown, was: unknown) => void) =>
+  useAnimatedReaction: (read: () => unknown, react: (now: unknown, was: unknown) => void) => {
+    const [own] = useState(() => ({ read, react, was: null }));
+    useEffect(() => void Object.assign(own, { read, react }));
     useEffect(() => {
-      const reaction = { read, react, was: null };
-      reactions.add(reaction);
-      return () => void reactions.delete(reaction);
-    }, []),
-  useAnimatedScrollHandler: () => noop,
+      reactions.add(own);
+      return () => void reactions.delete(own);
+    }, [own]);
+  },
+  // What it moves is heard at the next frame a test `animate`s.
+  useAnimatedScrollHandler: (hears: Any) => (e: Any) =>
+    (typeof hears === "function" ? hears : (hears.onScroll ?? noop))(e.nativeEvent ?? e, {}),
   useEvent: (run: (event: Props) => void, names: string[]) =>
     useState(() => ({
       workletEventHandler: {
@@ -1047,19 +1601,36 @@ standIn("react-native-reanimated", () => ({
         unregisterFromEvents: () => void scrollHears.delete(run),
       },
     }))[0],
-  useFrameCallback: () => ({ setActive: noop, isActive: false }),
+  useFrameCallback: (tick: (frame: { timeSincePreviousFrame: number }) => void, starts = true) => {
+    const [own] = useState(() => ({ tick }));
+    own.tick = tick;
+    const setActive = (on: boolean) => void (on ? everyFrame.add(own) : everyFrame.delete(own));
+    useEffect(() => {
+      setActive(starts);
+      return () => setActive(false);
+    }, []);
+    return useState(() => ({ setActive, isActive: starts }))[0];
+  },
   useScrollOffset: () => useShared(0),
   useReducedMotion: () => motion.less,
   ReducedMotionConfig,
-  LayoutAnimationConfig: ({ children }: Props) => <>{children}</>,
+  LayoutAnimationConfig,
   withTiming: ends,
   withSpring: ends,
   withDecay: () => 0,
+  // One of the app's own (`withScroll`): run through at once, from where the value it is given to stands.
+  defineAnimation: (_start: unknown, make: () => Any) => (value: unknown) => {
+    const moving = make();
+    moving.onStart(moving, value, 0);
+    for (let now = 0; !moving.onFrame(moving, now) && now < 60_000; now += 16);
+    moving.callback?.(true);
+    return moving.current;
+  },
   withDelay: (_ms: number, to: unknown) => to,
   withSequence: (...to: unknown[]) => to.at(-1),
   withRepeat: (to: unknown) => to,
   cancelAnimation: noop,
-  scrollTo: noop,
+  scrollTo: (_view: unknown, x: number, y: number) => void scrolled.push({ x, y }),
   setNativeProps: noop,
   measure: () => null,
   interpolate: () => 0,
@@ -1072,9 +1643,33 @@ standIn("react-native-reanimated", () => ({
   ...inertAll(["Easing", "FadeIn", "FadeOut", "FadeInUp", "FadeInDown", "FadeInRight", "FadeOutRight", "FadeOutUp"]),
   ...inertAll(["LinearTransition", "SlideInDown", "SlideOutDown", "Keyframe"]),
 }));
+/** What the UI thread tells the app's own, which hears it at once unless it is `busy`. */
+let waiting: (() => void)[] | null = null;
+/** The app's thread stops hearing the UI's: what it gives back lets it hear all of it, in order. */
+export const busy = () => {
+  const kept: (() => void)[] = [];
+  waiting = kept;
+  return () => {
+    waiting = null;
+    for (const hear of kept) hear();
+  };
+};
+/** What the app's own tells the UI thread, which takes it in at once unless the screen comes first (`screenFirst`). */
+let untaken: (() => void)[] | null = null;
+/** What the app draws is on the screen before the UI thread takes in what it was told: what this gives back lets it. */
+export const screenFirst = () => {
+  const kept: (() => void)[] = [];
+  untaken = kept;
+  return () => {
+    untaken = null;
+    for (const take of kept) take();
+  };
+};
+const onUI = (take: () => void) => (untaken ? void untaken.push(take) : take());
 standIn("react-native-worklets", () => ({
-  scheduleOnRN: (f: (...args: unknown[]) => void, ...args: unknown[]) => f(...args),
-  scheduleOnUI: (f: (...args: unknown[]) => void, ...args: unknown[]) => f(...args),
+  scheduleOnRN: (f: (...args: unknown[]) => void, ...args: unknown[]) =>
+    waiting ? void waiting.push(() => f(...args)) : f(...args),
+  scheduleOnUI: (f: (...args: unknown[]) => void, ...args: unknown[]) => onUI(() => f(...args)),
 }));
 
 const gesture = () => ({});
@@ -1086,21 +1681,34 @@ const alone = (gesture: Props): Props[] =>
   gesture === inert ? [{ pan: unread, hold: unread }] : gesture.all ? gesture.all.flatMap(alone) : [gesture];
 /** The pans on each part a finger can hold or drag, as the app set them up, by the element around that part. */
 export const pans = new WeakMap<Element, Props[]>();
-/** The long presses on each part that has its own, by the same element. */
+/** The long presses on each part that has its own, by the same element, and its taps and pinches. */
 export const longPresses = new WeakMap<Element, Props[]>();
+export const taps = new WeakMap<Element, Props[]>();
+export const pinches = new WeakMap<Element, Props[]>();
+const GESTURES = { pan: pans, hold: longPresses, tap: taps, pinch: pinches };
+/** The gestures the app ended itself with the finger still down, by the tag each is told as it begins (`rest`). */
+export const ended = new Set<number>();
+/** The app has the gesture on (`enabled`, a value or one of the UI thread's). */
+export const isOn = ({ enabled }: Props) => (enabled?.get ? enabled.get() : enabled) !== false;
+/** What a finger that lands on this part begins of its long presses, the innermost first. */
+export const holdsUnder = (el: Element) => gesturesOf(longPresses, el).filter((one) => one !== unread && isOn(one));
+/** Those of a kind (`pans`, `longPresses`) on this part and on what holds it, the innermost first. */
+export function gesturesOf(kind: WeakMap<Element, Props[]>, el: Element) {
+  const found: Props[] = [];
+  for (let at = el.closest("[data-gesture]"); at; at = at.parentElement?.closest("[data-gesture]") ?? null)
+    found.push(...(kind.get(at) ?? []));
+  return found;
+}
 function GestureDetector({ gesture, children }: Props) {
   const own = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!own.current) return;
     const each = alone(gesture);
-    pans.set(
-      own.current,
-      each.flatMap((one) => one.pan ?? []),
-    );
-    longPresses.set(
-      own.current,
-      each.flatMap((one) => one.hold ?? []),
-    );
+    for (const [kind, on] of Object.entries(GESTURES))
+      on.set(
+        own.current,
+        each.flatMap((one) => one[kind] ?? []),
+      );
   });
   return (
     <div ref={own} data-gesture="">
@@ -1114,14 +1722,14 @@ standIn("react-native-gesture-handler", () => ({
   ScrollView,
   Gesture: inert,
   usePanGesture: (pan: Props) => ({ pan }),
-  useTapGesture: gesture,
+  useTapGesture: (tap: Props) => ({ tap }),
   useLongPressGesture: (hold: Props) => ({ hold }),
-  usePinchGesture: gesture,
+  usePinchGesture: (pinch: Props) => ({ pinch }),
   useManualGesture: gesture,
   useExclusiveGestures: together,
   useSimultaneousGestures: together,
   useCompetingGestures: together,
-  GestureStateManager: inert,
+  GestureStateManager: { fail: (tag: number) => void ended.add(tag) },
 }));
 standIn("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   default: ({ children, renderLeftActions, renderRightActions }: Props) => (
@@ -1149,8 +1757,27 @@ const SKIA_ENUMS = [
   "StrokeJoin",
   "BlendMode",
 ];
+const readers = new Set<() => void>();
+let behind = false;
+/** Skia reads what a canvas holds in its own time: on a busy phone (`wait`) long after the screen has the canvas. */
+export const canvases = {
+  wait: () => {
+    behind = true;
+  },
+  read: () => {
+    behind = false;
+    for (const reader of readers) reader();
+  },
+};
+const readsIt = (reader: () => void) => {
+  readers.add(reader);
+  return () => void readers.delete(reader);
+};
+/** Its drawings show nothing, but a component among them runs. `data-canvas`: it is there, with something drawn in it. */
+const Canvas = ({ children }: Props) =>
+  useSyncExternalStore(readsIt, () => behind) ? null : <div data-canvas="">{children}</div>;
 standIn("@shopify/react-native-skia", () => ({
-  Canvas: nothing,
+  Canvas,
   ...Object.fromEntries([...SKIA, ...SKIA_MORE].map((name) => [name, nothing])),
   ...inertAll([...SKIA_VALUES, ...SKIA_ENUMS, "makeImageFromView", "usePathValue"]),
 }));
@@ -1179,13 +1806,21 @@ standIn("expo-image", () => ({
 }));
 standIn("expo-linear-gradient", () => ({ LinearGradient: View }));
 standIn("expo-blur", () => ({ BlurView: View }));
-standIn("expo-glass-effect", () => ({ GlassView: View, isLiquidGlassAvailable: () => true }));
+/** `first`, among what it was given (`given`): what the system was asked for as it was first drawn. */
+function GlassView(p: Props) {
+  const [first] = useState(p.glassEffectStyle);
+  return <View {...p} first={first} />;
+}
+standIn("expo-glass-effect", () => ({ GlassView, isLiquidGlassAvailable: () => true }));
 
 // ---------------------------------------------------------------- the window and the keyboard
 
+/** The status bar and the home indicator: none, unless what is drawn takes some of it for itself. */
+const SafeAreaInsetsContext = React.createContext({ top: 0, bottom: 0, left: 0, right: 0 });
 standIn("react-native-safe-area-context", () => ({
   SafeAreaProvider: View,
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  SafeAreaInsetsContext,
+  useSafeAreaInsets: () => React.useContext(SafeAreaInsetsContext),
   useSafeAreaFrame: () => ({ x: 0, y: 0, width: WINDOW.width, height: WINDOW.height }),
 }));
 /** The keyboard as its library follows it: how high it stands (negative while up) and how far along its way. */
@@ -1204,7 +1839,10 @@ export const keys = (event: "onStart" | "onMove" | "onInteractive" | "onEnd", he
 let lastField: HTMLElement | null = null;
 /** The keyboard's Next (from that field, the next one that takes typing), its way back, and that field again. */
 const setFocusTo = (which: "prev" | "current" | "next") => {
-  if (which === "current") return lastField?.focus();
+  if (which === "current") {
+    if (lastField) now.keyboard = true;
+    return lastField?.focus();
+  }
   const fields = [...document.querySelectorAll<HTMLElement>("input, textarea")].filter(
     (el) => el === lastField || !(el.hasAttribute("disabled") || el.closest("[hidden]")),
   );
@@ -1232,17 +1870,28 @@ standIn("react-native-keyboard-controller", () => ({
       keysHear.add(hears);
       return () => void keysHear.delete(hears);
     }),
+  useGenericKeyboardHandler: noop,
   useKeyboardState: () => false,
-  useKeyboardContext: () => ({ enabled: true, setEnabled: noop }),
+  useKeyboardContext: () => ({ enabled: true, setEnabled: noop, reanimated: keyboard }),
   useReanimatedKeyboardAnimation: () => keyboard,
 }));
 standIn("react-native-screens/experimental", () => ({ ScrollToTopGuard: View }));
 
 // ---------------------------------------------------------------- the phone's own services
 
+/** The system's "Save to", which refuses what isn't in the cache's `files`, as `modules/file-export` does. */
+const FILE_EXPORT = {
+  save: async (uri: string) => {
+    if (!uri.startsWith("cache/files/")) throw new Error("ERR_EXPORT_SOURCE");
+    phone.shared.push(uri);
+    return true;
+  },
+};
+const NATIVE: Record<string, unknown> = { FingerMenu: FINGER_MENU, EdgeGrip: {}, FileExport: FILE_EXPORT };
 standIn("expo", () => ({
-  requireOptionalNativeModule: () => null,
-  requireNativeView: () => View,
+  requireOptionalNativeModule: (name: string) => NATIVE[name] ?? null,
+  // What Android's way back leaves alone is told from any other view: nothing of it is seen.
+  requireNativeView: (name: string) => (name === "EdgeGrip" ? () => <i data-testid="edge-grip" /> : View),
   useEventListener: noop,
 }));
 standIn("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0", extra: {} }, platform: {} } }));
@@ -1275,7 +1924,11 @@ const openBrowserAsync = async (url: string) => {
 };
 standIn("expo-web-browser", () => ({
   openBrowserAsync,
-  openAuthSessionAsync: openBrowserAsync,
+  openAuthSessionAsync: async (url: string) => {
+    const closed = await openBrowserAsync(url);
+    const back = await phone.signInPage(url);
+    return back ? { type: "success", url: back } : closed;
+  },
   dismissBrowser: noop,
   WebBrowserPresentationStyle: {},
 }));
@@ -1283,6 +1936,14 @@ standIn("expo-crypto", () => ({
   randomUUID: () => crypto.randomUUID(),
   getRandomBytes: (n: number) => crypto.getRandomValues(new Uint8Array(n)),
   getRandomValues: (a: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(a),
+}));
+/** The screen is kept on while something asks for it. */
+standIn("expo-keep-awake", () => ({
+  useKeepAwake: () =>
+    useEffect(() => {
+      phone.awake++;
+      return () => void phone.awake--;
+    }, []),
 }));
 standIn("expo-status-bar", () => ({ StatusBar: () => null }));
 standIn("expo-screen-orientation", () => ({
@@ -1353,6 +2014,11 @@ standIn("@legendapp/list/react-native", () => ({ useSyncLayout: () => noop }));
  * `firstEnd`: the room it kept under its last message as it was first drawn.
  */
 export const chatList = { gap: 0, ready: true, moves: [] as Props[], props: {} as Props, firstEnd: 0 };
+const sizeHeard = new Set<(size: number) => void>();
+/** The list's rows are now this tall in all. */
+export const resizeChatList = (size: number) => {
+  for (const hear of [...sizeHeard]) hear(size);
+};
 function LegendList({ ref, refScrollView: _s, ...props }: Props) {
   chatList.props = props;
   useState(() => {
@@ -1370,23 +2036,33 @@ function LegendList({ ref, refScrollView: _s, ...props }: Props) {
           distanceFromEnd: chatList.gap,
           isAtEnd: chatList.gap === 0,
           isFollowingEnd: chatList.gap === 0,
+          isGlidingToEnd: false,
           scroll: 0,
           scrollLength: WINDOW.height,
+          contentLength: 72 * chatList.props.data.length,
           start: 0,
           end: chatList.props.data.length - 1,
           indexByKey,
           positionByKey: () => 0,
           sizeAtIndex: () => 72,
-          listen: () => noop,
+          listen: (what: string, hear: (size: number) => void) => {
+            if (what !== "totalSize") return noop;
+            sizeHeard.add(hear);
+            return () => void sizeHeard.delete(hear);
+          },
         }),
       scrollToEnd: move("end"),
       scrollToIndex: move("index"),
       scrollToOffset: move("offset"),
+      // Nothing is laid out: no card can say where it stands in the list.
+      getNativeScrollRef: () => null,
       anchorVisibleContent: () => null,
       reportContentInset: noop,
     }),
   );
-  useEffect(() => void (chatList.ready && props.onReady?.()), []);
+  // As the list itself: with no row laid out it never says so.
+  const laidOut = props.data.length > 0;
+  useEffect(() => void (chatList.ready && laidOut && props.onReady?.()), [laidOut]);
   return <FlatList {...props} />;
 }
 standIn("@legendapp/list/keyboard", () => ({ KeyboardAwareLegendList: LegendList }));
@@ -1514,8 +2190,14 @@ class Directory {
     this.uri = addressOf(parts);
   }
   create = noop;
+  delete = noop;
 }
 class File {
+  /** What comes down holds the address it came from. */
+  static downloadFileAsync = async (from: string, to: File) => {
+    to.write(from);
+    return to;
+  };
   uri: string;
   constructor(...parts: unknown[]) {
     this.uri = addressOf(parts);
@@ -1529,9 +2211,15 @@ class File {
   get size() {
     return files.get(this.uri)?.length ?? 0;
   }
-  write = (what: string | Uint8Array) =>
+  writeSync = (what: string | Uint8Array) =>
     void files.set(this.uri, typeof what === "string" ? what : String.fromCharCode(...what));
+  /** As on the phone: only queued. What must be there at once uses `writeSync`. */
+  write = async (what: string | Uint8Array) => {
+    await null;
+    this.writeSync(what);
+  };
   textSync = () => files.get(this.uri) ?? "";
+  base64 = async () => btoa(this.textSync());
   bytes = async () => {
     const all = Uint8Array.from(this.textSync(), (letter) => letter.charCodeAt(0));
     await audio.reads;
@@ -1547,10 +2235,17 @@ class File {
 standIn("expo-file-system", () => ({
   Directory,
   File,
-  Paths: only("Paths", { cache: { uri: "cache" }, document: { uri: "documents" } }),
+  Paths: only("Paths", { cache: { uri: "cache" }, document: { uri: "documents" }, bundle: { uri: "app" } }),
+}));
+standIn("expo-sharing", () => ({
+  isAvailableAsync: async () => true,
+  shareAsync: async (uri: string) => void phone.shared.push(uri),
 }));
 standIn("expo-document-picker", () => ({
-  getDocumentAsync: async () => ({ canceled: phone.picks.length === 0, assets: phone.picks }),
+  getDocumentAsync: async (asked: unknown) => {
+    phone.pickerAsked.push(asked);
+    return { canceled: phone.picks.length === 0, assets: phone.picks };
+  },
 }));
 standIn("expo-media-library", () => ({ usePermissions: () => [null, unasked, unasked] }));
 standIn("expo-camera", () => ({ useCameraPermissions: () => [null, unasked, unasked], CameraView: nothing }));
@@ -1562,5 +2257,6 @@ standIn("expo-notifications", () => ({
   addNotificationResponseReceivedListener: (run: (what: unknown) => void) => hear("notification tapped", run),
   addPushTokenListener: listener,
   setBadgeCountAsync: async () => true,
+  getPresentedNotificationsAsync: async () => [],
   getPermissionsAsync: unasked,
 }));

@@ -13,7 +13,7 @@ import { randomUUID } from "expo-crypto";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type LayoutChangeEvent, Pressable, StyleSheet, View } from "react-native";
+import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -21,6 +21,7 @@ import {
   Button,
   haptics,
   motion,
+  Pressable,
   PressScale,
   RADIUS,
   SCREEN_X,
@@ -728,7 +729,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     boxShadow: "0px 2px 5px 0px rgba(23, 23, 22, 0.2)",
   },
-  switch: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 36 },
+  switch: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: TOUCH },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   // The parts inside a block are its card's wells: 10 round, no line (ADR 0259, addendum of 2026-12-14).
   stat: {

@@ -1,5 +1,3 @@
-import type { BrainSpeed } from "@agenteschat/client";
-import { SPEEDS } from "@agenteschat/client/lib/brain-advanced";
 import { autoContextLine, contextSize, isContextLimit } from "@agenteschat/client/lib/context-limits";
 import { AUTO } from "@agenteschat/client/lib/providers";
 import { Icon, InfoHint, prefersReducedMotion, Radio, RadioGroup, Segmented, Switch } from "@agenteschat/ui";
@@ -62,34 +60,6 @@ export function BrainLine({
       {body}
       <Icon name={folds ? "chevronDown" : "chevronRight"} size={16} className="bd-line__chev" />
     </button>
-  );
-}
-
-/** What a line opens under itself: it grows open and closes back, out of reach while closed. */
-export function Fold({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
-  return (
-    <div className="bd-fold" id={id} data-open={open || undefined}>
-      <div className="bd-fold__clip" inert={!open}>
-        <div className="bd-fold__in">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-/** Velocidade: Padrão or Rápida, and what Rápida costs. */
-export function SpeedField({ value, onChange }: { value: BrainSpeed; onChange: (value: BrainSpeed) => void }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <Segmented
-        block
-        label={t("agentPage.work.brain.speed")}
-        value={value}
-        onValueChange={onChange}
-        options={SPEEDS.map((s) => ({ value: s, label: t(`agentPage.work.brain.speeds.${s}`) }))}
-      />
-      <p className="bd-fold__hint">{t("agentPage.work.brain.speedText")}</p>
-    </>
   );
 }
 
@@ -203,7 +173,7 @@ export function PickList({
   }
   const list =
     shown.length === 0 ? (
-      <p className="arrival-have__none">{t("models.noResults")}</p>
+      <p className="arrival-have__none">{t("common.noMatch", { q: query.trim() })}</p>
     ) : (
       groups.map((x) => (
         <Fragment key={x.name || "-"}>

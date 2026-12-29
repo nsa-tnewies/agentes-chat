@@ -83,6 +83,7 @@ test("a seat in an outside meeting: a service without the route offers none, and
     token: "t",
     maxMs: 1000,
     hello: "Hi, I'm Lodi, an AI.",
+    people: true as const,
   };
   const older = service(() => new Response("no route", { status: 404 }));
   expect(await older.voice.startSeat("o", "c", seat)).toBe("off");
@@ -92,6 +93,13 @@ test("a seat in an outside meeting: a service without the route offers none, and
   const failed = await down.voice.startSeat("o", "c", seat).catch((e: unknown) => String(e));
   expect(failed).not.toContain("abc-defg-hij");
   expect(down.asked).toHaveLength(1);
+});
+
+test("a line for a meeting's chat: written, or why it wasn't", async () => {
+  const write = (status: number) =>
+    service(() => new Response("{}", { status })).voice.writeInMeeting("o", "c", "m1", "x");
+  expect([await write(202), await write(409), await write(404)]).toEqual(["written", "closed", "gone"]);
+  await expect(write(503)).rejects.toThrow();
 });
 
 test("a seat refused: each cause is told apart, and a refusal with none is a full house", async () => {
@@ -105,6 +113,7 @@ test("a seat refused: each cause is told apart, and a refusal with none is a ful
     token: "t",
     maxMs: 1000,
     hello: "Hi, I'm Lodi, an AI.",
+    people: true as const,
   };
   const said = (body: string) => service(() => new Response(body, { status: 409 })).voice.startSeat("o", "c", seat);
   for (const code of ["seats_busy", "workspace_busy", "capped", "already_there"]) {
@@ -130,9 +139,13 @@ test("the voice list and a voice's sample are asked for the workspace: each may 
   if (!voice) throw new Error("no voice service");
   expect(await voice.voices(ORG)).toEqual([{ id: "v1", word: "clear" }]);
   expect((await voice.preview(ORG, "v1", "pt"))?.contentType).toBe("audio/wav");
+  await voice.preview(ORG, "v1", "pt", "normal");
+  await voice.preview(ORG, "v1", "pt", "faster");
   expect(seen).toEqual([
     { url: "http://voice.example.com:7890/v1/voices", org: ORG },
     { url: "http://voice.example.com:7890/v1/voices/v1/preview?lang=pt", org: ORG },
+    { url: "http://voice.example.com:7890/v1/voices/v1/preview?lang=pt", org: ORG },
+    { url: "http://voice.example.com:7890/v1/voices/v1/preview?lang=pt&pace=faster", org: ORG },
   ]);
 });
 
@@ -194,4 +207,34 @@ test("say: the words, and whose ask they answer when core knows", async () => {
     { text: "It is done.", voiceId: "v1", unposted: true, askedBy: "u:abc" },
     { text: "It is done." },
   ]);
+});
+
+test("a request the service fails is told once its tries are over, and one it answers is not", async () => {
+  const told: { method: string; path: string; status: number; error?: string }[] = [];
+  const asking = (answer: () => Response) => {
+    const voice = createVoiceService({
+      url: "http://voice.example.com",
+      token: "voice-test-token",
+      fetch: (async () => answer()) as unknown as typeof fetch,
+      onFailure: ({ ms, ...failure }) => {
+        expect(ms).toBeGreaterThanOrEqual(0);
+        told.push(failure);
+      },
+    });
+    if (!voice) throw new Error("no service");
+    return voice;
+  };
+  const at = { method: "GET", path: "/v1/config" };
+  await expect(asking(() => new Response("down", { status: 503 })).config()).rejects.toBeInstanceOf(VoiceServiceError);
+  expect(told.splice(0)).toEqual([{ ...at, status: 503 }]);
+  const gone = asking(() => {
+    throw new Error("timed out");
+  });
+  await expect(gone.config()).rejects.toBeInstanceOf(VoiceServiceError);
+  expect(told.splice(0)).toEqual([{ ...at, status: 0, error: "timed out" }]);
+  // Back at the second try, and a refusal: both are answers.
+  const answers = [new Response("down", { status: 503 }), Response.json({ calls: "on", orgs: "all" })];
+  await asking(() => answers.shift() ?? new Response()).config();
+  await expect(asking(() => new Response("no", { status: 404 })).config()).rejects.toMatchObject({ status: 404 });
+  expect(told).toEqual([]);
 });

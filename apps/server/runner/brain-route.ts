@@ -73,6 +73,12 @@ export function claudeRouteArgs(o: { systemFile: string; schema: Record<string, 
  */
 export const CODEX_EXEC_NO_ANALYTICS = "analytics.enabled=false";
 
+/**
+ * No `codex exec` of ours asks: what its sandbox refuses stays refused. Said on each one, since Codex stopped forcing it
+ * on `exec` in 0.174.0: left out, a new thread takes Codex's own default, and a resumed one the policy it was begun with.
+ */
+export const CODEX_EXEC_NEVER_ASKS = 'approval_policy="never"';
+
 /** Codex features a route turns off: it reads and answers, nothing else. */
 export const CODEX_ROUTE_OFF = [
   "shell_tool",
@@ -103,6 +109,8 @@ export function codexRouteArgs(o: { model: string; schemaFile: string; lastFile:
     'model_reasoning_effort="low"',
     "-c",
     CODEX_EXEC_NO_ANALYTICS,
+    "-c",
+    CODEX_EXEC_NEVER_ASKS,
     ...CODEX_ROUTE_OFF.flatMap((feature) => ["--disable", feature]),
     "--output-schema",
     o.schemaFile,
@@ -262,8 +270,8 @@ interface IdleClis {
 }
 
 /**
- * Short of memory, one idle CLI closes: a Claude Code, else a Codex app-server, else the waiting turn's own Claude Code
- * (`spare`), which a turn would start again at once.
+ * Short of memory, one idle CLI closes: a Claude Code, else a Codex app-server, the waiting turn's own session (`spare`)
+ * last in either, which that turn would start again at once.
  */
 export async function reclaimIdleCli(claude: IdleClis, codex: IdleClis, spare?: string, count = 1): Promise<boolean> {
   const closing: Promise<boolean>[] = [];
@@ -271,13 +279,13 @@ export async function reclaimIdleCli(claude: IdleClis, codex: IdleClis, spare?: 
   while (closing.length < count && claude.idleCandidate(spare)?.spare === false)
     closing.push(claude.reclaimIdle(spare));
   if (closing.length > 0) return (await Promise.all(closing)).includes(true);
-  return (await codex.reclaimIdle()) || claude.reclaimIdle(spare);
+  return (await codex.reclaimIdle(spare)) || claude.reclaimIdle(spare);
 }
 
 /** What `reclaimIdleCli` would close. */
 export function idleCliCandidate(claude: IdleClis, codex: IdleClis, spare?: string): IdleCli | null {
   const c = claude.idleCandidate(spare);
-  return c && !c.spare ? c : (codex.idleCandidate() ?? c);
+  return c && !c.spare ? c : (codex.idleCandidate(spare) ?? c);
 }
 
 /** Codex's small model per sign-in, looked up at most hourly (each lookup starts the CLI). */

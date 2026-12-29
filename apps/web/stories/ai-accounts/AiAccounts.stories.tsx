@@ -12,6 +12,7 @@ import {
   noPlans,
   openDialog,
   saveClaudeKey,
+  TEAM_ACCOUNTS,
   thinking,
   WORK,
   withAccounts,
@@ -61,6 +62,35 @@ const team = (over: Parameters<typeof screen>[1] = {}, path = PATH): StoryObj =>
 
 /** A team of twelve: the plan six agents use at its limit, with one press to move them to one that has room. */
 export const Team: StoryObj = team();
+
+/** Every kind of row at once: five agents, one, none, no limit to show, signed out. Each column keeps one edge. */
+export const EveryRow: StoryObj = team({
+  prepare: async (api) => {
+    await withTeamAccounts(api);
+    withAccounts([
+      ...TEAM_ACCOUNTS,
+      account("one", {
+        label: "Research",
+        email: null,
+        usedBy: ["Lodi"],
+        usage: {
+          ...(WORK.usage as NonNullable<typeof WORK.usage>),
+          windows: [{ kind: "seven_day", usedPercent: 4, resetsAt: "2026-10-18T14:00:00.000Z" }],
+        },
+      }),
+      account("grok", { kind: "grok", label: "Grok", email: null, plan: null }),
+      account("ana", {
+        label: "Claude",
+        email: "ana@example.com",
+        mine: false,
+        ownerId: "u-ana",
+        ownerName: "Ana",
+        status: "signed_out",
+        signedOut: { at: "2026-10-14T09:12:00.000Z", httpStatus: 401, said: null },
+      }),
+    ])(api);
+  },
+});
 
 const whoUses = async () => {
   // The free account's "Use", at its row's end.
@@ -250,21 +280,28 @@ export const Rename: StoryObj = list({ play: fromMenu("Rename") });
 /** Disconnecting an account asks first and says which agents stop thinking with it. */
 export const Disconnect: StoryObj = list({ play: fromMenu("Disconnect") });
 
-/** Which account agents use first, from the row about what happens at a limit. */
+/** Which account agents use first, whatever its provider, from the row about what happens at a limit. */
 export const OrderOfUse: StoryObj = list({
+  prepare: withAccounts([
+    { ...WORK, shared: true, useOrder: 0 },
+    { ...CHATGPT, shared: true, useOrder: 1 },
+    account("personal", { label: "Personal", shared: true, useOrder: 2 }),
+    account("solo", { label: "Side project" }),
+    KEY,
+  ]),
   play: async () => {
-    await openDialog(/Move on to the next account/);
+    await openDialog(/^Order of use/);
   },
 });
 
-/** The first step of Add AI: one line per maker, and an API key. */
+/** The first step of Connect an AI: one line per maker, and an API key. */
 export const AddAccount: StoryObj = list({
   play: async () => {
-    await openDialog("Add AI");
+    await openDialog("Connect an AI");
   },
 });
 
-/** Add AI on a workspace with nothing connected, by an owner with no agent of their own (Ada and Atlas are João's). */
+/** Connect an AI on a workspace with nothing connected, by an owner with no agent of their own (Ada and Atlas are João's). */
 export const AddFirstAccount: StoryObj = screen(PATH, {
   state: noKeys,
   prepare: (api) => {
@@ -272,42 +309,42 @@ export const AddFirstAccount: StoryObj = screen(PATH, {
     noPlans(api);
   },
   play: async () => {
-    await openDialog("Add AI");
+    await openDialog("Connect an AI");
   },
 });
 
-/** Add AI, then Claude: its sign-in step. */
+/** Connect an AI, then Claude: its sign-in step. */
 export const AddClaude: StoryObj = list({
   play: async () => {
-    const dialog = await openDialog("Add AI");
+    const dialog = await openDialog("Connect an AI");
     await userEvent.click(await within(dialog).findByRole("button", { name: /^Claude/ }, { timeout: 5000 }));
     await within(document.body).findAllByText(/^Sign in with Claude/, {}, { timeout: 5000 });
   },
 });
 
-/** Add AI, then an API key. */
+/** Connect an AI, then an API key. */
 export const AddApiKey: StoryObj = list({
   play: async () => {
-    const dialog = await openDialog("Add AI");
+    const dialog = await openDialog("Connect an AI");
     await userEvent.click(await within(dialog).findByRole("button", { name: /^API key/ }, { timeout: 5000 }));
     await within(document.body).findAllByText(/^Paste it here$/, {}, { timeout: 5000 });
   },
 });
 
-/** Add AI, then an API key with its options open: its name, and the Claude Console workspace. */
+/** Connect an AI, then an API key with its options open: its name, and the Claude Console workspace. */
 export const AddApiKeyOptions: StoryObj = list({
   play: async () => {
-    const dialog = await openDialog("Add AI");
+    const dialog = await openDialog("Connect an AI");
     await userEvent.click(await within(dialog).findByRole("button", { name: /^API key/ }, { timeout: 5000 }));
     await userEvent.click(await onPage(".ai-panel summary"));
     await within(document.body).findByRole("textbox", { name: "Key name" }, { timeout: 5000 });
   },
 });
 
-/** The last step of Add AI: who uses the key just saved, the agents with no AI checked. */
+/** The last step of Connect an AI: who uses the key just saved, the agents with no AI checked. */
 export const AddedWho: StoryObj = team({
   play: async () => {
-    const dialog = await openDialog("Add AI");
+    const dialog = await openDialog("Connect an AI");
     await userEvent.click(await within(dialog).findByRole("button", { name: /^API key/ }, { timeout: 5000 }));
     await saveClaudeKey();
     await onPage("#who-all");
@@ -327,13 +364,13 @@ export const KeyMenu: StoryObj = {
   parameters: keys,
 };
 
-/** Delete, from the key's ⋯: what stops working without it. */
+/** Disconnect, from the key's ⋯: what stops working without it. */
 export const KeyDelete: StoryObj = {
   ...list({
     play: async () => {
       await openKeyMenu();
-      await press("Delete", "menuitem");
-      await within(document.body).findByRole("dialog", { name: /^Delete/ }, { timeout: 5000 });
+      await press("Disconnect", "menuitem");
+      await within(document.body).findByRole("dialog", { name: /^Disconnect/ }, { timeout: 5000 });
     },
   }),
   parameters: keys,

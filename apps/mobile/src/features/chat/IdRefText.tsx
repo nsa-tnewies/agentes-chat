@@ -1,13 +1,14 @@
 import { useIdRef } from "@agenteschat/client";
 import type { ReactElement } from "react";
-import { Text as RNText, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { useOrg } from "@/providers/org";
-import { type ChipLine, Icon, InlineChip } from "@/ui";
+import { type ChipLine, Icon, InlineChip, InlineMark, type TextVariant } from "@/ui";
 import { router } from "@/ui/navigation";
 import { os } from "@/ui/Text";
 import { weightOn, weights } from "@/ui/type-scale";
 import { useColors } from "../shared/hooks";
 import { FilePillText } from "./FileRefText";
+import { LinkWords } from "./LinkWords";
 import { refLook } from "./logic";
 import { useChipLine } from "./look";
 import { MessageRefText } from "./MessageRefText";
@@ -26,7 +27,7 @@ export function IdRefText({
 }: {
   id: string;
   shown: ReactElement;
-  line?: ChipLine | undefined;
+  line: ChipLine | TextVariant;
   ink?: string | undefined;
 }) {
   const c = useColors();
@@ -53,11 +54,16 @@ export function IdRefText({
       />
     );
   }
-  if (ref.kind === "file") return <FilePillText orgId={orgId} id={ref.id} title={ref.title} ink={ink} />;
+  if (ref.kind === "file") return <FilePillText orgId={orgId} id={ref.id} title={ref.title} line={line} ink={ink} />;
+  const words = `#${ref.number} ${ref.title}`;
   return (
-    <RNText accessibilityRole="link" onPress={() => router.push(`/issues/${ref.number}`)} style={[styles.ref, look]}>
-      <Icon name="issue" size={14} color={look.color} /> {`#${ref.number} ${ref.title}`}
-    </RNText>
+    <LinkWords
+      accessibilityLabel={words}
+      onPress={() => router.push(`/issues/${ref.number}`)}
+      style={[styles.ref, look]}
+    >
+      <InlineMark line={chip}>{(size) => <Icon name="issue" size={size} color={look.color} />}</InlineMark> {words}
+    </LinkWords>
   );
 }
 

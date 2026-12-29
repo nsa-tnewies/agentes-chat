@@ -1,6 +1,8 @@
+import type { ApiClient } from "@agenteschat/client";
+import type { CodingMode } from "@agenteschat/client/lib/coding-mode";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import type { FakeState } from "../../test/fake-api";
+import { ADA_ID, ATLAS_ID, type FakeState } from "../../test/fake-api";
 import { ORG_ID, screen } from "../app";
 import { keyFocus, onPage } from "../plays";
 
@@ -17,6 +19,7 @@ const meta = {
         "components/ConnectFlow.tsx",
         "components/MaestriDialog.tsx",
         "components/ConnectorDialog.tsx",
+        "components/CodingModeRow.tsx",
         "components/ConnectedRow.tsx",
         "components/ReconnectPill.tsx",
         "pages/settings-sections.ts",
@@ -86,7 +89,7 @@ export const StoreSearchNothing: StoryObj = screen(STORE, {
   play: async () => {
     const { page } = await searchFor("zzz");
     await within(await page.findByRole("listbox", { name: "Suggestions" }, { timeout: 5000 })).findByText(
-      "No app matches “zzz”",
+      "Nothing found for “zzz”.",
     );
   },
 });
@@ -188,8 +191,72 @@ const openRow = (name: RegExp) => async () => {
 /** "Who uses it": a check per agent, and all of them at once. */
 export const WhoUsesIt: StoryObj = screen(GITHUB, { play: openRow(/^Who uses it/) });
 
+/** Two agents at different levels: one level for both over them, "Mixed" until one is picked. */
+export const WhoUsesItMixed: StoryObj = screen(GITHUB, {
+  prepare: async (api) => {
+    const none = { all: false, connectors: {}, scopes: [], tools: { allow: [], deny: [] } };
+    await api.access.set(ORG_ID, ADA_ID, { ...none, connectors: { "conn-gh": true } });
+    await api.access.set(ORG_ID, ATLAS_ID, {
+      ...none,
+      scopes: [{ connectionId: "conn-gh", scope: "github:repo.read" }],
+    });
+  },
+  play: openRow(/^Who uses it/),
+});
+
+/** Who will use a service, picked before connecting it: the same choice, every agent picked. */
+export const WhoWillUseIt: StoryObj = screen(`${STORE}&app=sentry`, { play: openRow(/^Change: Who uses it/) });
+
 /** "What they can do": the tools by the level they work at, each group with its count. */
 export const WhatTheyCanDo: StoryObj = screen(GITHUB, { play: openRow(/^What they can do/) });
+
+/**
+ * A T3 Code connection (ADR 0320 addendum of 2026-12-26): its server lists the launch tool, so its dialog has
+ * "Default thread permission". `mode`: what the connection says now.
+ */
+const t3Connection = (mode: CodingMode) => async (api: ApiClient) => {
+  await api.customConnectors.connect(ORG_ID, {
+    serverUrl: "https://oauth.t3.example.com/mcp",
+    label: "T3 Code",
+    returnTo: "/",
+  });
+  const list = api.customConnectors.list;
+  const launch = {
+    name: "t3_thread_launch",
+    label: "Launch a thread",
+    description: "",
+    access: "approval" as const,
+    readOnlyHint: false,
+    firstSeenAt: "2026-12-01T12:00:00.000Z",
+  };
+  api.customConnectors.list = async (orgId, options) =>
+    (await list(orgId, options)).map((server) =>
+      server.label === "T3 Code" ? { ...server, codingMode: server.codingMode ?? mode, tools: [launch] } : server,
+    );
+};
+/** Settings › Apps, the T3 Code connection's dialog, then its permissions' three choices. */
+const openT3Permissions = async () => {
+  const page = within(document.body);
+  await userEvent.click(await page.findByRole("button", { name: /T3 Code/ }, { timeout: 5000 }));
+  await userEvent.click(await page.findByRole("button", { name: /Default thread permission/ }, { timeout: 5000 }));
+  return within(await page.findByRole("dialog", { name: "Default thread permission" }, { timeout: 5000 }));
+};
+
+/** T3 Code's permissions in its connection's dialog: supervised, auto-accept edits, auto or full access. */
+export const T3Permissions: StoryObj = screen(SETTINGS, {
+  prepare: t3Connection("auto"),
+  play: async () => void (await openT3Permissions()),
+});
+
+/** Full access asks once more, with its own button, before it saves. */
+export const T3PermissionsFullAccess: StoryObj = screen(SETTINGS, {
+  prepare: t3Connection("ask"),
+  play: async () => {
+    const dialog = await openT3Permissions();
+    await userEvent.click(await dialog.findByRole("radio", { name: /Full access/ }));
+    await dialog.findByRole("button", { name: "Give full access" });
+  },
+});
 
 /**
  * Opens the store's "Connect by address" and returns the connect dialog. It waits for the store first: Settings › Apps
@@ -209,7 +276,7 @@ export const ConnectByAddress: StoryObj = screen(STORE, { play: () => connectByA
 export const ConnectByAddressAdvanced: StoryObj = screen(STORE, {
   play: async () => {
     const dialog = await connectByAddress();
-    await userEvent.click(await dialog.findByRole("button", { name: "Advanced settings" }, { timeout: 5000 }));
-    await dialog.findByRole("button", { name: "Hide advanced settings" }, { timeout: 5000 });
+    await userEvent.click(await dialog.findByText("Advanced settings", {}, { timeout: 5000 }));
+    await dialog.findByRole("radiogroup", { name: "Who it's for" }, { timeout: 5000 });
   },
 });

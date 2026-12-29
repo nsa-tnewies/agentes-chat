@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import type { BlobStore, PubSub } from "@agenteschat/adapters";
 import { and, asc, type Database, type Executor, eq, inArray, isNull, like, schema, sql } from "@agenteschat/db";
+import type { CodingMode } from "@agenteschat/providers/coding";
 import { releaseUnasked } from "../approvals";
 import { recordAudit } from "../audit";
 import { caches } from "../cache";
+import { readDeclaration, SESSIONS_META_KEY } from "../coding/declared";
 import { type ConnectorEventId, connectorEventsOf } from "../connector-triggers";
 import { randomToken, sealSecret, sha256 } from "../crypto";
 import { ConflictError, isUniqueViolation, NotFoundError, ValidationError } from "../errors";
@@ -35,11 +37,9 @@ import {
   type ConnectOutcome,
   type ConnectorConnection,
   checkLabel,
-  connectionHeaders,
   freeLabel,
   freeToolPrefix,
   grantInitialAccess,
-  noteRefusedSignIn,
   OAUTH_STATE_TTL_MS,
   oauthRedirectUri,
   oauthRedirectUris,
@@ -48,8 +48,9 @@ import {
   secretHeaders,
   toolPrefixOf,
   toolPrefixOfConnection,
+  withConnectionHeaders,
 } from "./connections";
-import type { McpCallResult, McpConnect, McpSession, McpTool } from "./mcp";
+import type { McpCallResult, McpConnect, McpSession } from "./mcp";
 import {
   authServerMetadata,
   discoveryFailed,
@@ -80,10 +81,11 @@ import {
   computerReturn,
   type McpPreset,
   presetForServer,
+  presetOf,
   serverUrlShown,
 } from "./presets";
 import { checkRequestHeaders, type RequestHeader } from "./request-headers";
-import { type McpServerInfo, refreshServerIcon } from "./server-icon";
+import { refreshServerIcon } from "./server-icon";
 
 const { connectorConnections, customTools, oauthStates, agentScopes, agents } = schema;
 
@@ -223,6 +225,8 @@ export interface CustomServerView {
   iconUrl: string | null;
   /** A service through Composio (ADR 0107): its page signs in, and its address means nothing to people. */
   via?: "composio";
+  /** The one-click server it is at an address of one's own (`McpPreset.address`): its preset's id. */
+  preset?: string;
   /** `needs_reconnect`: its sign-in stopped working (a Composio account too), and it has no tools until Reconectar. */
   status: "active" | "needs_reconnect";
   /** Why its tools couldn't be read the last time we asked (short, the server's or the SDK's words); null when read. */
@@ -238,6 +242,8 @@ export interface CustomServerView {
   instructions: { text: string; cut: boolean; maxChars: number } | null;
   /** Agents granted its tools get `instructions`: on unless who may change the connection turned it off. */
   useInstructions: boolean;
+  /** A coding app's connection: how much the app does on its own in an agent's session (ADR 0320, 2026-12-26). */
+  codingMode: CodingMode;
   reviewedAt: string | null;
   createdAt: string;
   /**
@@ -283,7 +289,7 @@ const humanize = (name: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-async function toolRows(db: Database, connectionIds: string[]) {
+async function toolRows(db: Executor, connectionIds: string[]) {
   if (connectionIds.length === 0) return [];
   return db
     .select()
@@ -384,6 +390,7 @@ function view(c: ConnectorConnection, tools: ToolRow[], whole = true, actorId?: 
       events: [],
       instructions: null,
       useInstructions: c.useInstructions,
+      codingMode: c.codingMode,
       reviewedAt: null,
       createdAt: c.createdAt.toISOString(),
       ownerUserId: c.ownerUserId,
@@ -400,19 +407,21 @@ function view(c: ConnectorConnection, tools: ToolRow[], whole = true, actorId?: 
     headerNames: whole ? (c.headerNames ?? []) : [],
     iconUrl: c.icon,
     ...(composioToolkitOf(c.serverUrl) ? { via: "composio" as const } : {}),
+    ...(c.preset ? { preset: c.preset } : {}),
     status: c.status === "needs_reconnect" ? "needs_reconnect" : "active",
     toolsError: c.status === "needs_reconnect" ? null : c.lastError,
     tools: mine.map((t) => toolView(t, prefix)),
     events: connectorEventsOf(c.serverUrl),
     instructions: whole ? instructionsShown(c.instructions) : null,
     useInstructions: c.useInstructions,
+    codingMode: c.codingMode,
     reviewedAt: c.reviewedAt ? c.reviewedAt.toISOString() : null,
     createdAt: c.createdAt.toISOString(),
     ownerUserId: c.ownerUserId,
   };
 }
 
-async function loadCustom(db: Database, orgId: string, id: string) {
+export async function loadCustom(db: Database, orgId: string, id: string) {
   const [c] = await db
     .select()
     .from(connectorConnections)
@@ -576,12 +585,14 @@ export async function storeCustomConnection(
     /** A personal connection's person; null or absent: the team's. Accounts are told apart within each owner's. */
     owner?: string | null;
     initialAgentIds?: string[] | null;
+    /** A one-click server at an address of one's own: its preset's id, kept on a new connection (`presetOf`). */
+    preset?: string | null;
   },
 ): Promise<{ connection: ConnectorConnection; outcome: ConnectOutcome }> {
   const owner = input.owner ?? null;
   const wrapper = deps.keyWrappers[0];
   if (!wrapper) throw new Error("no key wrapper");
-  const preset = presetForServer(input.serverUrl);
+  const preset = presetOf(input);
   const reached = {
     serverUrl: input.serverUrl,
     orgId: input.orgId,
@@ -637,6 +648,7 @@ export async function storeCustomConnection(
     // New credentials: whatever stopped working before is behind it.
     status: "active",
     lastError: null,
+    signedInByUserId: input.actorId,
     ...(input.composio ? { composioAccountId: input.composio.accountId } : {}),
   };
   if (target) {
@@ -696,6 +708,7 @@ export async function storeCustomConnection(
             label,
             toolPrefix,
             serverUrl: input.serverUrl,
+            preset: preset?.address ? preset.id : null,
             ...credentials,
             createdByUserId: input.actorId,
             ownerUserId: owner,
@@ -712,7 +725,7 @@ export async function storeCustomConnection(
             authType: input.authType,
             label,
             account: named,
-            everyAgent: !owner,
+            everyAgent: !owner && !input.initialAgentIds,
             ...(owner ? { personal: true } : {}),
           },
         });
@@ -733,7 +746,7 @@ export async function storeCustomConnection(
         userId: input.actorId,
         event: "connector_connected",
         props: {
-          app: presetForServer(input.serverUrl)?.id ?? composioToolkitOf(input.serverUrl) ?? "custom",
+          app: preset?.id ?? composioToolkitOf(input.serverUrl) ?? "custom",
           auth: input.composio ? "composio" : input.authType,
           personal: owner !== null,
         },
@@ -767,10 +780,11 @@ async function liveAccounts(db: Executor, orgId: string, key: string, owner: str
 
 /** Asks the provider which account a stored connection is (its own credentials) and keeps the answer. */
 async function fillAccount(deps: CustomDeps, c: ConnectorConnection) {
-  const spec = presetForServer(c.serverUrl)?.account;
-  if (!spec || !deps.connect) return null;
-  try {
-    const session = await deps.connect(c, await connectionHeaders(deps, c));
+  const spec = presetOf(c)?.account;
+  const { connect } = deps;
+  if (!spec || !connect) return null;
+  return withConnectionHeaders(deps, c, async (headers) => {
+    const session = await connect(c, headers);
     try {
       const account = await askAccount(session, spec);
       if (account) await keepAccount(deps.db, c, account);
@@ -778,10 +792,7 @@ async function fillAccount(deps: CustomDeps, c: ConnectorConnection) {
     } finally {
       await session.close().catch(() => {});
     }
-  } catch (error) {
-    await noteRefusedSignIn(deps.db, c, error);
-    return null;
-  }
+  }).catch(() => null);
 }
 
 /** The provider's name for the account, refreshed; its id only when none was known (a sign-in never changes it). */
@@ -795,8 +806,47 @@ async function keepAccount(db: Database, c: ConnectorConnection, account: Provid
   caches.connections.delete(`${c.orgId}:active`);
 }
 
+/** What a server says of itself: its tools, name and instructions, and the account its sign-in reaches. */
+async function readServer(deps: CustomDeps, c: ConnectorConnection) {
+  const { connect } = deps;
+  if (!connect) throw new Error("no MCP connect configured");
+  const spec = presetOf(c)?.account;
+  return withConnectionHeaders(deps, c, async (headers) => {
+    const session = await connect(c, headers);
+    try {
+      const listed = await session.listTools();
+      return {
+        listed,
+        info: session.serverInfo?.() ?? null,
+        instructions: instructionsOf(session),
+        account: listed.some((t) => t.name === spec?.tool) ? await askAccount(session, spec).catch(() => null) : null,
+      };
+    } finally {
+      await session.close().catch(() => {});
+    }
+  });
+}
+
 /** The server couldn't be reached or its tools couldn't be listed; the reason is kept as the server's `toolsError`. */
 export class ToolsUnreadable extends Error {}
+
+/** One writer of a connection's tool levels at a time, in any process: what `tx` reads after this is what it writes over. */
+const lockLevels = (tx: Executor, connectionId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`connector-levels:${connectionId}`}))`);
+
+const warned = (t: { destructiveHint?: boolean | null } | undefined) => t?.destructiveHint === true;
+
+/**
+ * Whether a listing says of a tool what its level wasn't worked out from: a tool with no row, a destructive warning
+ * its row lacks, a read-only word taken back. A tool's pin holds none of them.
+ */
+export async function levelsBehind(db: Database, connection: { id: string; orgId: string }, listed: ToolToClassify[]) {
+  const rows = new Map((await keptToolRows(db, connection)).map((t) => [t.name, t]));
+  return [...new Map(listed.map((t) => [t.name, t])).values()].some((tool) => {
+    const row = rows.get(tool.name);
+    return !row || (warned(tool) && !warned(row)) || (row.readOnlyHint === true && tool.readOnlyHint !== true);
+  });
+}
 
 /**
  * Lists the server's tools again: new ones come in working at their level
@@ -807,46 +857,36 @@ export class ToolsUnreadable extends Error {}
  * (before levels came on arrival) takes one the same way. A tool that turns out
  * sensitive can't stay free: its read/write decision becomes approval. A level
  * nobody set by hand follows a stricter suggestion (a read that became a write);
- * no level ever gets looser here.
+ * no level ever gets looser here, whichever of two listings ends last: each writes over the rows as they are once it
+ * has the lock (`lockLevels`), not as they were before it asked the server and the judge.
  */
 export async function syncCustomTools(deps: CustomDeps, c: ConnectorConnection) {
-  const preset = presetForServer(c.serverUrl);
-  let listed: McpTool[];
-  let info: McpServerInfo | null = null;
-  let instructions: string | null = null;
-  let account: ProviderAccount | null = null;
-  try {
-    if (!deps.connect) throw new Error("no MCP connect configured");
-    const session = await deps.connect(c, await connectionHeaders(deps, c));
-    try {
-      listed = await session.listTools();
-      info = session.serverInfo?.() ?? null;
-      instructions = instructionsOf(session);
-      if (listed.some((t) => t.name === preset?.account?.tool)) {
-        account = await askAccount(session, preset?.account).catch(() => null);
-      }
-    } finally {
-      await session.close().catch(() => {});
-    }
-  } catch (error) {
+  const preset = presetOf(c);
+  // Read before the server is asked: a tool that comes in meanwhile isn't one this listing says is gone.
+  const existing = await deps.db.select().from(customTools).where(eq(customTools.connectionId, c.id));
+  const { listed, info, instructions, account } = await readServer(deps, c).catch(async (error: unknown) => {
     const reason = oneLine(error instanceof Error ? error.message : String(error), 200) || "failed";
     deps.log?.warn("custom connector tools unreadable", { orgId: c.orgId, connectionId: c.id, reason });
-    await noteRefusedSignIn(deps.db, c, error);
-    // A connection marked to reconnect keeps its own reason.
+    // A connection marked to reconnect keeps its own reason, and one signed in again meanwhile has none: a Reconnect
+    // changes `updatedAt`, a token refresh doesn't. In milliseconds, as `c` has it: the column keeps microseconds.
     await deps.db
       .update(connectorConnections)
       .set({ lastError: reason })
-      .where(and(eq(connectorConnections.id, c.id), eq(connectorConnections.status, "active")));
+      .where(
+        and(
+          eq(connectorConnections.id, c.id),
+          eq(connectorConnections.status, "active"),
+          sql`date_trunc('milliseconds', ${connectorConnections.updatedAt}) = ${c.updatedAt.toISOString()}::timestamptz`,
+        ),
+      );
     throw new ToolsUnreadable(reason, { cause: error });
-  }
+  });
   if (account) await keepAccount(deps.db, c, account);
   const composio = composioServiceOf(c.serverUrl);
-  if (!composio) await seedToolPins(deps.db, c, listed);
   const writeTools = composio
     ? composio.way.actions.filter((a) => POSTING_ACTIONS.has(a)).map((a) => composioToolName(composio.way, a))
     : [];
-  const existing = await deps.db.select().from(customTools).where(eq(customTools.connectionId, c.id));
-  const byName = new Map(existing.map((t) => [t.name, t]));
+  const before = new Map(existing.map((t) => [t.name, t]));
   const cached = new Map<string, ToolClass>();
   const said = new Map(listed.map((t) => [t.name, (t.description ?? "").slice(0, 2000)]));
   for (const t of existing) {
@@ -870,72 +910,89 @@ export async function syncCustomTools(deps: CustomDeps, c: ConnectorConnection) 
     askTools: preset?.askTools,
     cached,
   });
-  const seen = new Set<string>();
-  for (const tool of listed) {
-    seen.add(tool.name);
-    const old = byName.get(tool.name);
-    const description = (tool.description ?? "").slice(0, 2000);
-    const cls =
-      classes.get(tool.name) ?? classifyByRules(tool, preset?.readTools, writeTools, preset?.askTools) ?? UNKNOWN_CLASS;
-    const suggestion = {
-      suggestedAccess: cls.level,
-      suggestionSource: cls.source,
-      suggestionReason: cls.reason,
-      // A Composio action's hint is our own rule for it (its words, its entry's `ask`), which the tool source
-      // enforces on every call, and Composio's meta tools run any action their input names: both stay locked.
-      sensitive:
-        cls.sensitive || (tool.destructiveHint === true && (composio !== null || COMPOSIO_META.has(tool.name))),
-    };
-    if (old) {
-      const free = old.access === "read" || old.access === "write" ? old.access : null;
-      const stricter = free && old.confirmedAt === null && ACCESS.indexOf(cls.level) > ACCESS.indexOf(free);
-      // A warning the server did not send when the level was chosen asks again, unlocked: the admin may set it back.
-      const warnedNow = tool.destructiveHint === true && old.destructiveHint !== true;
-      // Stored before levels came on arrival and never saved: it takes one now, as a new tool would.
-      const unset = !DECISIONS.includes(old.access as ToolDecision);
-      await deps.db
-        .update(customTools)
-        .set({
+  await deps.db.transaction(async (tx) => {
+    await lockLevels(tx, c.id);
+    const rows = await tx.select().from(customTools).where(eq(customTools.connectionId, c.id));
+    const byName = new Map(rows.map((t) => [t.name, t]));
+    const seen = new Set<string>();
+    // The last of two tools with one name is the one agents get.
+    for (const tool of new Map(listed.map((t) => [t.name, t])).values()) {
+      seen.add(tool.name);
+      const old = byName.get(tool.name);
+      // Another listing brought its warning while this one was read and judged, and may be the newer: its word stays.
+      if (warned(old) && !warned(before.get(tool.name)) && !warned(tool)) continue;
+      const description = (tool.description ?? "").slice(0, 2000);
+      const cls =
+        classes.get(tool.name) ??
+        classifyByRules(tool, preset?.readTools, writeTools, preset?.askTools) ??
+        UNKNOWN_CLASS;
+      // Kept as sent, once it reads: whether its tools may be called so is asked on every use.
+      const said = tool.meta?.[SESSIONS_META_KEY];
+      const sessions = readDeclaration(said) ? said : null;
+      const suggestion = {
+        suggestedAccess: cls.level,
+        suggestionSource: cls.source,
+        suggestionReason: cls.reason,
+        // A Composio action's hint is our own rule for it (its words, its entry's `ask`), which the tool source
+        // enforces on every call, and Composio's meta tools run any action their input names: both stay locked.
+        sensitive:
+          cls.sensitive || (tool.destructiveHint === true && (composio !== null || COMPOSIO_META.has(tool.name))),
+      };
+      if (old) {
+        const free = old.access === "read" || old.access === "write" ? old.access : null;
+        const stricter = free && old.confirmedAt === null && ACCESS.indexOf(cls.level) > ACCESS.indexOf(free);
+        // A warning the server did not send when the level was chosen asks again, unlocked: the admin may set it back.
+        const warnedNow = warned(tool) && !warned(old);
+        // Stored before levels came on arrival and never saved: it takes one now, as a new tool would.
+        const unset = !DECISIONS.includes(old.access as ToolDecision);
+        await tx
+          .update(customTools)
+          .set({
+            description,
+            sessions,
+            readOnlyHint: tool.readOnlyHint ?? null,
+            destructiveHint: tool.destructiveHint ?? null,
+            ...suggestion,
+            ...(unset
+              ? { access: arrivalAccess(cls, suggestion.sensitive) }
+              : free && (suggestion.sensitive || warnedNow)
+                ? { access: "approval" }
+                : stricter
+                  ? { access: cls.level }
+                  : {}),
+            removedAt: null,
+          })
+          .where(eq(customTools.id, old.id));
+      } else {
+        await tx.insert(customTools).values({
+          orgId: c.orgId,
+          connectionId: c.id,
+          name: tool.name,
           description,
+          sessions,
           readOnlyHint: tool.readOnlyHint ?? null,
           destructiveHint: tool.destructiveHint ?? null,
           ...suggestion,
-          ...(unset
-            ? { access: arrivalAccess(cls, suggestion.sensitive) }
-            : free && (suggestion.sensitive || warnedNow)
-              ? { access: "approval" }
-              : stricter
-                ? { access: cls.level }
-                : {}),
-          removedAt: null,
-        })
-        .where(eq(customTools.id, old.id));
-    } else {
-      await deps.db.insert(customTools).values({
-        orgId: c.orgId,
-        connectionId: c.id,
-        name: tool.name,
-        description,
-        readOnlyHint: tool.readOnlyHint ?? null,
-        destructiveHint: tool.destructiveHint ?? null,
-        ...suggestion,
-        access: arrivalAccess(cls, suggestion.sensitive),
-        label: humanize(tool.name).slice(0, 120),
-      });
+          access: arrivalAccess(cls, suggestion.sensitive),
+          label: humanize(tool.name).slice(0, 120),
+        });
+      }
     }
-  }
-  const gone = existing.filter((t) => !seen.has(t.name) && !t.removedAt).map((t) => t.id);
-  if (gone.length > 0) {
-    await deps.db.update(customTools).set({ removedAt: new Date() }).where(inArray(customTools.id, gone));
-  }
-  await deps.db
-    .update(connectorConnections)
-    .set({
-      updatedAt: new Date(),
-      instructions,
-      ...(c.status === "needs_reconnect" ? {} : { lastError: null }),
-    })
-    .where(eq(connectorConnections.id, c.id));
+    const gone = existing.filter((t) => !seen.has(t.name) && !t.removedAt).map((t) => t.id);
+    if (gone.length > 0) {
+      await tx.update(customTools).set({ removedAt: new Date() }).where(inArray(customTools.id, gone));
+    }
+    await tx
+      .update(connectorConnections)
+      .set({
+        updatedAt: new Date(),
+        instructions,
+        ...(c.status === "needs_reconnect" ? {} : { lastError: null }),
+      })
+      .where(eq(connectorConnections.id, c.id));
+    // Last: a listing that finds a tool's pin trusts the level stored.
+    if (!composio) await seedToolPins(tx, c, listed);
+  });
   caches.connections.delete(`${c.orgId}:active`);
   caches.connections.delete(toolsKey(c));
   await refreshServerIcon(deps, c, info).catch(() => {});
@@ -943,7 +1000,8 @@ export async function syncCustomTools(deps: CustomDeps, c: ConnectorConnection) 
 }
 
 /** The server as stored now (a listing may have just changed its icon). */
-async function serverView(db: Database, orgId: string, id: string) {
+/** One server by address as the apps read it, after a change of one of its settings elsewhere. */
+export async function serverView(db: Database, orgId: string, id: string) {
   return view(await loadCustom(db, orgId, id), await toolRows(db, [id]));
 }
 
@@ -984,16 +1042,18 @@ export async function connectCustomServer(
     headers?: RequestHeader[];
     /** The actor's own connection, which any member adds, instead of the team's (who manages connectors). */
     personal?: boolean;
-    /** Restrict a new personal account's initial grants. Existing grants never change on a sign-in. */
+    /** The agents a new account is for (every one when absent). Existing grants never change on a sign-in. */
     initialAgentIds?: string[];
     /** Its sign-in comes back through the person's desktop app (ADR 0299). */
     viaComputer?: boolean;
+    /** The one-click server typed at an address of one's own (`McpPreset.address`): its preset's id. */
+    preset?: string;
   },
 ): Promise<CustomConnectStart> {
   const personal = input.personal === true;
   await requireConnect(deps.db, actorId, orgId, personal);
-  if (input.initialAgentIds && (!personal || input.connectionId)) {
-    throw new ValidationError("Select agents only for a new personal connection");
+  if (input.initialAgentIds && input.connectionId) {
+    throw new ValidationError("Select agents only for a new connection");
   }
   const owner = personal ? actorId : null;
   const signInOnly = (serverUrl: string) =>
@@ -1014,7 +1074,10 @@ export async function connectCustomServer(
     : null;
   // Reconectar asks at the account's own address, however it was typed again: what it keeps goes nowhere else.
   const serverUrl = target?.serverUrl ?? url.toString();
-  const label = input.label?.trim() || presetForServer(serverUrl)?.label || url.hostname;
+  // Reconectar keeps the account's own preset; a one-click server typed at an address of one's own brings its own.
+  const from = presetOf({ serverUrl, preset: target ? target.preset : input.preset });
+  const kept = from?.address ? from.id : null;
+  const label = input.label?.trim() || from?.label || url.hostname;
   const apiKey = input.apiKey?.trim();
   // The account's own secret is opened only to carry its headers over; a list in the request replaces them unread.
   const saved = !input.headers && target?.headerNames?.length ? await savedHeaders(deps, target) : {};
@@ -1032,6 +1095,7 @@ export async function connectCustomServer(
       connectionId: input.connectionId,
       initialAgentIds: input.initialAgentIds,
       owner,
+      preset: kept,
     });
     await syncCustomTools(deps, connection).catch(() => {});
     return {
@@ -1042,7 +1106,7 @@ export async function connectCustomServer(
   };
   if (apiKey && apiKey.length < 8) throw new ValidationError("The key looks too short", "connector.key_too_short");
   // Its server takes no key, or the vendor's terms forbid asking for one: on the Cloud it signs in only (ADR 0107).
-  const preset = (apiKey || headers) && presetForServer(serverUrl);
+  const preset = (apiKey || headers) && from;
   if (preset && (preset.oauthOnly || (preset.cloudOAuthOnly && isAgentesCloud(deps.publicUrl)))) {
     throw signInOnly(serverUrl);
   }
@@ -1061,6 +1125,7 @@ export async function connectCustomServer(
   const started = beginMcpOAuth(deps, actorId, orgId, {
     connector: "custom",
     serverUrl,
+    preset: kept,
     label,
     resource: probe.resource,
     issuer: probe.issuer,
@@ -1108,8 +1173,11 @@ export async function beginMcpOAuth(
     initialAgentIds?: string[];
     /** The person asked to sign in through the computer (the server refused our return address, they said). */
     viaComputer?: boolean;
+    /** A one-click server at an address of one's own: the preset the connection keeps. */
+    preset?: string | null;
   },
 ): Promise<Exclude<CustomConnectStart, { status: "connected" }>> {
+  const from = presetOf(input);
   // A vendor that lets in only the apps it listed and apps on a person's computer: through the desktop app.
   const listed = closedToGateways(input.serverUrl, input.issuer);
   if (listed && input.viaComputer !== true) {
@@ -1126,7 +1194,7 @@ export async function beginMcpOAuth(
   if (!meta) throw discoveryFailed(input.issuer);
   // Worked out again each time: a client still in use keeps the scope it was registered with, maybe without
   // offline_access.
-  const asked = oauthScope(meta, [...(presetForServer(input.serverUrl)?.scopes ?? input.scopes)]);
+  const asked = oauthScope(meta, [...(from?.scopes ?? input.scopes)]);
   const https = oauthRedirectUri(deps.publicUrl);
   // Started at the server's loopback origin (ADR 0265 §5): back there when its client was registered with it, since
   // this computer's own browser may not reach `PUBLIC_URL`; else `PUBLIC_URL`'s, as everywhere else.
@@ -1138,7 +1206,7 @@ export async function beginMcpOAuth(
     redirectUris: oauthRedirectUris(deps),
     returns,
     scope: asked,
-    preferCimd: !wantsRelay && presetForServer(input.serverUrl)?.prefersCimd === true,
+    preferCimd: !wantsRelay && from?.prefersCimd === true,
     relay: wantsRelay,
   });
   const name = computer?.label ?? input.label ?? new URL(input.serverUrl).hostname;
@@ -1203,6 +1271,7 @@ export async function beginMcpOAuth(
     resource: input.resource,
     label: input.label ?? null,
     connectionId: input.connectionId ?? null,
+    preset: input.preset ?? null,
     personal: input.personal === true,
     initialAgentIds: input.initialAgentIds,
     redirectUri: redirectUri === https ? null : redirectUri,
@@ -1242,7 +1311,10 @@ export async function refreshCustomServer(deps: CustomDeps, actorId: string, org
   return serverView(deps.db, c.orgId, c.id);
 }
 
-/** A person's decision on one tool. `confirmed: false` = the suggestion applies, but it still waits for a decision. */
+/**
+ * A person's decision on one tool. `confirmed: false` = the suggestion applies, but it still waits for a decision, and
+ * a tool that asks since its server marked it destructive goes on asking.
+ */
 export interface ToolDecisionInput {
   name: string;
   access: ToolDecision;
@@ -1254,37 +1326,52 @@ export interface ToolDecisionInput {
  * Saves the label and each tool's level (admins): one tool or all of them (the
  * phone saves each change at once). `approval` tools always ask a person; `off`
  * tools are never offered. Sensitive tools may only ask for approval or be off. `useInstructions`, when given: whether
- * agents get the server's own instructions (left as it is otherwise).
+ * agents get the server's own instructions (left as it is otherwise). `tools` as a function gets the rows no other
+ * process can change until they are saved.
  */
 export async function saveCustomTools(
   deps: CustomDeps,
   actorId: string,
   orgId: string,
   id: string,
-  input: { label: string; tools: ToolDecisionInput[]; useInstructions?: boolean },
+  input: {
+    label: string;
+    tools: ToolDecisionInput[] | ((rows: ToolRow[]) => ToolDecisionInput[]);
+    useInstructions?: boolean;
+  },
 ) {
   await connectionFor(deps.db, actorId, orgId, id, "change");
   const c = await loadCustom(deps.db, orgId, id);
-  const known = new Map((await toolRows(deps.db, [c.id])).map((t) => [t.name, t]));
-  for (const t of input.tools) {
-    if (!DECISIONS.includes(t.access)) throw new ValidationError(`Invalid access for ${t.name}`);
-    const row = known.get(t.name);
-    if (!row) throw new ValidationError(`Unknown tool ${t.name}`);
-    if (row.sensitive && (t.access === "read" || t.access === "write")) {
-      throw new ValidationError(
-        `${t.name} is sensitive: it can only ask for approval or be off`,
-        "connector.sensitive_tool",
-        { tool: t.name },
-      );
-    }
-  }
   const now = new Date();
   // Only when the request says: a save that leaves it out never writes back what this one read.
   const switched = input.useInstructions === undefined ? {} : { useInstructions: input.useInstructions };
-  await deps.db.transaction(async (tx) => {
+  const freed = await deps.db.transaction(async (tx) => {
+    await lockLevels(tx, c.id);
+    const rows = await toolRows(tx, [c.id]);
+    const known = new Map(rows.map((t) => [t.name, t]));
+    const given = typeof input.tools === "function" ? input.tools(rows) : input.tools;
+    for (const t of given) {
+      if (!DECISIONS.includes(t.access)) throw new ValidationError(`Invalid access for ${t.name}`);
+      const row = known.get(t.name);
+      if (!row) throw new ValidationError(`Unknown tool ${t.name}`);
+      if (row.sensitive && (t.access === "read" || t.access === "write")) {
+        throw new ValidationError(
+          `${t.name} is sensitive: it can only ask for approval or be off`,
+          "connector.sensitive_tool",
+          { tool: t.name },
+        );
+      }
+    }
+    const isFree = (t: ToolDecisionInput) => t.access === "read" || t.access === "write";
+    // A level nobody chose is the one a screen read, maybe before the server's warning: it never frees the tool.
+    const tools = given.map((t) => {
+      const row = known.get(t.name);
+      const stale = t.confirmed === false && isFree(t) && warned(row) && row?.access === "approval";
+      return stale ? { ...t, access: "approval" as const } : t;
+    });
     const asked = input.label.trim();
     const label = asked && asked !== c.label ? await checkLabel(tx, orgId, asked, c) : c.label;
-    for (const t of input.tools) {
+    for (const t of tools) {
       const row = known.get(t.name);
       if (!row) continue;
       await tx
@@ -1306,19 +1393,17 @@ export async function saveCustomTools(
       action: "connector.custom_tools_classified",
       target: { type: "connector_connection", id: c.id },
       details: {
-        tools: input.tools.map((t) => ({ name: t.name, access: t.access })),
+        tools: tools.map((t) => ({ name: t.name, access: t.access })),
         ...(input.useInstructions !== undefined && input.useInstructions !== c.useInstructions ? switched : {}),
         ...(c.ownerUserId ? { label: auditLabel({ ...c, label }), personalOf: c.ownerUserId } : {}),
       },
     });
+    // A tool that no longer asks frees the requests of it still waiting: their runs call it again (`releaseUnasked`).
+    return tools.filter((t) => known.get(t.name)?.access === "approval" && isFree(t)).map((t) => t.name);
   });
   caches.connections.delete(`${orgId}:active`);
   caches.connections.delete(toolsKey(c));
   caches.scopes.deletePrefix(`${orgId}:`);
-  // A tool that no longer asks frees the requests of it still waiting: their runs call it again (`releaseUnasked`).
-  const freed = input.tools
-    .filter((t) => known.get(t.name)?.access === "approval" && (t.access === "read" || t.access === "write"))
-    .map((t) => t.name);
   // The names the agent called them by: the prefix as it was before this rename.
   await releaseUnasked(deps, actorId, orgId, { connectionId: c.id, prefix: toolPrefixOfConnection(c), tools: freed });
   deps.onConnected?.(c);
@@ -1331,13 +1416,14 @@ export async function saveCustomTools(
  * (`syncCustomTools`) and by an admin's classification (`saveCustomTools`).
  */
 export async function classifiedTools(db: Database, connection: { id: string; orgId: string }) {
-  const rows = (await caches.connections.getOrLoad(toolsKey(connection), () =>
-    toolRows(db, [connection.id]),
-  )) as ToolRow[];
+  const rows = await keptToolRows(db, connection);
   return rows.filter((t) => ACCESS.includes(t.access as ToolAccess));
 }
 
 const toolsKey = (c: { id: string; orgId: string }) => `${c.orgId}:tools:${c.id}`;
+
+const keptToolRows = async (db: Database, c: { id: string; orgId: string }) =>
+  (await caches.connections.getOrLoad(toolsKey(c), () => toolRows(db, [c.id]))) as ToolRow[];
 
 /**
  * Applies our suggestion to every tool with no level yet (admins), in one call:
@@ -1348,8 +1434,7 @@ const toolsKey = (c: { id: string; orgId: string }) => `${c.orgId}:tools:${c.id}
 export async function acceptCustomSuggestion(deps: CustomDeps, actorId: string, orgId: string, id: string) {
   await connectionFor(deps.db, actorId, orgId, id, "change");
   const c = await loadCustom(deps.db, orgId, id);
-  const rows = await toolRows(deps.db, [c.id]);
-  const tools = rows.map((t): ToolDecisionInput => {
+  const suggested = (t: ToolRow): ToolDecisionInput => {
     let access = (
       DECISIONS.includes(t.access as ToolDecision)
         ? t.access
@@ -1360,8 +1445,11 @@ export async function acceptCustomSuggestion(deps: CustomDeps, actorId: string, 
     if (t.sensitive && (access === "read" || access === "write")) access = "approval";
     // Accepting applies the suggestion; a guessed tool stays marked new until a person picks its level.
     return { name: t.name, access, label: t.label, confirmed: false };
+  };
+  const server = await saveCustomTools(deps, actorId, orgId, id, {
+    label: c.label,
+    tools: (rows) => rows.map(suggested),
   });
-  const server = await saveCustomTools(deps, actorId, orgId, id, { label: c.label, tools });
   const grants = await deps.db
     .select({ agentId: agentScopes.agentId, scope: agentScopes.scope, connectionId: agentScopes.connectionId })
     .from(agentScopes)

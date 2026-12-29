@@ -16,6 +16,7 @@ import {
   useCompleteOAuth,
   useConnectWithKey,
   useCustomServerAction,
+  useStartMeetingGoogle,
   useStartOAuth,
 } from "@agenteschat/client";
 import {
@@ -109,6 +110,9 @@ export function openConnectForm(target: ConnectTarget, extra: FormExtra = {}) {
   router.push(connectorsHref("/connect", connectFormParams(target, extra)) as never);
 }
 
+/** `giveTo` in the form's address when nobody was picked. */
+export const NOBODY = "none";
+
 type FormExtra = { needs?: NeedsKey | undefined; problem?: string | undefined; advanced?: boolean };
 
 /** What the connect form's screen reads from its address (`ConnectFormParams`). */
@@ -116,6 +120,7 @@ export function connectFormParams(target: ConnectTarget, extra: FormExtra = {}):
   return {
     def: target.def?.id,
     initialAgentIds: target.initialAgentIds?.join(","),
+    giveTo: target.giveTo && (target.giveTo.join(",") || NOBODY),
     packagePath: target.packagePath,
     mcpUrl: target.mcpUrl,
     id: target.item?.id,
@@ -143,6 +148,8 @@ interface Landing {
   /** A package defines its own routines. The Lodi card shows progress as each app connects. */
   fromPackage?: boolean;
   packagePath?: string | undefined;
+  /** The agents it is for, picked before connecting (`ConnectTarget.giveTo`): sent with it, and not asked again. */
+  giveTo?: string[] | undefined;
   item?: ConnectedItem | undefined;
   /** The screen to follow it to; the connection's own screen replaces itself by default. */
   onMoved?: ((id: string) => void) | undefined;
@@ -201,10 +208,17 @@ function useJustConnected() {
   const qc = useQueryClient();
   const orgId = useOrgId();
   const catalog = useCatalog();
+  // Who manages apps reads a list of its own, with other people's in it (`others`): whichever was read last has it.
+  const read = <T,>(queryKey: readonly unknown[]) =>
+    qc
+      .getQueryCache()
+      .findAll({ queryKey })
+      .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+      .flatMap((query) => (query.state.data as T[] | undefined) ?? []);
   return (id: string) =>
     connectedItems(
-      qc.getQueryData<Connection[]>(keys.connections(orgId)) ?? [],
-      qc.getQueryData<CustomServer[]>(keys.customServers(orgId)) ?? [],
+      read<Connection>(keys.connections(orgId)),
+      read<CustomServer>(keys.customServers(orgId)),
       catalog.data?.connectors ?? [],
     ).find((i) => i.id === id);
 }
@@ -247,7 +261,8 @@ export function useSayConnected() {
 
 /**
  * The end of a connect, said once. A new team account the person may give agents asks who uses it first (`fresh` on
- * "Pick agents", every agent checked as connecting left it), whose leaving says the rest; any other new account starts
+ * "Pick agents", every agent checked as connecting left it), whose leaving says the rest, unless they were picked
+ * before (`Landing.giveTo`): its notice says who they are. Any other new account starts
  * the app's routine, then its notice says it connected and what that means, with "Ajustar" to its screen. A new
  * sign-in, or the same account again, says which (and, for GitHub, what changed in the organizations it reaches); one
  * that came back as another connection takes its screen.
@@ -259,6 +274,7 @@ export function useAnnounceConnected() {
   const toast = useToast();
   const qc = useQueryClient();
   const orgId = useOrgId();
+  const { agents } = useDirectory();
   const me = useMeId() ?? "";
   const here = useConnectHere();
   const justConnected = useJustConnected();
@@ -267,6 +283,15 @@ export function useAnnounceConnected() {
     successHaptic();
     const now = justConnected(id);
     if (outcome === "connected") {
+      if (landing.giveTo) {
+        // One's own connection goes on for one's own agents alone.
+        const could = agents.filter((a) => !now?.ownerUserId || a.ownerUserId === now.ownerUserId);
+        await say(id, landing, {
+          agents: could.filter((a) => landing.giveTo?.includes(a.id)),
+          total: could.length,
+        });
+        return;
+      }
       const asks =
         now &&
         !landing.fromPackage &&
@@ -307,6 +332,7 @@ export function useConnectActions() {
   const { t } = useTranslation();
   const orgId = useOrgId();
   const start = useStartOAuth(orgId);
+  const startMeetingGoogle = useStartMeetingGoogle();
   const complete = useCompleteOAuth(orgId);
   const withKey = useConnectWithKey(orgId);
   const { connect } = useCustomServerAction(orgId);
@@ -335,7 +361,7 @@ export function useConnectActions() {
         return { kind: "failed", error: null, text: own ?? t("mobile.connectors.refused", { name }) };
       }
       const done = await complete.mutateAsync({ state: answer.state, code: answer.code });
-      await announce(done.connectionId, done.outcome ?? "connected", landing);
+      if (done.connectionId) await announce(done.connectionId, done.outcome ?? "connected", landing);
       return { kind: "done" };
     } catch (error) {
       return failed(error);
@@ -351,7 +377,12 @@ export function useConnectActions() {
   const handOff = (
     begun: OAuthStart,
     name: string,
-    to: { service?: string | undefined; address?: string | undefined; packagePath?: string | undefined },
+    to: {
+      service?: string | undefined;
+      address?: string | undefined;
+      packagePath?: string | undefined;
+      giveTo?: string[] | undefined;
+    },
     restart: () => Promise<ConnectEnd>,
   ): ConnectEnd | null => {
     if (begun.via !== "computer" || !begun.pendingId) return null;
@@ -362,9 +393,20 @@ export function useConnectActions() {
       ...(to.service ? { service: to.service } : {}),
       ...(to.address ? { address: to.address } : {}),
       ...(to.packagePath ? { packagePath: to.packagePath } : {}),
+      ...(to.giveTo ? { giveTo: to.giveTo } : {}),
       restart,
     });
     return { kind: "closed" };
+  };
+
+  /** Google's page for the account Lodi knows them by in meetings (ADR 0298): no connection comes of it. */
+  const meetingGoogle = async (): Promise<ConnectEnd> => {
+    try {
+      const { authorizeUrl } = await startMeetingGoogle.mutateAsync({ orgId, returnTo: APP_OAUTH_RETURN });
+      return await signInWith(authorizeUrl, "Google", {});
+    } catch (error) {
+      return failed(error);
+    }
   };
 
   /** A catalog service's own sign-in page (ours, the vendor's or Composio's). */
@@ -374,10 +416,12 @@ export function useConnectActions() {
         connector: def.id,
         returnTo: APP_OAUTH_RETURN,
         ...(own ? { personal: true } : {}),
+        ...(landing.giveTo ? { initialAgentIds: landing.giveTo } : {}),
       });
       const name = connectorName(t, def);
       const again = () => signIn(def, own, landing);
-      return handOff(begun, name, { service: def.id }, again) ?? (await signInWith(begun.authorizeUrl, name, landing));
+      const to = { service: def.id, giveTo: landing.giveTo };
+      return handOff(begun, name, to, again) ?? (await signInWith(begun.authorizeUrl, name, landing));
     } catch (error) {
       return failed(error);
     }
@@ -394,6 +438,7 @@ export function useConnectActions() {
         apiKey: input.apiKey,
         ...(input.serverUrl ? { serverUrl: input.serverUrl } : {}),
         ...(input.own ? { personal: true } : {}),
+        ...(landing.giveTo ? { initialAgentIds: landing.giveTo } : {}),
       });
       await announce(conn.id, input.again ? "reconnected" : "connected", landing);
       return { kind: "done" };
@@ -418,9 +463,12 @@ export function useConnectActions() {
       own: boolean;
       /** The catalog entry it is, for the link that opens it on a computer. */
       service?: string | undefined;
+      /** A one-click server typed at an address of one's own: its catalog id, kept on the connection. */
+      preset?: string | undefined;
     },
     landing: Landing = {},
   ): Promise<ConnectEnd> => {
+    const agentsFor = input.initialAgentIds ?? landing.giveTo;
     try {
       const res = await connect.mutateAsync({
         serverUrl: input.serverUrl,
@@ -429,13 +477,14 @@ export function useConnectActions() {
         ...(input.label ? { label: input.label } : {}),
         ...(input.connectionId ? { connectionId: input.connectionId } : {}),
         ...(input.headers ? { headers: input.headers } : {}),
-        ...(input.initialAgentIds ? { initialAgentIds: input.initialAgentIds } : {}),
+        ...(agentsFor ? { initialAgentIds: agentsFor } : {}),
         ...(input.own ? { personal: true } : {}),
+        ...(input.preset ? { preset: input.preset } : {}),
       });
       if (res.status === "oauth") {
         const to = input.initialAgentIds
           ? { packagePath: landing.packagePath }
-          : { service: input.service, address: input.serverUrl };
+          : { service: input.service, address: input.serverUrl, giveTo: landing.giveTo };
         const again = () => byAddress(input, landing);
         return handOff(res, input.name, to, again) ?? (await signInWith(res.authorizeUrl, input.name, landing));
       }
@@ -455,7 +504,7 @@ export function useConnectActions() {
   };
 
   const busy = start.isPending || complete.isPending || withKey.isPending || connect.isPending || installer.busy;
-  return { busy, signIn, signInWithKey, byAddress, installApp };
+  return { busy, signIn, signInWithKey, byAddress, installApp, meetingGoogle };
 }
 
 /**
@@ -500,7 +549,7 @@ export function useConnectNow() {
           .then((access) => access.orgs ?? null)
           .catch(() => null)
       : null;
-    const landing: Landing = { item, onMoved, orgsBefore };
+    const landing: Landing = { item, onMoved, orgsBefore, giveTo: target.giveTo };
     let end: ConnectEnd;
     if (way === "app") end = await actions.installApp();
     else if (connectsByAddress(target)) {
@@ -517,6 +566,7 @@ export function useConnectNow() {
           connectionId: mode === "reconnect" && item?.custom ? item.id : undefined,
           own,
           service: def?.id,
+          preset: item?.server?.preset,
         },
         landing,
       );
