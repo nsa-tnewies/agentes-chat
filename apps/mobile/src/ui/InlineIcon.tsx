@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./Icon";
 import type { ChipLine } from "./InlineChip";
 import { SPACE } from "./rhythm";
 import { MAX_SCALE, os, type TextVariant, variantStyle } from "./Text";
-import { useFontScale, useLineCap, useTextCap } from "./text-scale";
+import { drawnAt, useFontScale, useLineCap, useTextCap } from "./text-scale";
 import { capWithin, INLINE_MARK, inlineDrop } from "./type-scale";
 
 /**
@@ -15,13 +15,17 @@ import { capWithin, INLINE_MARK, inlineDrop } from "./type-scale";
  */
 export const InlineJoiner = () => <RNText style={styles.bare}>{"\u200b\u2060"}</RNText>;
 
+/** Text between a mark and its words: a space no line breaks at, or the mark ended a line and its words began the next. */
+export const MARK_GAP = "\u00a0";
+
 const styles = StyleSheet.create({ bare: { backgroundColor: "transparent", textDecorationLine: "none" } });
 
 /**
  * A mark inside a line of words (a link's logo, a site's icon, a file's, a face): its middle on the capitals' middle, at
  * every text size. A child of the `Text` whose line is `line`. `share`: its size, of the letters'; its child is drawn at
  * the points that makes. `room`: points after it, in its own box (iOS drops a margin there, and a space would be
- * underlined with a link's words).
+ * underlined with a link's words). It ends in U+2060, so what follows it stays on its line: its words, or a gap of text
+ * that holds on to them too (`MARK_GAP`).
  */
 export function InlineMark({
   line,
@@ -35,7 +39,7 @@ export function InlineMark({
   children: (size: number) => ReactNode;
 }) {
   const { scale } = useLineCap(line.cap);
-  const drawn = { fontSize: line.fontSize * scale, lineHeight: line.lineHeight * scale };
+  const drawn = { fontSize: drawnAt(line.fontSize, scale), lineHeight: drawnAt(line.lineHeight, scale) };
   const box = Math.round(drawn.fontSize * share);
   return (
     <>
@@ -43,6 +47,7 @@ export function InlineMark({
       <View style={{ width: box + room, height: box, transform: [{ translateY: inlineDrop(os, box, drawn) }] }}>
         {children(box)}
       </View>
+      <RNText style={styles.bare}>{"\u2060"}</RNText>
     </>
   );
 }
@@ -75,8 +80,8 @@ export function InlineIcon({
   const grown = useFontScale();
   const scale = Math.min(text ? fontScale : grown, capWithin(cap, useTextCap()) ?? Infinity);
   const own = variantStyle(variant);
-  const size = Math.round((text?.fontSize ?? own.fontSize ?? 15) * scale);
-  const lineHeight = (text?.lineHeight ?? own.lineHeight ?? 20) * scale;
+  const size = Math.round(drawnAt(text?.fontSize ?? own.fontSize ?? 15, scale));
+  const lineHeight = drawnAt(text?.lineHeight ?? own.lineHeight ?? 20, scale);
   return (
     <>
       {after ? "\u00a0" : <InlineJoiner />}

@@ -194,8 +194,8 @@
     "refused": "Rifiutato",
     "refusedSubF": "{{name}} se ne ricorderà la prossima volta.",
     "refusedSubM": "{{name}} se ne ricorderà la prossima volta.",
-    "alwaysUndoF": "Per annullarlo, apri il suo profilo, in Sempre approvati.",
-    "alwaysUndoM": "Per annullarlo, apri il suo profilo, in Sempre approvati.",
+    "alwaysUndoF": "Per annullarlo, apri il suo profilo, in «Fa senza chiedere».",
+    "alwaysUndoM": "Per annullarlo, apri il suo profilo, in «Fa senza chiedere».",
     "via": "Tramite",
     "answers": "Risponde a “{{subject}}”",
     "answersFrom": "Risponde a “{{subject}}”, da {{from}}",
@@ -359,13 +359,13 @@
     "to": "A chi",
     "line": "Scrivi qualcosa, se vuoi",
     "send": "Invia a {{name}}",
-    "pick": "Scegli un agente",
+    "pick": "Scegli una destinazione",
     "more": "+{{count}}",
     "firstTen": "I primi {{count}} vanno in questo messaggio.",
     "waiting": "Ricezione…",
     "nothing": "Niente da condividere",
     "nothingHint": "Apri quello che vuoi inviare e tocca Condividi.",
-    "noneTakes": "Nessun agente qui riceve i tuoi messaggi",
+    "noneTakes": "Nessuno qui riceve i tuoi messaggi",
     "noAgents": "Ancora nessun agente",
     "noAgentsHint": "Creane uno e comparirà qui, pronto a ricevere.",
     "createAgent": "Crea agente"
@@ -467,8 +467,6 @@
     "question": {
       "own": "Rispondi con parole mie",
       "placeholder": "La tua risposta",
-      "answered": "{{name}} ha risposto: {{answer}}",
-      "answeredByYou": "Hai risposto: {{answer}}",
       "taken": "A questa domanda è già stata data risposta o è stata chiusa.",
       "closed": "Chiusa senza risposta."
     },
@@ -1035,11 +1033,22 @@
       "run_failed_one": "Non è stato possibile finire",
       "run_failed_many": "Non è stato possibile finire",
       "run_failed_other": "Non è stato possibile finire",
-      "admin_ask_channel_agent": "{{names}} ti chiede di aggiungere {{agent}} a #{{label}}",
+      "admin_ask_channel_agent_one": "{{names}} ti chiede di aggiungere {{agent}} a #{{label}}",
+      "admin_ask_channel_agent_many": "{{names}} ti chiedono di aggiungere {{agent}} a #{{label}}",
+      "admin_ask_channel_agent_other": "{{names}} ti chiedono di aggiungere {{agent}} a #{{label}}",
       "admin_ask_create_agents": "{{names}} chiede di poter creare agenti",
-      "admin_ask_webhook": "{{names}} ti chiede di configurare il webhook di {{service}} per le routine",
-      "admin_ask_voice": "{{names}} ti chiede di attivare i messaggi vocali",
-      "admin_ask_connector": "{{names}} ti chiede di collegare {{service}}",
+      "admin_ask_webhook_one": "{{names}} ti chiede di configurare il webhook di {{service}} per le routine",
+      "admin_ask_webhook_many": "{{names}} ti chiedono di configurare il webhook di {{service}} per le routine",
+      "admin_ask_webhook_other": "{{names}} ti chiedono di configurare il webhook di {{service}} per le routine",
+      "admin_ask_voice_one": "{{names}} ti chiede di attivare i messaggi vocali",
+      "admin_ask_voice_many": "{{names}} ti chiedono di attivare i messaggi vocali",
+      "admin_ask_voice_other": "{{names}} ti chiedono di attivare i messaggi vocali",
+      "admin_ask_connector_one": "{{names}} ti chiede di collegare {{service}}",
+      "admin_ask_connector_many": "{{names}} ti chiedono di collegare {{service}}",
+      "admin_ask_connector_other": "{{names}} ti chiedono di collegare {{service}}",
+      "admin_ask_agent_ai_one": "{{names}} chiede un'IA per {{agent}}, che ora non può rispondere",
+      "admin_ask_agent_ai_many": "{{names}} chiedono un'IA per {{agent}}, che ora non può rispondere",
+      "admin_ask_agent_ai_other": "{{names}} chiedono un'IA per {{agent}}, che ora non può rispondere",
       "routine_paused_one": "Routine in pausa",
       "routine_paused_many": "Routine in pausa",
       "routine_paused_other": "Routine in pausa",
@@ -1237,6 +1246,7 @@
       "members": "membri, persone, team",
       "invites": "invita, invito, link",
       "roles": "permessi, ruoli",
+      "billing": "fattura, carta, annullare, disdire, pagamento, abbonamento, addebito",
       "usage": "costi, spesa, piano, token, budget, grafici di utilizzo dell'IA, consumo, modelli",
       "connectors": "integrazioni, MCP, servizi, connettori, store di app",
       "skills": "abilità",
@@ -1345,6 +1355,10 @@
     "accountNoWorkspace": "Ancora nessuno spazio di lavoro",
     "teamServerLeadShort": "Lo stesso che apri nel browser.",
     "teamServerQuestion": "Qual è l'indirizzo del server?",
+    "twoStep": {
+      "noApp": "Nessuna app di autenticazione trovata. Copia la chiave nella tua.",
+      "share": "Salva altrove"
+    },
     "computerSignIn": {
       "title": "Accedi su un computer",
       "stepOpen": "Sul computer, apri {{server}}.",
@@ -1425,8 +1439,6 @@
     "openImage": "Apri immagine",
     "imageOf": "Immagine {{index}} di {{count}}",
     "place": "{{index}} di {{count}}",
-    "previous": "Immagine precedente",
-    "next": "Immagine successiva",
     "noPreviewTitle": "Nessuna anteprima",
     "noPreview": "Questo file non si apre nell'app. Invialo a un'altra app per aprirlo.",
     "album": {
@@ -1466,7 +1478,7 @@
         "pdf": "Tieni premuta la pagina per segnare un punto"
       },
       "pdfPage": "Pagina {{page}} di {{count}}",
-      "pdfFailed": "Impossibile mostrare questo PDF."
+      "pdfFailed": "Impossibile mostrare questo PDF"
     }
   },
   "issues": {
@@ -2210,6 +2222,7 @@
       "appShows": "Compare qui da solo, solo per te finché non lo condividi.",
       "appWaiting": "In attesa di un tuo computer…",
       "appConnected": "Collegato: {{name}}",
+      "asServer": "{{name}} funziona come server, e un telefono ha bisogno di un computer collegato con l'app.",
       "appLine": "Non puoi installare l'app lì? Usa una riga nel terminale",
       "unix": "Linux e macOS",
       "windows": "Windows",
@@ -2263,6 +2276,7 @@
       "title": "Collega questo iPhone",
       "with": "Con {{host}}",
       "noHost": "Un iPhone si collega tramite un tuo Mac. Collegane prima uno.",
+      "connectMac": "Collega un Mac",
       "step1": "Collegalo a {{host}}",
       "step2": "Tocca Autorizza su questo iPhone",
       "step2Text": "Poi inserisci il codice.",
@@ -2516,7 +2530,8 @@
     "another": "Un'altra IA",
     "whoUses": "Chi usa questa IA?",
     "useOn": "Usa per {{name}}",
-    "useOn_female": "Usa per {{name}}"
+    "useOn_female": "Usa per {{name}}",
+    "chatgptCode": "In <0>{{where}}</0>, attiva <1>{{name}}</1>."
   },
   "crash": {
     "text": "Riprova per continuare.",
@@ -2987,7 +3002,7 @@
       "screenIos": "Tieni premuto uno spazio vuoto sulla schermata Home. Tocca Modifica e poi Aggiungi widget, oppure tocca +. Cerca agentes e aggiungi il widget.",
       "screenChoose": "Per scegliere cosa mostrare, tieni premuto il widget e tocca Modifica widget.",
       "screenLatest": "Questo iPhone mostra l’ultimo widget che hai autorizzato.",
-      "screenAndroid": "Tieni premuto uno spazio vuoto sulla schermata Home. Tocca Widget, cerca agentes e scegli il tuo widget."
+      "screenAndroid": "Tieni premuto uno spazio vuoto sulla schermata Home. Tocca Widget, cerca agentes e aggiungi il widget. Per scegliere cosa mostrare, tieni premuto il widget e apri le sue impostazioni."
     },
     "example": {
       "stats1": "Visitatori",
@@ -3101,7 +3116,7 @@
     },
     "threads": {
       "title": "Ogni argomento nella sua conversazione",
-      "text": "Tieni premuto un messaggio per rispondere in un thread o trasformarlo in missione.",
+      "text": "Segui un thread o fatti menzionare in uno, e comparirà qui.",
       "action": "Vai alle chat"
     },
     "chats": {
@@ -3435,7 +3450,7 @@
     "orderSub": "Al limite, gli agenti passano all'account successivo.",
     "orderGroup": "{{plan}} · {{computer}}",
     "keyFallback": "Continuare con la chiave API quando tutti i piani sono al limite",
-    "keyFallbackHint": "Dopo l'ultimo account, gli agenti continuano con la chiave API del workspace, che si paga a consumo. Le missioni non passano mai alla chiave.",
+    "keyFallbackHint": "Dopo l'ultimo account, gli agenti continuano con la chiave API del workspace, che si paga a consumo.",
     "keyFallbackLocked": "Solo un admin può cambiarlo.",
     "limits": "Limiti",
     "usage": "Utilizzo per agente",
@@ -3631,13 +3646,10 @@
       "actionItems": "Prossimi passi",
       "decisions": "Decisioni",
       "summary": "Sintesi",
-      "noOwner": "Nessun responsabile",
-      "due": "Entro il {{date}}",
+      "notStarted_one": "È stata creata {{count}} attività, ma il suo agente non ha iniziato.",
+      "notStarted_many": "Sono state create {{count}} attività, ma i loro agenti non hanno iniziato.",
+      "notStarted_other": "Sono state create {{count}} attività, ma i loro agenti non hanno iniziato.",
       "task": "Attività #{{number}}",
-      "more_one": "Altre {{count}} nel riepilogo",
-      "more_many": "Altre {{count}} nel riepilogo",
-      "more_other": "Altre {{count}} nel riepilogo",
-      "makeTasks": "Crea attività",
       "open": "Apri il riepilogo",
       "tabRecap": "Riepilogo",
       "tabTranscript": "Trascrizione",

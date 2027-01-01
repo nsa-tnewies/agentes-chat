@@ -11,6 +11,7 @@ import { dispatchPushOpen, pushOpenPath } from "../src/lib/push-open";
 import { setSoundChoice } from "../src/lib/sounds";
 import { appCss } from "./app-css";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, type FakeState, fakeMachinesOf, ORG_ID, seedState } from "./fake-api";
+import { emailQuestion } from "./fakes/email-question";
 import { notification } from "./fakes/notifications";
 import { renderApp, screen, settle } from "./render";
 
@@ -229,6 +230,29 @@ describe("Notificações", () => {
     const line = (id: string) => row(id).querySelector(".ib-row__line")?.textContent;
     expect(line("Backup")).toBe("Atlas espera o computador para rodar uma rotina");
     expect(line("Resumo")).toBe("Esperando: a IA do agente não consegue rodar no computador");
+  });
+
+  test("an ask several people made names them all, whatever it is for", async () => {
+    const people = [
+      { type: "user" as const, id: "u-joao" },
+      { type: "user" as const, id: "u-marina" },
+    ];
+    const reasons = ["channel_agent", "webhook", "voice", "connector", "agent_ai"];
+    const ask = (reason: string, n: number) =>
+      notification({
+        id: `${reason}-${n}`,
+        kind: "admin_ask",
+        actors: people.slice(0, n),
+        count: n,
+        source: { agentId: ADA_ID, label: "Ada" },
+        latest: { reason, title: "GitHub" },
+      });
+    await go(seed(reasons.flatMap((r) => [ask(r, 1), ask(r, 2)])));
+    const line = (id: string) => row(id).querySelector(".ib-row__line")?.textContent;
+    for (const r of reasons) {
+      expect(line(`${r}-1`)).toStartWith("João pede ");
+      expect(line(`${r}-2`)).toMatch(/^João e .+ pedem /);
+    }
   });
 
   test("routines waiting on a plan: how many and when it comes back, its day when that isn't today", async () => {
@@ -694,6 +718,22 @@ describe("Notificações", () => {
     await click(within(item).getByRole("button", { name: "Abrir a conversa" }));
     await settle(4);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
+  });
+
+  test("a question asked for an email is titled by the question alone, who wrote under it, the rest behind Details", async () => {
+    const { latest } = emailQuestion({ agentId: ADA_ID, channelId: `dm-${ADA_ID}`, createdAt: ago(5) });
+    const source = { channelId: `dm-${ADA_ID}`, dmId: `dm-${ADA_ID}`, questionId: "q-mail" };
+    const actors = [{ type: "agent" as const, id: ADA_ID }];
+    await go(seed([notification({ id: "n-mail", kind: "agent_question", waiting: true, actors, source, latest })]));
+    const question = "Do we ship to Portugal, and how long does it take?";
+    expect(row("n-mail").querySelector(".ib-row__line")?.textContent).toBe(question);
+    const item = await open("n-mail");
+    expect(item.querySelector(".rq__lead")?.textContent).toBe(question);
+    expect(item.textContent).toContain("Rui Prado <rui.prado@example.net>");
+    expect(item.textContent).not.toMatch(/Shipping to Portugal|The wiki has the prices/);
+    await click(within(item).getByRole("button", { name: "Detalhes do pedido" }));
+    expect(item.textContent).toContain("Assunto: Shipping to Portugal");
+    expect(item.textContent).toContain("The wiki has the prices, but not where we deliver.");
   });
 
   test("a long message before a question opens whole from its preview", async () => {
@@ -1198,6 +1238,26 @@ describe("a plan almost at its weekly or monthly limit", () => {
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/usage`);
     expect(router.state.location.search).toMatchObject({ tab: "accounts" });
   });
+});
+
+test("a department near its budget: said once, in percent; Abrir goes to Consumo by department", async () => {
+  const state = seed([
+    notification({
+      id: "n-dept",
+      kind: "department_budget",
+      source: { label: "Vendas" },
+      latest: { percent: 84, text: "Vendas usou 84% do orçamento deste mês." },
+      updatedAt: ago(3),
+    }),
+  ]);
+  state.agentGroups = [{ id: "g-sales", name: "Vendas", agentIds: [ADA_ID] }];
+  const { router } = await go(state);
+  expect(row("n-dept").textContent?.match(/84% do orçamento deste mês/g)).toHaveLength(1);
+  await open("n-dept");
+  await click(within(read()).getByRole("button", { name: "Abrir" }));
+  await settle(8);
+  expect(router.state.location.search).toMatchObject({ tab: "usage", by: "departments" });
+  expect(screen().getByRole("radio", { name: "Setores" }).getAttribute("aria-checked")).toBe("true");
 });
 
 describe("a team, an app to connect and a skill to install", () => {

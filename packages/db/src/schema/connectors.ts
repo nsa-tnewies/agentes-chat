@@ -22,6 +22,11 @@ import { channels } from "./chat";
 import { machines } from "./machines";
 import { organizations } from "./tenancy";
 
+export interface ConnectionResources {
+  adAccounts?: string[];
+  pages?: string[];
+}
+
 /**
  * A connection to a service or to an app paired through a computer (ADR 0323).
  * Service connections have tool grants. A pairing inherits the computer's access rules.
@@ -112,6 +117,12 @@ export const connectorConnections = pgTable(
      * `always`.
      */
     codingMode: text().$type<"ask" | "edits" | "auto" | "full">().notNull().default("auto"),
+    /**
+     * Meta Ads (ADR 0170): the ad accounts (`act_…`) and Pages its agents may use, checked on every call. Null, or a
+     * kind absent: all of them, the ones shared later too. The same account signed in again keeps it; after a
+     * disconnect it is all of them again.
+     */
+    resources: jsonb().$type<ConnectionResources>(),
     /** `active`, or `needs_reconnect` (a Composio account that stopped working: no tools until Reconectar). */
     status: text().notNull().default("active"),
     /** Why it needs reconnecting. */
@@ -127,6 +138,13 @@ export const connectorConnections = pgTable(
      * give it to agents, and its tools serve only runs they are behind. Null: the team's. It leaves with them.
      */
     ownerUserId: text().references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Who a team connection is for (ADR 0350): everyone, or the people who hold one of these roles or are named here.
+     * Agents use it only for them, whoever gave it to the agent. A personal connection is its person's, whatever these say.
+     */
+    audienceEveryone: boolean().notNull().default(true),
+    audienceRoleIds: uuid().array().notNull().default([]),
+    audienceUserIds: text().array().notNull().default([]),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp({ withTimezone: true }),

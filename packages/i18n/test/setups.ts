@@ -113,6 +113,7 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "sidebarColumn.settingsServer",
     // Settings › About's newer release and computers ahead: self-hosted servers only (`useServerUpdate`).
     "settings.about.update.",
+    "settings.about.callsUpdate",
     "settings.about.computersAhead_one",
     "settings.about.computersAhead_other",
     // A server that sends no e-mail can't confirm a new address: only there (`email.no_mail`).
@@ -140,6 +141,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "connectors.needsApp",
     // An MCP server can't fetch the client ID metadata document from a non-public `PUBLIC_URL`: the Cloud's is public.
     "connectFlow.needsPublicUrl",
+    // Composio's key isn't set on this server: the listing marks it off the Cloud only (`composioOffers`).
+    "connectFlow.ownApp.composio",
     // The server's own GitHub App lacks its callback URL: an app made from Settings, which the Cloud never has.
     "githubApp.callback.",
     "brain.reasons.no_computer",
@@ -221,6 +224,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "deleteAccount.serverOwner",
     // Where no email goes, which the Cloud always sends, a password proves it's you (`deletionProof`).
     "proof.addPassword",
+    // Both the app and the recovery codes lost (ADR 0352): only a server that sends no email has no way out of its own.
+    "twoStep.signIn.lostNoEmail",
     // An owner's new-password link exists only where no email goes too (ADR 0158): "Forgot password" pointing to it
     // and the link's refusals.
     "auth.forgotHere.",
@@ -258,6 +263,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "proof.willSend",
     "proof.sent",
     "errors.reauth.code",
+    // The way out for who lost the app and the recovery codes, by a code to the account's address (ADR 0352).
+    "twoStep.signIn.lostLead",
     // An address held for an account that just left it (`changeAccountEmail`): only a server that sends e-mail holds it.
     "auth.flow.emailHeld",
     // An address never confirmed holds anything back only where the server sends e-mail (`emailConfirmation`).
@@ -286,6 +293,7 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "desktop.background.bodyMac",
     // The steps in System Settings show only for a permission macOS refused (Pair.tsx `PermissionAskSheet`).
     "desktop.permissionAsk.steps.",
+    "desktop.permissionAsk.stillOff",
     // The app icon's hint shows only in the Mac's desktop app (AppIconPicker.tsx): its Dock and Finder.
     "appIcon.hintMac",
     "desktop.prefs.updates.",

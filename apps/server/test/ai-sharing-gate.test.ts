@@ -154,6 +154,22 @@ test("what goes to agents outside a conversation waits too: a task, a routine, a
   expect(await outcome(await phone("/issues", { json: { title: "Write the plan" } }))).toBe("sent");
 });
 
+test("a signature's own words and picture wait, and its background goes", async () => {
+  const { phone, agentId } = await start();
+  const save = (signature: object) => ({ method: "PATCH", json: { signature } });
+  const picture = { json: { imageBase64: "AA==", contentType: "image/png", x: 0.5, y: 0.5, use: "picture" } };
+  for (const [settings, pictures] of [
+    [`/agents/${agentId}/email/settings`, `/agents/${agentId}/email/signature/pictures`],
+    ["/email", "/email/signature/pictures"],
+  ] as const) {
+    const made = { kind: "made", background: "day", logo: true };
+    expect(await outcome(await phone(settings, save({ kind: "text", text: "Orders" })))).toBe("ai.sharing");
+    expect(await outcome(await phone(settings, save({ ...made, line: "Orders" })))).toBe("ai.sharing");
+    expect(await outcome(await phone(pictures, picture))).toBe("ai.sharing");
+    expect(await outcome(await phone(settings, save({ ...made, line: null })))).not.toBe("ai.sharing");
+  }
+});
+
 test("a comment on a task with an agent waits, and one among people goes", async () => {
   const { owner, base, phone, agentId } = await start();
   const make = async (assignees: { type: string; id: string }[]) =>
@@ -225,9 +241,10 @@ const NOT_HELD: [RegExp, string][] = [
     "keys and settings: no model reads them",
   ],
   [
-    / \/(mail|email)\/|\/mail\/|\/email\/settings|agent-prox|own-mcp|git-sync$/,
+    / \/(mail|email)\/|\/mail\/|\/email\/settings|agent-prox|own-mcp|git-sync(\/preview)?$/,
     "keys and settings: no model reads them",
   ],
+  [/\/email\/signature\/preview$/, "the server draws it: no model reads it"],
   [/ \/(vault|secret-requests)\//, "secrets: no model reads them"],
   [
     / \/(machines|devices|ai-accounts|maestri|browser-profiles)\b|\/coding$|\/browser|\/takeover$/,
@@ -238,10 +255,14 @@ const NOT_HELD: [RegExp, string][] = [
     "the account's and the workspace's own look and proof",
   ],
   [/ \/(invitations|join-requests|roles)\b/, "people, and a note between them"],
+  [/^POST \/skill-changes\/\{changeId\}\/refuse$/, "a note to the person who made the change"],
+  [/^POST \/skill-changes\/\{changeId\}\/opinion$/, "an agent asked about a change already sent: ids alone"],
+  [/^POST \/admin-asks$/, "a service's name or its address, for a person to connect"],
   [
     /\/(access|audience|permissions|sharing|scopes|repositories|merge-repositories|approval-rules|mail-loss|model|brain|members|participants|transfer|machine|folder-audience|draw)$/,
     "who or what it is for, picked from a list",
   ],
+  [/ \/notification-prefs$/, "whose notifications to get, picked from a list"],
   [
     /^POST \/(dms|agent-imports\/github|wiki\/resolve|wiki\/bulk\/delete)$/,
     "opens, fetches or removes: nothing of theirs is sent",
@@ -251,7 +272,7 @@ const NOT_HELD: [RegExp, string][] = [
   [/ \/dashboards\/\{dashboardId\}\/widgets\/pin$/, "pins what an agent made"],
   [/ \/routines\/\{routineId\}\/hook\/secret$/, "a signing secret"],
   [
-    /\/(rename|move|duplicate)$| \/drive-folders| \/threads| \/agent-groups| \/(code-sessions\/\{sessionId\}|code-sessions\/\{sessionId\}\/conversations\/\{rootId\}|artifacts\/\{artifactId\})$/,
+    /\/(rename|move|duplicate)$| \/(drive-folders|wiki\/folders)| \/threads| \/agent-groups| \/(code-sessions\/\{sessionId\}|code-sessions\/\{sessionId\}\/conversations\/\{rootId\}|artifacts\/\{artifactId\})$/,
     "the name or the place of what is already there",
   ],
 ];

@@ -318,12 +318,12 @@ describe("a turn's tools are served by the process running it (ADR 0032)", () =>
     const args = { zeta: "\0é".repeat(20_000), alpha: { y: 1, b: 2 } };
     const result = await runner.call("call-1", args);
     expect(got).toBe(JSON.stringify(args));
-    // A NUL Postgres can't keep is dropped; the rest of the answer isn't lost with it.
+    // A NUL, which Postgres can't keep, is replaced; the rest of the answer isn't lost with it.
     expect(result).toEqual({
       type: "mcp.result",
       callId: "call-1",
       ok: true,
-      text: `${"r".repeat(30_000)}end`,
+      text: `${"r".repeat(30_000)}\ufffdend`,
       images: [image],
     });
     const listed = await runner.list("list-1");
@@ -742,6 +742,8 @@ describe("a turn's tools are served by the process running it (ADR 0032)", () =>
     "before: the socket's process restarted and the call sent again was cut off, its command still running; now it gets its end (the process asking %s)",
     async (how) => {
       const { life, run_code, steps, restarted } = await leftRunning();
+      // Let the command run past a second before the restart so total duration clearly exceeds the 3 s after takeover.
+      await Bun.sleep(1_200);
       const next = await restarted();
       await run_code(next);
       const again = () =>

@@ -1,6 +1,14 @@
 import { and, type Executor, eq, schema } from "@agenteschat/db";
 import { codingToolBaseName } from "@agenteschat/providers/coding";
-import { fedByInbound, fedByRoutine, fedByWebhook, fromApp, mailFed, type RunAuthority } from "../authority";
+import {
+  fedByInbound,
+  fedByRoutine,
+  fedByWebhook,
+  fromApp,
+  mailFed,
+  type RunAuthority,
+  unknownOrigin,
+} from "../authority";
 import { gitVerbOf } from "../git/hosts/refs";
 import { directoryRole } from "./directory";
 import type { JsonSchema } from "./json-schema";
@@ -518,6 +526,9 @@ export function toolKind(tool: PolicyTool): ToolKind {
   return tool.sensitive ? { kind: "external" } : { kind: "unknown" };
 }
 
+/** It only reads and asks nobody: a step's calls of such tools, next to each other, run at the same time. */
+export const toolOnlyReads = (tool: PolicyTool) => !tool.sensitive && toolKind(tool).kind === "read";
+
 export const REFUSALS = {
   routineElsewhere:
     "This is a routine's background work: it can't manage routines or reminders, propose events, change channels, or ask for secrets or permissions. Put it in hand_off; the people decide. To come back to blocked work yourself, set a follow_up.",
@@ -563,6 +574,8 @@ export const REFUSALS = {
     "This run only answers: the question was asked in another conversation, and your run there does what was asked. Here you can read and reply, and change the restricted wiki page they asked about, but not change, send or start anything else. Say what you know; if something still needs doing, say so in your reply.",
   watchOnly:
     "A page's words started this run (a value their browser watched), so it only answers: here you can read and reply, but not change, send or start anything, nor use their browser. Say what changed and what you would do; their answer starts it.",
+  unknownOrigin:
+    "The work that started this can't be found any more, so nothing says what it may change: here you only read. Say in your result what is left to do.",
   widgetToolOnly: "update_widget belongs to a widget's update run; in a conversation, use create_widget instead.",
   scriptAnswer:
     "This firing's work is done and its record is kept: this turn is only about the routine's script. Read what you need and call propose_routine_script, or say in one line why no script fits. Nothing else runs now: no posting, handing off, saving, updating or asking anyone.",
@@ -678,6 +691,8 @@ export function toolPolicy(
   // The asker's DM copy of a held answer: only the run where they asked acts, so one request never runs twice.
   if (authority.kind === "person" && authority.answerOnly)
     return answerOnlyPolicy(what, tool, authority.answerOnly.watch);
+  if (unknownOrigin(authority))
+    return ["directory", "computer", "read", "pass"].includes(what.kind) ? ALLOW : refuse(REFUSALS.unknownOrigin);
   if (what.kind === "widget") return refuse(REFUSALS.widgetToolOnly);
   if (mailFed(authority) && what.kind === "self" && !tool.connectionId && !MAIL_SELF.has(tool.name)) {
     return refuse(REFUSALS.mailHere);

@@ -4,6 +4,7 @@ import { can } from "@agenteschat/client/lib/permissions";
 import { personalSettingsShort, settingsSectionNameKey } from "@agenteschat/client/lib/personal-view";
 import { settingsEntry, settingsNav, teamSettings } from "@agenteschat/client/lib/settings-nav";
 import { isSurfaceLinkResult, type SurfaceLinkResult } from "@agenteschat/client/lib/surface-links";
+import { USAGE_WAYS, type UsageWay } from "@agenteschat/client/lib/usage-ways";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import type { IconName } from "@agenteschat/ui";
 import type { TFunction } from "i18next";
@@ -204,11 +205,15 @@ export const settingsSearch = (
   delete?: 1;
   install?: string;
   skill?: string;
+  /** With `skill`: the change to it to open on. */
+  change?: string;
   agent?: string;
   /** Uso › Pessoas: the person whose month opens (ADR 0141). */
   person?: string;
   /** IA e uso: the tab it opens on (Contas without one). */
   tab?: UsageTab;
+  /** Its Consumo: the way it looks at the period first (agents without one). */
+  by?: UsageWay;
   /** Cargos, with Criar cargo open (⌘K). */
   create?: 1;
   /**
@@ -235,9 +240,11 @@ export const settingsSearch = (
   delete: search.delete === undefined ? undefined : 1,
   install: typeof search.install === "string" ? search.install : undefined,
   skill: typeof search.skill === "string" ? search.skill : undefined,
+  change: typeof search.change === "string" ? search.change : undefined,
   agent: typeof search.agent === "string" ? search.agent : undefined,
   person: typeof search.person === "string" ? search.person : undefined,
   tab: USAGE_TABS.find((x) => x === search.tab),
+  by: USAGE_WAYS.find((x) => x === search.by),
   create: search.create === undefined ? undefined : 1,
   link: search.link === "asked" ? "asked" : search.link === undefined ? undefined : 1,
   surface: typeof search.surface === "string" && search.surface ? search.surface : undefined,

@@ -48,6 +48,8 @@ export interface SettingsReach {
   org: OrgSummary | null | undefined;
   /** People other than me in a personal workspace (its People row), unknown while loading. */
   others?: number | undefined;
+  /** Plan and billing is on this phone (`useBillingShown`). */
+  billing?: boolean;
   /** This build carries other app icons (ADR 0179). */
   appIcon?: boolean;
   /** The server has an About page. */
@@ -59,6 +61,10 @@ export interface SettingsReach {
   links?: boolean;
   /** The server knows the choice about AI and blocks (`useTakesBlocks`): their rows in Conta. */
   takesBlocks?: boolean;
+  /** The server has two-step sign-in (ADR 0352). */
+  twoStep?: boolean;
+  /** The server lists the person's own sign-ins (ADR 0353). */
+  recentSignIns?: boolean;
 }
 
 const ME = "mobile.me.title";
@@ -99,6 +105,22 @@ function mine(reach: SettingsReach): SettingEntry[] {
       label: "mobile.aiSharing.allowed",
       path: [ME, ACCOUNT],
       href: "/me/account",
+    },
+    reach.twoStep === true && {
+      id: "twoStep",
+      scope: "me",
+      icon: "lock",
+      label: "twoStep.title",
+      path: [ME, ACCOUNT],
+      href: "/me/two-step",
+    },
+    reach.recentSignIns === true && {
+      id: "recentSignIns",
+      scope: "me",
+      icon: "clock",
+      label: "signIns.recent.title",
+      path: [ME, ACCOUNT],
+      href: "/me/sign-ins",
     },
     reach.takesBlocks === true && {
       id: "blockedPeople",
@@ -285,10 +307,10 @@ function workspace(reach: SettingsReach): SettingEntry[] {
   });
   const sections = personal
     ? (() => {
-        const { main, advanced } = personalSections(org, reach.others);
+        const { main, advanced } = personalSections(org, reach.others, reach.billing);
         return [...main.map((s) => entry(s, [SETTINGS])), ...advanced.map((s) => entry(s, [SETTINGS, ADVANCED]))];
       })()
-    : visibleSections(org).map((s) => {
+    : visibleSections(org, reach.billing).map((s) => {
         const group = groupLabel(s.group);
         return entry(s, group ? [SETTINGS, group] : [SETTINGS]);
       });
