@@ -3441,6 +3441,15 @@
       "groupWorkspace": "Voor de hele workspace",
       "groupAdmins": "alleen admins"
     },
+    "servers": {
+      "hint": "Jouw gesprek met {{name}} gebruikt de toolservers van de agents die jou antwoorden, met dezelfde sleutels en grenzen. Zet er een alleen voor jezelf uit, of zet er een van je eigen computer aan.",
+      "from": "Van {{agent}}",
+      "own": "Op jouw computer",
+      "waits": {
+        "room": "Start nu niet: de andere vullen het gesprek al. Zet er een paar uit om ruimte te maken.",
+        "key": "Start niet: de sleutel die hij nodig heeft, staat niet voor jou open. Vraag het aan wie de Vault beheert."
+      }
+    },
     "computerYours": "Je eigen plek op de computer van de workspace. Alleen jij kunt meekijken of de besturing overnemen.",
     "sharedName": "{{name}} (gedeeld)",
     "sharedPlace": "Wordt gebruikt in kanalen en bij werk dat vanzelf draait. De hele workspace deelt deze plek. Bewaar hier niets privés.",
@@ -4458,8 +4467,6 @@
       "allowlist": "De afzender staat niet op de lijst van toegestane afzenders, dus {{name}} heeft het niet gelezen.",
       "unsafe": "Dit lijkt onveilig, dus {{name}} heeft het niet gelezen.",
       "person": "Iemand hier heeft e-mail van deze afzender naar spam verplaatst, dus {{name}} leest die niet.",
-      "show": "Tekst tonen",
-      "not": "Geen spam, laat {{name}} het lezen",
       "notSpam": "Geen spam",
       "textLabel": "Wat er in de e-mail staat",
       "noText": "Er staat geen tekst in.",
@@ -5885,11 +5892,12 @@
       "title": "Welke agenten het mogen gebruiken",
       "textPersonal": "Ze gebruiken het alleen als je erom vraagt.",
       "textTeam": "Ze gebruiken het als iemand die het mag zien erom vraagt.",
+      "rightHand": "{{name}} gebruikt wat jij mag gebruiken als je erom vraagt in jullie eigen gesprek, hier gekozen of niet.",
       "all": "Alle agenten",
       "allDetail": "Ook de agenten die later bijkomen"
     },
     "summary": {
-      "noAgents": "Nog geen agent mag het gebruiken.",
+      "noAgents": "Nog geen agent gekozen.",
       "allAgents": "Elke agent",
       "inRole": "iemand met {{role}}",
       "personal_one": "{{agents}} mag het gebruiken, alleen als jij erom vraagt.",
@@ -6593,6 +6601,19 @@
       "hidden": "“{{name}}” staat niet meer op Start",
       "organize": "Widgets ordenen"
     }
+  },
+  "car": {
+    "unsaid": {
+      "more": "De rest staat in de chat.",
+      "table": "Er staat een tabel in de chat.",
+      "chart": "Er staat een grafiek in de chat.",
+      "code": "Er staat code in de chat.",
+      "files_one": "Er staat een bestand in de chat.",
+      "files_other": "Er staan {{count}} bestanden in de chat."
+    },
+    "sayOptions": "De opties zijn: {{options}}.",
+    "sayReadFirst": "{{name}} heeft een goedkeuring nodig die je eerst moet lezen. Die wacht op je in de chat.",
+    "sayLater": "{{name}} heeft nog iets anders van je nodig. Dat wacht op je in de chat."
   },
   "homeTeam": {
     "nameWorking": "{{name}} is bezig",
@@ -7717,7 +7738,9 @@
       "adminsKeeper": "Alleen {{keeper}} wijzigt dit",
       "adminsPersonal": "Alleen de mensen die deze ruimte beheren, wijzigen dit",
       "adminsAndOwner": "Beheerders en {{name}} wijzigen dit",
-      "adminsAndOwnerPersonal": "{{name}} en de mensen die deze ruimte beheren, wijzigen dit"
+      "adminsAndOwnerPersonal": "{{name}} en de mensen die deze ruimte beheren, wijzigen dit",
+      "rightHand": "Alleen beheerders wijzigen dit, omdat {{name}} dit bij iedereen volgt",
+      "rightHandPersonal": "Alleen de mensen die deze ruimte beheren, wijzigen dit, omdat {{name}} dit bij iedereen volgt"
     },
     "readOnly": {
       "member": "Je ziet hoe {{name}} werkt. Alleen beheerders bewerken.",
@@ -19741,6 +19764,7 @@
       "permanent": "De rechterhand hoort bij de werkruimte en blijft buiten de kanalen. Een @vermelding bereikt hem in elk kanaal.",
       "computer": "Iedereen kiest zelf waar de eigen rechterhand werkt, onder Computer op de pagina ervan.",
       "name": "De rechterhand houdt zijn naam en @, zodat iedereen hem in de app en in gekoppelde chats op dezelfde manier bereikt.",
+      "text": "Alleen beheerders wijzigen de instructies van de rechterhand en de teamskills die hij gebruikt, omdat hij ze bij iedereen volgt.",
       "updateApp": "Deze app is te oud om deze kaart toe te passen. Werk de app bij of maak de wijziging in Instellingen.",
       "nobodyNew": "Iedereen op deze kaart is er al of is al uitgenodigd. Negeer de kaart of stuur een uitnodiging opnieuw op de pagina Uitnodigingen."
     },
@@ -24559,7 +24583,7 @@
     "export": "Wil je de agents houden? <export>Exporteer ze eerst</export>. Het bestand bevat agents, skills, routines, wikipagina's en gedeelde bestanden, geen gesprekken.",
     "bucket": "Bestanden in je eigen opslag blijven daar staan.",
     "github": "De GitHub-app blijft geïnstalleerd op GitHub. Verwijder hem daar.",
-    "plan": "Het abonnement wordt niet meer verlengd. Er wordt niets terugbetaald.",
+    "plan": "Het abonnement blijft bij wie ervoor betaalt.",
     "type": "Typ {{name}} om te bevestigen",
     "submit": "Werkruimte verwijderen"
   },
@@ -24648,11 +24672,25 @@
     "deleted": "Je account verdwijnt op {{date}} definitief. Log daarvoor in om het te herstellen."
   },
   "planMove": {
-    "warning": "Je abonnement blijft bij deze werkruimte en wordt niet meer verlengd. Eerst naar een andere werkruimte van je verplaatsen?",
-    "deleting": "Je abonnement wordt hiermee niet meer verlengd. Je kunt het naar een andere werkruimte verplaatsen.",
-    "how": "Dezelfde kaart en de al betaalde periode gaan mee. Er wordt niets opnieuw in rekening gebracht en niets terugbetaald.",
+    "paid": "Je abonnement is betaald tot {{date}}. Gebruik het in een andere werkruimte.",
+    "renews": "Het wordt nog steeds verlengd: {{amount}} op die datum.",
+    "renewsThen": "Het wordt nog steeds verlengd op die datum.",
+    "cancel": "Verlenging opzeggen",
+    "warning": "Je abonnement blijft van jou en wordt nog steeds verlengd, tenzij je het hebt opgezegd of de laatste betaling is mislukt. Je kunt het in een andere werkruimte gebruiken.",
+    "deleting": "Je abonnement blijft van jou en wordt nog steeds verlengd. Je kunt het in een andere werkruimte gebruiken.",
+    "late": "De laatste betaling van je abonnement is niet gelukt, dus het stopt samen met deze werkruimte.",
+    "how": "Het kan naar een andere werkruimte die je beheert en die geen abonnement heeft, met dezelfde kaart, de betaalde periode en de verlenging, als die nog aanstaat. Er wordt nu niets in rekening gebracht en niets terugbetaald.",
     "button": "Mijn abonnement naar {{name}} verplaatsen",
     "moving": "Je abonnement gaat naar {{name}}. Het is er over ongeveer een minuut."
+  },
+  "sparePlan": {
+    "title": "Je abonnement {{name}} is betaald tot {{date}}",
+    "renews": "Er wordt nu niets in rekening gebracht. Het wordt op die datum verlengd voor {{price}}.",
+    "renewsThen": "Er wordt nu niets in rekening gebracht. Het wordt op die datum verlengd.",
+    "ends": "Er wordt nu niets in rekening gebracht, en het wordt niet verlengd.",
+    "use": "Hier gebruiken",
+    "skip": "Zonder abonnement begint {{agent}} niet met werken en wacht de eerste levering. Je kunt het jouwe later gebruiken, in de workspace.",
+    "on": "Het abonnement {{name}} zit nu in deze werkruimte. De agents beginnen zo."
   },
   "billing": {
     "open": "Factureringspagina openen",

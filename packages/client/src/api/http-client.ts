@@ -280,6 +280,7 @@ import type {
   ResourceChoice,
   RightHandApprovals,
   RightHandPlace,
+  RightHandToolServers,
   RoleMailLoss,
   RosterMember,
   Routine,
@@ -511,6 +512,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<ThreadFollow>(`${org(orgId)}/threads/${enc(threadId)}/follow`, { method: "PUT", json: {} }),
       unfollow: (orgId, threadId) =>
         request<ThreadFollow>(`${org(orgId)}/threads/${enc(threadId)}/follow`, { method: "DELETE" }),
+    },
+    car: {
+      heard: (orgId, notificationId, messageId) =>
+        request<void>("/api/app/car/heard", { json: { orgId, notificationId, messageId } }),
     },
     reads: {
       mute: (orgId, channelId, muted) =>
@@ -1817,6 +1822,12 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<AgentOwnMcp>(`${org(orgId)}/agents/${enc(agentId)}/computer/own-mcp`, {
           method: "PUT",
           json: typeof change === "boolean" ? { on: change } : change,
+        }),
+      rightHandServers: (orgId) => request<RightHandToolServers | null>(`${org(orgId)}/me/right-hand-tool-servers`),
+      setRightHandServer: (orgId, server, on) =>
+        request<RightHandToolServers>(`${org(orgId)}/me/right-hand-tool-servers`, {
+          method: "PUT",
+          json: { server, on },
         }),
     },
     devices: {

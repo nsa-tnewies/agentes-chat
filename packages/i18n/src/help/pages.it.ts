@@ -1113,7 +1113,6 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Impostazioni\u00a0›\u00a0Notifiche**: Cosa ti arriva come notifica qui. La posta in arrivo conserva tutto.",
               "**Impostazioni\u00a0›\u00a0App di agentes.chat**: Lo stesso workspace sul computer e sul telefono, con il tuo account.",
               "**Impostazioni\u00a0›\u00a0Generali**: Nome, fuso orario e ciò che ogni agente sa dello spazio di lavoro.",
-              "**Impostazioni\u00a0›\u00a0Braccio destro**: L'assistente che costruisce il team con ogni persona, nella sua DM.",
               "**Impostazioni\u00a0›\u00a0Membri**: Chi fa parte dello spazio di lavoro.",
               "**Impostazioni\u00a0›\u00a0Inviti**: Chi può entrare e cosa riceve.",
               "**Impostazioni\u00a0›\u00a0Ruoli**: Ogni ruolo aggiunge permessi, canali e agenti.",
@@ -1187,8 +1186,22 @@ export const helpIt: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Eliminare uno spazio di lavoro",
         blocks: [
           "Solo un proprietario può eliminare uno spazio di lavoro: **Impostazioni\u00a0›\u00a0Generali**, in **Reimposta o elimina**. Vengono chiesti il nome dello spazio di lavoro e una prova che sei tu, come un codice inviato alla tua email.",
-          "Da quel momento tutti possono solo leggerlo, e i suoi agenti e le sue routine si fermano. 7 giorni dopo viene eliminato per sempre: le conversazioni, i file, gli agenti e la loro memoria, con app e caselle email scollegate. I file nel tuo spazio di archiviazione restano lì. Se ha un piano agentes.chat, il piano non si rinnova più e nulla viene rimborsato.",
+          "Da quel momento tutti possono solo leggerlo, e i suoi agenti e le sue routine si fermano. 7 giorni dopo viene eliminato per sempre: le conversazioni, i file, gli agenti e la loro memoria, con app e caselle email scollegate. I file nel tuo spazio di archiviazione restano lì. Se ha un piano agentes.chat, eliminarlo non disdice il piano: resta a chi lo paga e si rinnova finché quella persona non lo disdice. Solo un piano il cui ultimo pagamento non è andato a buon fine termina con lo spazio di lavoro. Nulla viene rimborsato.",
           "Fino a quel giorno, qualsiasi proprietario può recuperarlo con **Ripristina spazio di lavoro**, in alto nell'app. Dopo non si può annullare. Per tenere i suoi agenti, [esporta lo spazio di lavoro](/help/import#export) prima. L'esportazione non contiene conversazioni, né pagine o file che vedono solo alcune persone.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Usare o disdire un piano agentes.chat",
+        blocks: [
+          {
+            list: [
+              "**Usare un piano già pagato**: quando un tuo spazio di lavoro con un piano è stato eliminato, creane un altro, o apri uno che gestisci e che non ha un piano. Dove chiede un piano, sul web, trovi quello che hai già pagato: scegli **Usa qui**. In quel momento non viene addebitato nulla, e il piano mantiene la data pagata e il rinnovo.",
+              "**Disdire un piano**: chi lo paga apre la pagina di fatturazione da **Impostazioni\u00a0›\u00a0Piano e fatturazione** e disdice lì. Il piano funziona fino alla fine del periodo già pagato.",
+              "**Vedere i tuoi pagamenti, o disdire senza più uno spazio di lavoro**: apri https://billing.agentes.chat/refund, scrivi l'email con cui hai pagato e il codice inviato a quell'indirizzo. La pagina mostra i tuoi piani, anche quello di uno spazio di lavoro eliminato, con **Disdici il rinnovo** su ognuno che si rinnova, e i tuoi acquisti degli ultimi 60 giorni.",
+              "**Rimborsi**: gli acquisti sono definitivi, tranne dove la legge del paese in cui vivi dà ai consumatori il diritto di recesso. La stessa pagina dice da quale acquisto puoi recedere, fino a quando e che cosa cambia nel tuo piano.",
+            ],
+          },
         ],
       },
       {

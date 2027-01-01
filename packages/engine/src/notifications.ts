@@ -20,6 +20,7 @@ import {
   sql,
 } from "@agenteschat/db";
 import { decidableBySql } from "./approvals";
+import { spokeAloud } from "./car-push";
 import { isConfidential } from "./confidential";
 import { NotFoundError, ValidationError } from "./errors";
 import { publishUserEvent } from "./events";
@@ -880,10 +881,22 @@ export async function notify(deps: NotificationDeps, input: NotifyInput): Promis
     // kept quiet. A row that is news again (a call missed twice) has that push under its first name already.
     const again = row.updatedAt > row.createdAt ? `push.send:${row.id}:${row.updatedAt.getTime()}` : undefined;
     // A push held for a plan's reset goes long after the call they are in now.
-    if ((row.count === 1 || written.first) && !quiet && !noPush.has(userId) && (!callQuiet || resetAhead))
+    if (quiet || noPush.has(userId) || (callQuiet && !resetAhead)) continue;
+    if (row.count === 1 || written.first || (await answersAloud(deps, input, userId)))
       await enqueuePush(deps.db, row, nowOf(deps), prefs, again).catch(() => false);
   }
   return out;
+}
+
+/**
+ * An agent's answer to somebody who asked from the car (ADR 0354): each one pushes, unread ones before it or not,
+ * since a voice reads the push and there is no list to find the next one in.
+ */
+async function answersAloud(deps: NotificationDeps, input: NotifyInput, userId: string): Promise<boolean> {
+  const { channelId, threadId } = input.source;
+  if (input.kind !== "agent_reply" || !channelId) return false;
+  const place = { channelId, threadId: threadId ?? null };
+  return spokeAloud(deps.db, input.orgId, userId, place, nowOf(deps)).catch(() => false);
 }
 
 /** The people among `userIds` who are in a live call of the workspace, with that call's channel. */
@@ -1085,6 +1098,8 @@ export async function resolveNotifications(
      * its threads), whatever their group.
      */
     place?: { channelId: string; threadId?: string | null };
+    /** Only rows last written by then. */
+    until?: Date;
   },
 ): Promise<number> {
   if (!match.groupKey && !match.groupKeyPrefix && !match.ids?.length && !match.place) return 0;
@@ -1102,6 +1117,7 @@ export async function resolveNotifications(
         match.ids ? inArray(notifications.id, match.ids) : undefined,
         match.userIds ? inArray(notifications.userId, match.userIds) : undefined,
         match.kind ? eq(notifications.kind, match.kind) : undefined,
+        match.until ? lte(notifications.updatedAt, match.until) : undefined,
         match.place ? sql`${notifications.source}->>'channelId' = ${match.place.channelId}` : undefined,
         match.place?.threadId ? sql`${threadId} = ${match.place.threadId}` : undefined,
         match.place?.threadId === null ? sql`${threadId} is null` : undefined,

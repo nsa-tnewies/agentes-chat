@@ -75,15 +75,17 @@ import { LookRows, modelOptions } from "@/components/AgentFields";
 import { RightHandApprovalsCard } from "@/components/ApprovalCover";
 import { AiChoiceDialog } from "@/components/ai/AiChoiceDialog";
 import { type ModelPickerForm, ModelPickerTrigger } from "@/components/ai/ModelPicker";
-import { PlanHold, usePlanHold } from "@/components/ai/plan-hold";
+import { usePlanHold } from "@/components/ai/plan-hold";
 import { BudgetInput } from "@/components/BudgetInput";
 import { useAgentComputer } from "@/components/computer/facts";
 import { useOpenComputer } from "@/components/computer/open";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { HelpLink } from "@/components/HelpLink";
+import { PlanHold } from "@/components/HoldPlanButton";
 import { LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { RightHandFacts } from "@/components/RightHandFacts";
+import { RightHandServersRow } from "@/components/RightHandServers";
 import { TeamWeekSchedule } from "@/components/TeamWeekSchedule";
 import { useDirectory } from "@/hooks/useDirectory";
 import { usePersonalView } from "@/hooks/usePersonalView";
@@ -115,6 +117,7 @@ export function RightHandSettingsSection({ agent }: { agent: Agent }) {
         <Card>
           <SettingRows>
             <RightHandMinePicker agent={agent} />
+            <RightHandServersRow agent={agent} />
           </SettingRows>
         </Card>
         <RightHandApprovalsCard />

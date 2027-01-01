@@ -2665,7 +2665,7 @@
       "tooManyPeople": "人は最大500人まで選べます。",
       "tooManyAgents": "エージェントは最大200件まで選べます。",
       "sentence": {
-        "none": "まだどのエージェントも使っていません。",
+        "none": "まだエージェントが選ばれていません。",
         "personalAll": "あなたが頼んだときにエージェントが使います。",
         "everyAgent": "すべてのエージェント",
         "personal_other": "あなたが頼んだときに{{agents}}が使います。",
@@ -3261,6 +3261,10 @@
       "savedMonday": "{{name}}が月曜日に保存しました",
       "now": "今"
     }
+  },
+  "car": {
+    "unsentTitle": "{{name}}への返信がまだ送信されていません",
+    "unsentText": "タップして会話を開くと送信できます。"
   },
   "phoneCall": {
     "call": "通話",

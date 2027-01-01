@@ -3579,6 +3579,15 @@
       "groupWorkspace": "Pour tout le workspace",
       "groupAdmins": "admins uniquement"
     },
+    "servers": {
+      "hint": "Votre conversation avec {{name}} utilise les serveurs d'outils des agents qui vous répondent, avec les mêmes clés et les mêmes limites. Désactivez-en un pour vous seulement, ou activez-en un de votre propre ordinateur.",
+      "from": "De {{agent}}",
+      "own": "Sur votre ordinateur",
+      "waits": {
+        "room": "Ne démarre pas pour l'instant : les autres remplissent déjà la conversation. Désactivez-en quelques-uns pour faire de la place.",
+        "key": "Ne démarre pas : la clé dont il a besoin ne vous est pas ouverte. Demandez à la personne qui gère le Vault."
+      }
+    },
     "computerYours": "Votre propre espace sur l'ordinateur du workspace. Vous seul pouvez le regarder ou le contrôler.",
     "sharedName": "{{name}} (partagé)",
     "sharedPlace": "Utilisé dans les canaux et pour le travail qui s'exécute tout seul. Tout le workspace partage cet espace. N'y gardez rien de privé.",
@@ -4613,8 +4622,6 @@
       "allowlist": "L'expéditeur n'est pas dans la liste des expéditeurs autorisés, donc {{name}} ne l'a pas lu.",
       "unsafe": "Cet e-mail semble dangereux, donc {{name}} ne l'a pas lu.",
       "person": "Quelqu'un d'ici a mis les e-mails de cet expéditeur dans le spam, donc {{name}} ne les lit pas.",
-      "show": "Afficher le texte",
-      "not": "Pas un spam, laisser {{name}} le lire",
       "notSpam": "Pas un spam",
       "textLabel": "Ce que dit l'e-mail",
       "noText": "Il n'a pas de texte.",
@@ -6069,11 +6076,12 @@
       "title": "Quels agents peuvent l'utiliser",
       "textPersonal": "Ils l'utilisent seulement quand vous le leur demandez.",
       "textTeam": "Ils l'utilisent quand une personne qui peut le voir le demande.",
+      "rightHand": "{{name}} utilise ce que vous pouvez utiliser quand vous le demandez dans votre propre conversation, choisi ici ou non.",
       "all": "Tous les agents",
       "allDetail": "Aussi ceux ajoutés plus tard"
     },
     "summary": {
-      "noAgents": "Aucun agent ne peut encore l'utiliser.",
+      "noAgents": "Aucun agent n'est encore choisi.",
       "allAgents": "Tous les agents",
       "inRole": "une personne du rôle {{role}}",
       "personal_one": "{{agents}} peut l'utiliser, seulement quand vous le demandez.",
@@ -6791,6 +6799,20 @@
       "hidden": "« {{name}} » n'est plus sur l'accueil",
       "organize": "Organiser les widgets"
     }
+  },
+  "car": {
+    "unsaid": {
+      "more": "La suite est dans la discussion.",
+      "table": "Il y a un tableau dans la discussion.",
+      "chart": "Il y a un graphique dans la discussion.",
+      "code": "Il y a du code dans la discussion.",
+      "files_one": "Il y a un fichier dans la discussion.",
+      "files_many": "Il y a {{count}} fichiers dans la discussion.",
+      "files_other": "Il y a {{count}} fichiers dans la discussion."
+    },
+    "sayOptions": "Les options sont : {{options}}.",
+    "sayReadFirst": "{{name}} a besoin d'une approbation à lire d'abord. Elle vous attend dans la discussion.",
+    "sayLater": "{{name}} a besoin d'autre chose de votre part. La demande vous attend dans la discussion."
   },
   "homeTeam": {
     "nameWorking": "{{name}} au travail",
@@ -7970,7 +7992,9 @@
       "adminsKeeper": "Modifiable uniquement par {{keeper}}",
       "adminsPersonal": "Modifiable uniquement par les personnes qui gèrent cet espace",
       "adminsAndOwner": "Les admins et {{name}} modifient ceci",
-      "adminsAndOwnerPersonal": "{{name}} et les personnes qui gèrent cet espace modifient ceci"
+      "adminsAndOwnerPersonal": "{{name}} et les personnes qui gèrent cet espace modifient ceci",
+      "rightHand": "Seuls les admins modifient ceci, car {{name}} le suit avec tout le monde",
+      "rightHandPersonal": "Seules les personnes qui gèrent cet espace modifient ceci, car {{name}} le suit avec tout le monde"
     },
     "readOnly": {
       "member": "Vous voyez comment {{name}} travaille. Seuls les admins modifient.",
@@ -20344,6 +20368,7 @@
       "permanent": "Le bras droit fait partie de l'espace de travail et reste hors des canaux. Une @mention le joint dans n'importe lequel.",
       "computer": "Chaque personne choisit où travaille son propre bras droit, sous Ordinateur sur sa page.",
       "name": "Le bras droit garde son nom et son @, pour que tout le monde le joigne de la même façon dans l'app et dans les chats liés.",
+      "text": "Seuls les admins modifient les instructions du bras droit et les skills de l'équipe qu'il utilise, car il les suit avec tout le monde.",
       "updateApp": "Cette application est trop ancienne pour appliquer cette carte. Mettez-la à jour ou faites le changement dans les Paramètres.",
       "nobodyNew": "Toutes les personnes de cette carte sont déjà là ou déjà invitées. Ignorez la carte ou renvoyez une invitation sur la page Invitations."
     },
@@ -25233,7 +25258,7 @@
     "export": "Vous voulez garder ses agents ? <export>Exportez-les d'abord</export>. Le fichier contient les agents, les compétences, les routines, les pages du wiki et les fichiers partagés, pas les conversations.",
     "bucket": "Les fichiers de votre propre stockage y restent.",
     "github": "L'app GitHub reste installée sur GitHub. Supprimez-la là-bas.",
-    "plan": "Son abonnement n'est plus renouvelé. Rien n'est remboursé.",
+    "plan": "Son abonnement reste à la personne qui le paie.",
     "type": "Saisissez {{name}} pour confirmer",
     "submit": "Supprimer l'espace de travail"
   },
@@ -25325,11 +25350,25 @@
     "deleted": "Votre compte disparaît définitivement le {{date}}. Connectez-vous avant pour le restaurer."
   },
   "planMove": {
-    "warning": "Ton abonnement reste avec cet espace de travail et n'est plus renouvelé. Le déplacer d'abord vers un autre de tes espaces ?",
-    "deleting": "Ton abonnement n'est plus renouvelé avec lui. Tu peux le déplacer vers un autre espace de travail.",
-    "how": "La même carte et la période déjà payée le suivent. Rien n'est facturé à nouveau et rien n'est remboursé.",
+    "paid": "Votre abonnement est payé jusqu'au {{date}}. Utilisez-le dans un autre espace de travail.",
+    "renews": "Il continue de se renouveler : {{amount}} à cette date.",
+    "renewsThen": "Il continue de se renouveler à cette date.",
+    "cancel": "Annuler le renouvellement",
+    "warning": "Votre abonnement reste le vôtre et continue de se renouveler, sauf si vous l'avez résilié ou si le dernier paiement a échoué. Vous pouvez l'utiliser dans un autre espace de travail.",
+    "deleting": "Votre abonnement reste le vôtre et continue de se renouveler. Vous pouvez l'utiliser dans un autre espace de travail.",
+    "late": "Le dernier paiement de votre abonnement n'est pas passé, il prend donc fin avec cet espace de travail.",
+    "how": "Il peut aller dans un autre espace de travail que vous gérez et qui n'a pas d'abonnement, avec la même carte, la période déjà payée et le renouvellement, s'il est encore actif. Rien n'est facturé maintenant et rien n'est remboursé.",
     "button": "Déplacer mon abonnement vers {{name}}",
-    "moving": "Ton abonnement est en route vers {{name}}. Il y sera dans une minute environ."
+    "moving": "Votre abonnement est en route vers {{name}}. Il y sera dans une minute environ."
+  },
+  "sparePlan": {
+    "title": "Votre abonnement {{name}} est payé jusqu'au {{date}}",
+    "renews": "Rien n'est facturé maintenant. Il se renouvelle à cette date pour {{price}}.",
+    "renewsThen": "Rien n'est facturé maintenant. Il se renouvelle à cette date.",
+    "ends": "Rien n'est facturé maintenant, et il ne se renouvelle pas.",
+    "use": "Utiliser ici",
+    "skip": "Sans abonnement, {{agent}} ne commence pas à travailler et la première livraison attend. Vous pourrez utiliser le vôtre plus tard, dans le workspace.",
+    "on": "L'abonnement {{name}} est maintenant dans cet espace de travail. Les agents démarrent dans un instant."
   },
   "billing": {
     "open": "Ouvrir la page de facturation",

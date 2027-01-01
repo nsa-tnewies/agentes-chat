@@ -85,7 +85,7 @@ address is on for every agent.
    the outsider that it passed the question on, or to contact the team they just wrote to, and nobody here hears of it.
 9. **A member's run reads freely.** What it sends or changes asks at "risky" and "always", and not at "never". The rest
    is as strict as an outsider's: a locked turn, none of the owner's own servers, no saved credential. A colleague's
-   email often carries somebody else's words.
+   email often carries somebody else's words. The right hand's reads its own conversation alone of the mailbox (item 31).
 10. **Cards go to a person's direct conversation with the agent**, since nobody can open the room. The card of an email
     shows all of it and the email it answers, and waits 72 hours in an outsider's run.
 11. **Email held back is never read by an agent.** Its sender, subject and reason are stored and shown. Its text is
@@ -160,7 +160,8 @@ address is on for every agent.
     and only then is it taken in, with the limits of any other email of its sender's. One MillionSend has deleted by then is
     taken in from what we keep of it, if anything, and not answered. Only a person in the app reads a held email's text, and
     each reading is on record in the audit log: no tool, prompt, search or notification of an agent's has it, nor a program
-    connected over `/mcp`. In its conversation a held email is one line, and only opening that line asks for the text. "Not
+    connected over `/mcp`. In its conversation a held email is one line, and only opening that line asks for the text, or
+    pressing its row in the Spam folder when it is alone in its conversation, which then comes open: that press was for it. "Not
     spam" is inside too, under the reason, so nobody lets the agent at an email without seeing why it was held.
 21. **Files of the Drive go on an email only by a person's yes**, unless the agent never asks. `file_ids` on
     `mail_own_send` and `mail_own_reply` takes up to 10, 10 MB in all, each read as the agent; a document goes in the
@@ -296,6 +297,14 @@ address is on for every agent.
     server has a Jev key, since a workspace can bring a model of its own. Without a key the workspace's small model
     reads the words, and where there is none only the plain rules hold: that server is its owner's. A workspace's own
     name is never held against it, so one named after a known company isn't caught here.
+31. **What the right hand reads from its own mailbox follows the person it works for** (ADR 0137). It is one agent for
+    the whole workspace, so its mailbox is nobody's in particular. In a person's own conversation with it, or in a
+    routine's run whose report only its creator reads, it reads what its Email page would show them: all of it for who
+    may edit it, and for anyone else the emails they wrote from, or got at, their account's confirmed address. Where
+    others read or hear the answer (a channel, a group, another agent's question, a call with a guest, an outside
+    meeting) it reads none of it for anybody, and isn't offered the tools that do. A run that text from outside
+    started reads none either, but for an email's own, which reads its conversation, a colleague's too. The right is
+    read at each call. A search says that more may have come and where whoever may edit it can look.
 
 ## Consequences
 
@@ -310,7 +319,10 @@ address is on for every agent.
 - A server where the feature is turned off later still deletes the email it has in its time.
 - Turning an address off keeps it and its inbox. A job then has the inbox refuse email while the sender's server hands it
   over (`receiving`: 550 5.2.1), so that server tells its sender: we send no email about it. A MillionSend from before
-  that field goes on taking the email. What still arrives is dropped, and not brought in later.
+  that field goes on taking the email. What still arrives is dropped, and not brought in later. Our own agents' email
+  to such an address is refused before it leaves, for all its recipients and also after a person approved it, or it
+  would come back and count in the workspace's bounces: the agent hears to write to a colleague in the chat instead, and
+  of another workspace's address, or in an outsider's run of any, only that it takes no email.
 - Resetting a workspace deletes its agents, so its assistant gets a new address: the old name can't be told apart from
   one given again.
 - An email somebody let out of MillionSend's quarantine there is taken in here by the next look at it, but for one a person

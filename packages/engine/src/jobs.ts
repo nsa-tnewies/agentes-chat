@@ -211,8 +211,10 @@ import {
   queueSurfaceDelivery,
   SURFACE_ANSWER_JOB,
   SURFACE_FALLBACK_JOB,
+  SURFACE_UNSENT_JOB,
   surfaceAnswerKept,
   surfacePlanStarted,
+  tellUnsent,
 } from "./surfaces/deliveries";
 import { queueToldThere, TOLD_THERE_JOB } from "./surfaces/told-there";
 import { sayTeamHello } from "./team-templates";
@@ -1664,7 +1666,8 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
       await announceFileConversation({ db: deps.db, pubsub: deps.pubsub }, orgOf(job), messageId);
       if (deps.siteIcons) await deps.siteIcons.name(await messageSites(deps.db, orgOf(job), messageId));
     },
-    [SURFACE_FALLBACK_JOB]: (job) => fallBack({ db: deps.db, pubsub: deps.pubsub }, String(job.payload.deliveryId)),
+    [SURFACE_FALLBACK_JOB]: (job) => fallBack({ db: deps.db }, String(job.payload.deliveryId)),
+    [SURFACE_UNSENT_JOB]: (job) => tellUnsent({ db: deps.db, pubsub: deps.pubsub }, String(job.payload.deliveryId)),
     // What a person asked to be told on their outside chat, held by their quiet hours there.
     [TOLD_THERE_JOB]: async (job) => {
       await queueToldThere(deps, orgOf(job), String(job.payload.messageId), true);
@@ -1683,7 +1686,7 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
         presence: deps.presence,
         server: deps.pushServer,
       };
-      const { notificationId, held, ring, only, line, over, at } = job.payload;
+      const { notificationId, held, ring, only, line, over, at, messageId, since } = job.payload;
       if (over === true) await deliverRingOver(to, String(notificationId));
       else
         await deliverPush(to, String(notificationId), {
@@ -1692,6 +1695,8 @@ export function createJobHandlers(deps: JobDeps): JobHandlers {
           only: Array.isArray(only) ? only.map(String) : undefined,
           line: line ? String(line) : undefined,
           at: at ? String(at) : undefined,
+          messageId: messageId ? String(messageId) : undefined,
+          since: since ? String(since) : undefined,
         });
     },
     // The Live Activity of a person's agents at work, on their iPhones (ADR 0210): sent when what it shows changed.

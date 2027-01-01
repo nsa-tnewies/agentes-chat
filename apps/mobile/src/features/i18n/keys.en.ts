@@ -308,7 +308,7 @@ export const featureKeysEn = {
     channelPlaceholderPersonal: "Name, e.g. travel",
     createChannelPersonal: "Create group conversation",
     waitIn: "in {{where}}",
-    /** A conversation's row swiped left: what each round key under it does, in a word that fits below it. */
+    /** A conversation's row swiped left: what each key of the strip under it does, in a word that fits inside it. */
     swipe: {
       mute: "Mute",
       unmute: "Unmute",
@@ -3170,7 +3170,7 @@ export const featureKeysEn = {
       tooManyPeople: "Pick at most 500 people.",
       tooManyAgents: "Pick at most 200 agents.",
       sentence: {
-        none: "No agent uses it yet.",
+        none: "No agent is picked yet.",
         personalAll: "Your agents use it when you ask.",
         everyAgent: "All agents",
         /** {{agents}}: agent names as a list. The count is how many, for the verb. */
@@ -3858,6 +3858,11 @@ export const featureKeysEn = {
       /** A notification's time on the sample Lock Screen. */
       now: "now",
     },
+  },
+  car: {
+    /** A notification: an answer said in the car that found no connection, or that the server refused. */
+    unsentTitle: "Your answer to {{name}} hasn't gone out",
+    unsentText: "Tap to open the conversation and send it.",
   },
   /** Calls on the phone (ADR 0297): the call's page, its bar over the pages, a ring, the recap, an agent's voice. */
   phoneCall: {

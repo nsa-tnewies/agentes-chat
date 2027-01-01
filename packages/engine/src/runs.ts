@@ -367,10 +367,12 @@ export interface CliFailure {
  */
 const REFUSED_START = /\brefus(?:e|es|ing) to start\b/i;
 /**
- * A CLI's sandbox that didn't start on its computer, before the model was asked: bubblewrap's `bwrap: …`, or Grok
- * Build's own "Sandbox initialization failed: …" / "Platform not supported: …" (no Landlock or Seatbelt there).
+ * A CLI's sandbox that didn't start on its computer, before the model was asked: bubblewrap's `bwrap: …`, Grok Build's
+ * own "Sandbox initialization failed: …" / "Platform not supported: …" (no Landlock or Seatbelt there), or Cursor's
+ * "Sandbox is not available on this system…" / "Sandbox requires macOS or Linux".
  */
-const SANDBOX_FAILED = /\bbwrap: |\bsandbox initialization failed\b|\bplatform not supported\b/i;
+const SANDBOX_FAILED =
+  /\bbwrap: |\bsandbox initialization failed\b|\bplatform not supported\b|\bsandbox is not available on this system\b|\bsandbox requires macos or linux\b/i;
 
 /**
  * A CLI that refused to start on its computer, or whose sandbox didn't: every retry fails the same way until someone
@@ -608,6 +610,12 @@ export const actedSql = sql<boolean>`exists (select 1 from ${agentRunSteps} wher
 export const wentOnSql = (runId: SQL) =>
   sql`exists (select 1 from ${agentRunSteps} go where go.run_id = ${runId} and go.kind = 'context'
     and go.data->>'continuedRunId' is not null)`;
+
+/**
+ * On a run's `context` step: the run whose conversation it was given to start from (`continuedTranscript`), or that left
+ * it words of its own (why it took a request of this one back).
+ */
+export const CARRIES_ON = "carriesOn";
 
 /**
  * The stable code (and params) of a run's stored `error`, for the app to

@@ -3436,6 +3436,15 @@
       "groupWorkspace": "Tüm çalışma alanı için",
       "groupAdmins": "yalnızca yöneticiler"
     },
+    "servers": {
+      "hint": "{{name}} ile konuşman, sana yanıt veren ajanların araç sunucularını aynı anahtarlar ve sınırlarla kullanır. Birini yalnızca kendin için kapat ya da kendi bilgisayarındakilerden birini aç.",
+      "from": "{{agent}} ajanından",
+      "own": "Bilgisayarında",
+      "waits": {
+        "room": "Şimdi başlamıyor: diğerleri konuşmayı zaten dolduruyor. Yer açmak için birkaçını kapat.",
+        "key": "Başlamıyor: ihtiyaç duyduğu anahtar sana açık değil. Vault'u yöneten kişiden iste."
+      }
+    },
     "computerYours": "Çalışma alanının bilgisayarındaki sana ait yer. Yalnızca sen izleyebilir veya kontrol edebilirsin.",
     "sharedName": "{{name}} (paylaşılan)",
     "sharedPlace": "Kanallarda ve kendi kendine çalışan işlerde kullanılır. Bu yeri tüm çalışma alanı paylaşır. Burada özel hiçbir şey tutma.",
@@ -4436,8 +4445,6 @@
       "allowlist": "Gönderen, izin verilen gönderenler listesinde değil, bu yüzden {{name}} bunu okumadı.",
       "unsafe": "Bu, güvenli görünmüyor, bu yüzden {{name}} bunu okumadı.",
       "person": "Buradan biri bu gönderenin e-postalarını spama taşıdı, bu yüzden {{name}} okumuyor.",
-      "show": "Metni göster",
-      "not": "Spam değil, {{name}} okusun",
       "notSpam": "Spam değil",
       "textLabel": "E-postada yazanlar",
       "noText": "Metin içermiyor.",
@@ -5861,11 +5868,12 @@
       "title": "Hangi ajanlar kullanabilir",
       "textPersonal": "Yalnızca siz istediğinizde kullanırlar.",
       "textTeam": "Onu görebilen biri istediğinde kullanırlar.",
+      "rightHand": "{{name}}, kendi sohbetinizde istediğinizde sizin kullanabildiklerinizi kullanır, burada seçilmiş olsun ya da olmasın.",
       "all": "Tüm ajanlar",
       "allDetail": "Sonradan eklenenler de dahil"
     },
     "summary": {
-      "noAgents": "Henüz hiçbir ajan kullanamaz.",
+      "noAgents": "Henüz seçilen ajan yok.",
       "allAgents": "Her ajan",
       "inRole": "{{role}} rolündeki biri",
       "personal_one": "{{agents}} kullanabilir, yalnızca siz istediğinizde.",
@@ -6566,6 +6574,19 @@
       "hidden": "“{{name}}” artık ana sayfada değil",
       "organize": "Widget'ları düzenle"
     }
+  },
+  "car": {
+    "unsaid": {
+      "more": "Gerisi sohbette.",
+      "table": "Sohbette bir tablo var.",
+      "chart": "Sohbette bir grafik var.",
+      "code": "Sohbette kod var.",
+      "files_one": "Sohbette bir dosya var.",
+      "files_other": "Sohbette {{count}} dosya var."
+    },
+    "sayOptions": "Seçenekler: {{options}}.",
+    "sayReadFirst": "{{name}} önce okunması gereken bir onay istiyor. Sohbette sizi bekliyor.",
+    "sayLater": "{{name}} sizden başka bir şey istiyor. Sohbette sizi bekliyor."
   },
   "homeTeam": {
     "nameWorking": "{{name}} çalışıyor",
@@ -7663,7 +7684,9 @@
       "adminsKeeper": "Bunu yalnızca {{keeper}} değiştirebilir",
       "adminsPersonal": "Bunu yalnızca burayı yöneten kişiler değiştirebilir",
       "adminsAndOwner": "Bunu yöneticiler ve {{name}} değiştirebilir",
-      "adminsAndOwnerPersonal": "Bunu {{name}} ve burayı yöneten kişiler değiştirebilir"
+      "adminsAndOwnerPersonal": "Bunu {{name}} ve burayı yöneten kişiler değiştirebilir",
+      "rightHand": "Bunu yalnızca yöneticiler değiştirebilir, çünkü {{name}} buna herkesle uyar",
+      "rightHandPersonal": "Bunu yalnızca burayı yöneten kişiler değiştirebilir, çünkü {{name}} buna herkesle uyar"
     },
     "readOnly": {
       "member": "{{name}} ajanının nasıl çalıştığını görüyorsunuz. Yalnızca yöneticiler düzenleyebilir.",
@@ -19604,6 +19627,7 @@
       "permanent": "Sağ kol çalışma alanının bir parçasıdır ve kanalların dışında kalır. Bir @bahsetme onu herhangi bir kanalda çağırır.",
       "computer": "Herkes kendi sağ kolunun nerede çalışacağını, sayfasındaki Bilgisayar bölümünden seçer.",
       "name": "Sağ kol adını ve @'ini korur, böylece herkes ona uygulamada ve bağlı sohbetlerde aynı şekilde ulaşır.",
+      "text": "Sağ kolun talimatlarını ve kullandığı ekip becerilerini yalnızca yöneticiler değiştirebilir, çünkü bunlara herkesle uyar.",
       "updateApp": "Bu uygulama bu kartı uygulamak için çok eski. Uygulamayı güncelleyin veya değişikliği Ayarlar'dan yapın.",
       "nobodyNew": "Bu karttaki herkes zaten burada ya da zaten davet edilmiş. Karttan vazgeçin veya Davetler sayfasından daveti yeniden gönderin."
     },
@@ -24368,7 +24392,7 @@
     "export": "Ajanlarını saklamak mı istiyorsunuz? <export>Önce dışa aktarın</export>. Dosyada ajanlar, beceriler, rutinler, wiki sayfaları ve paylaşılan dosyalar bulunur, konuşmalar bulunmaz.",
     "bucket": "Kendi depolama alanınızdaki dosyalar orada kalır.",
     "github": "GitHub uygulaması GitHub'da yüklü kalır. Onu oradan kaldırın.",
-    "plan": "Planı yenilenmez. Para iadesi yapılmaz.",
+    "plan": "Planı, ücretini ödeyen kişide kalır.",
     "type": "Onaylamak için {{name}} yazın",
     "submit": "Çalışma alanını sil"
   },
@@ -24457,11 +24481,25 @@
     "deleted": "Hesabınız {{date}} tarihinde kalıcı olarak kaybolur. Geri yüklemek için bundan önce giriş yapın."
   },
   "planMove": {
-    "warning": "Planın bu çalışma alanında kalır ve yenilenmez. Önce başka bir çalışma alanına taşımak ister misin?",
-    "deleting": "Planın bununla birlikte yenilenmez. Planını başka bir çalışma alanına taşıyabilirsin.",
-    "how": "Aynı kart ve ödenmiş dönem planla birlikte gider. Tekrar ücret alınmaz ve iade yapılmaz.",
+    "paid": "Planınızın ücreti {{date}} tarihine kadar ödendi. Onu başka bir çalışma alanında kullanın.",
+    "renews": "Yenilenmeye devam eder: o tarihte {{amount}}.",
+    "renewsThen": "O tarihte yenilenmeye devam eder.",
+    "cancel": "Yenilemeyi iptal et",
+    "warning": "Planınız sizde kalır, iptal etmediyseniz ve son ödemesi başarısız olmadıysa yenilenmeye devam eder. Onu başka bir çalışma alanında kullanabilirsiniz.",
+    "deleting": "Planınız sizde kalır ve yenilenmeye devam eder. Onu başka bir çalışma alanında kullanabilirsiniz.",
+    "late": "Planınızın son ödemesi gerçekleşmedi, bu yüzden plan bu çalışma alanıyla birlikte sona erer.",
+    "how": "Yönettiğiniz ve planı olmayan başka bir çalışma alanına aynı kart, ödenmiş dönem ve hâlâ açıksa yenilemeyle geçebilir. Şimdi ücret alınmaz ve iade yapılmaz.",
     "button": "Planımı {{name}} alanına taşı",
-    "moving": "Planın {{name}} alanına taşınıyor. Yaklaşık bir dakika içinde orada olur."
+    "moving": "Planınız {{name}} alanına taşınıyor. Yaklaşık bir dakika içinde orada olur."
+  },
+  "sparePlan": {
+    "title": "{{name}} planınızın ücreti {{date}} tarihine kadar ödendi",
+    "renews": "Şimdi ücret alınmaz. O tarihte {{price}} karşılığında yenilenir.",
+    "renewsThen": "Şimdi ücret alınmaz. O tarihte yenilenir.",
+    "ends": "Şimdi ücret alınmaz ve plan yenilenmez.",
+    "use": "Burada kullan",
+    "skip": "Plan olmadan {{agent}} çalışmaya başlamaz ve ilk teslim bekler. Planınızı daha sonra çalışma alanından kullanabilirsiniz.",
+    "on": "{{name}} planı artık bu çalışma alanında. Ajanlar birazdan başlıyor."
   },
   "billing": {
     "open": "Faturalandırma sayfasını aç",

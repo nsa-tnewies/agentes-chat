@@ -2937,7 +2937,7 @@ export const featureKeysPtBR = {
       tooManyPeople: "Escolha no máximo 500 pessoas.",
       tooManyAgents: "Escolha no máximo 200 agentes.",
       sentence: {
-        none: "Nenhum agente usa ainda.",
+        none: "Nenhum agente escolhido ainda.",
         personalAll: "Seus agentes usam quando você pede.",
         everyAgent: "Todos os agentes",
         personal_one: "{{agents}} usa quando você pede.",
@@ -3576,6 +3576,10 @@ export const featureKeysPtBR = {
       savedMonday: "{{name}} guardou na segunda",
       now: "agora",
     },
+  },
+  car: {
+    unsentTitle: "Sua resposta para {{name}} não saiu",
+    unsentText: "Toque para abrir a conversa e enviar.",
   },
   phoneCall: {
     call: "Ligar",

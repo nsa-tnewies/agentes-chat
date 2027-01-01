@@ -3445,6 +3445,15 @@
       "groupWorkspace": "Für den ganzen Workspace",
       "groupAdmins": "nur Admins"
     },
+    "servers": {
+      "hint": "Dein Gespräch mit {{name}} nutzt die Tool-Server der Agenten, die dir antworten, mit denselben Schlüsseln und Grenzen. Schalte einen nur für dich aus, oder einen von deinem eigenen Computer ein.",
+      "from": "Von {{agent}}",
+      "own": "Auf deinem Computer",
+      "waits": {
+        "room": "Startet jetzt nicht: Die anderen füllen das Gespräch schon. Schalte einige aus, um Platz zu schaffen.",
+        "key": "Startet nicht: Der nötige Schlüssel ist für dich nicht freigegeben. Frag, wer den Vault verwaltet."
+      }
+    },
     "computerYours": "Dein eigener Platz auf dem Computer des Workspace. Nur du kannst zusehen oder steuern.",
     "sharedName": "{{name}} (geteilt)",
     "sharedPlace": "Wird in Kanälen und bei Arbeit genutzt, die von selbst läuft. Der ganze Workspace teilt sich diesen Platz. Bewahre hier nichts Privates auf.",
@@ -4460,8 +4469,6 @@
       "allowlist": "Der Absender steht nicht auf der Liste erlaubter Absender, deshalb hat {{name}} sie nicht gelesen.",
       "unsafe": "Diese E-Mail wirkt unsicher, deshalb hat {{name}} sie nicht gelesen.",
       "person": "Jemand hier hat E-Mails dieses Absenders in den Spam verschoben, deshalb liest {{name}} sie nicht.",
-      "show": "Text anzeigen",
-      "not": "Kein Spam, {{name}} darf sie lesen",
       "notSpam": "Kein Spam",
       "textLabel": "Was in der E-Mail steht",
       "noText": "Sie enthält keinen Text.",
@@ -5889,11 +5896,12 @@
       "title": "Welche Agenten ihn verwenden können",
       "textPersonal": "Sie verwenden es nur, wenn du sie darum bittest.",
       "textTeam": "Sie verwenden ihn, wenn jemand darum bittet, der ihn sehen kann.",
+      "rightHand": "{{name}} verwendet, was du verwenden darfst, wenn du in eurem eigenen Chat darum bittest, ob hier ausgewählt oder nicht.",
       "all": "Alle Agenten",
       "allDetail": "Auch die, die später dazukommen"
     },
     "summary": {
-      "noAgents": "Noch kein Agent kann ihn verwenden.",
+      "noAgents": "Noch kein Agent ist ausgewählt.",
       "allAgents": "Jeder Agent",
       "inRole": "jemand mit {{role}}",
       "personal_one": "{{agents}} kann ihn verwenden, nur wenn du darum bittest.",
@@ -6595,6 +6603,19 @@
       "hidden": "„{{name}}“ ist nicht mehr auf Start",
       "organize": "Widgets anordnen"
     }
+  },
+  "car": {
+    "unsaid": {
+      "more": "Der Rest steht im Chat.",
+      "table": "Im Chat ist eine Tabelle.",
+      "chart": "Im Chat ist ein Diagramm.",
+      "code": "Im Chat ist Code.",
+      "files_one": "Im Chat ist eine Datei.",
+      "files_other": "Im Chat sind {{count}} Dateien."
+    },
+    "sayOptions": "Die Optionen sind: {{options}}.",
+    "sayReadFirst": "{{name}} braucht eine Freigabe, die du zuerst lesen musst. Sie wartet im Chat auf dich.",
+    "sayLater": "{{name}} braucht noch etwas anderes von dir. Es wartet im Chat auf dich."
   },
   "homeTeam": {
     "nameWorking": "{{name}} arbeitet",
@@ -7694,7 +7715,9 @@
       "adminsKeeper": "Nur {{keeper}} ändert das",
       "adminsPersonal": "Nur wer hier alles verwaltet, ändert das",
       "adminsAndOwner": "Admins und {{name}} ändern das",
-      "adminsAndOwnerPersonal": "{{name}} und wer hier alles verwaltet, ändern das"
+      "adminsAndOwnerPersonal": "{{name}} und wer hier alles verwaltet, ändern das",
+      "rightHand": "Nur Admins ändern das, weil {{name}} sich bei allen daran hält",
+      "rightHandPersonal": "Nur wer hier alles verwaltet, ändert das, weil {{name}} sich bei allen daran hält"
     },
     "readOnly": {
       "member": "Du siehst, wie {{name}} arbeitet. Nur Admins bearbeiten.",
@@ -19679,6 +19702,7 @@
       "permanent": "Die rechte Hand gehört zum Workspace und bleibt außerhalb der Kanäle. Eine @Erwähnung erreicht sie in jedem davon.",
       "computer": "Jede Person wählt selbst, wo ihre rechte Hand arbeitet, unter Computer auf ihrer Seite.",
       "name": "Die rechte Hand behält ihren Namen und ihr @, damit alle sie in der App und in verknüpften Chats gleich erreichen.",
+      "text": "Nur Admins ändern die Anweisungen der rechten Hand und die Team-Skills, die sie nutzt, weil sie sich bei allen daran hält.",
       "updateApp": "Diese App ist zu alt, um diese Karte anzuwenden. Aktualisiere sie oder nimm die Änderung in den Einstellungen vor.",
       "nobodyNew": "Alle auf dieser Karte sind schon dabei oder schon eingeladen. Verwirf die Karte oder sende eine Einladung auf der Seite Einladungen erneut."
     },
@@ -24448,7 +24472,7 @@
     "export": "Willst du seine Agenten behalten? <export>Exportier sie zuerst</export>. Die Datei enthält Agenten, Skills, Routinen, Wiki-Seiten und geteilte Dateien, keine Unterhaltungen.",
     "bucket": "Dateien in deinem eigenen Speicher bleiben dort.",
     "github": "Die GitHub-App bleibt auf GitHub installiert. Entferne sie dort.",
-    "plan": "Sein Tarif verlängert sich nicht mehr. Es wird nichts erstattet.",
+    "plan": "Sein Tarif bleibt bei der Person, die dafür bezahlt.",
     "type": "Gib {{name}} ein, um zu bestätigen",
     "submit": "Workspace löschen"
   },
@@ -24537,11 +24561,25 @@
     "deleted": "Dein Konto verschwindet am {{date}} endgültig. Melde dich vorher an, um es wiederherzustellen."
   },
   "planMove": {
-    "warning": "Dein Tarif bleibt bei diesem Workspace und verlängert sich nicht mehr. Willst du ihn vorher in einen anderen Workspace verschieben?",
-    "deleting": "Dein Tarif verlängert sich damit nicht mehr. Du kannst ihn in einen anderen Workspace verschieben.",
-    "how": "Dieselbe Karte und der bezahlte Zeitraum gehen mit. Nichts wird erneut berechnet und nichts erstattet.",
+    "paid": "Dein Tarif ist bis {{date}} bezahlt. Nutze ihn in einem anderen Workspace.",
+    "renews": "Er verlängert sich weiterhin: {{amount}} an diesem Tag.",
+    "renewsThen": "Er verlängert sich weiterhin an diesem Tag.",
+    "cancel": "Verlängerung kündigen",
+    "warning": "Dein Tarif bleibt deiner und verlängert sich weiterhin, es sei denn, du hast ihn gekündigt oder die letzte Zahlung ist fehlgeschlagen. Du kannst ihn in einem anderen Workspace nutzen.",
+    "deleting": "Dein Tarif bleibt deiner und verlängert sich weiterhin. Du kannst ihn in einem anderen Workspace nutzen.",
+    "late": "Die letzte Zahlung für deinen Tarif ist nicht durchgegangen, deshalb endet er mit diesem Workspace.",
+    "how": "Er kann in einen anderen Workspace, den du verwaltest und der keinen Tarif hat, mit derselben Karte, dem bezahlten Zeitraum und der Verlängerung, falls sie noch aktiv ist. Jetzt wird nichts berechnet und nichts erstattet.",
     "button": "Meinen Tarif nach {{name}} verschieben",
     "moving": "Dein Tarif wird nach {{name}} verschoben. In etwa einer Minute ist er da."
+  },
+  "sparePlan": {
+    "title": "Dein Tarif {{name}} ist bis {{date}} bezahlt",
+    "renews": "Jetzt wird nichts berechnet. Er verlängert sich an diesem Tag für {{price}}.",
+    "renewsThen": "Jetzt wird nichts berechnet. Er verlängert sich an diesem Tag.",
+    "ends": "Jetzt wird nichts berechnet, und er verlängert sich nicht.",
+    "use": "Hier nutzen",
+    "skip": "Ohne Tarif fängt {{agent}} nicht an zu arbeiten, und die erste Lieferung wartet. Du kannst deinen später im Workspace nutzen.",
+    "on": "Der Tarif {{name}} ist jetzt in diesem Workspace. Die Agenten starten gleich."
   },
   "billing": {
     "open": "Abrechnungsseite öffnen",

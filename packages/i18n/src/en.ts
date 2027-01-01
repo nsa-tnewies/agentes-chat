@@ -3966,6 +3966,19 @@ export const en = {
       groupWorkspace: "For the whole workspace",
       groupAdmins: "admins only",
     },
+    /** The tool servers of the viewer's own right hand, a row in "Just for you" (its title: `agentPage.toolServers.title`). */
+    servers: {
+      hint: "Your conversation with {{name}} uses the tool servers of the agents that answer you, with the same keys and limits. Turn one off for yourself, or turn on one of your own computer's.",
+      /** Under a server: the agent it comes from. */
+      from: "From {{agent}}",
+      /** Under a server no agent uses, on the computer the viewer connected. */
+      own: "On your computer",
+      /** Under one that is on and doesn't start with the conversation: why, and what makes it start. */
+      waits: {
+        room: "Doesn't start now: the others already fill the conversation. Turn some off to make room.",
+        key: "Doesn't start: the key it needs isn't open to you. Ask whoever manages the Vault.",
+      },
+    },
     /** Its "Computador" row: the computer is the viewer's own seat (ADR 0175). */
     computerYours: "Your own place on the workspace's computer. Only you can watch or control it.",
     sharedName: "{{name}} (shared)",
@@ -5178,9 +5191,6 @@ export const en = {
       allowlist: "The sender isn't on the list of allowed senders, so {{name}} hasn't read it.",
       unsafe: "This looks unsafe, so {{name}} hasn't read it.",
       person: "Someone here moved this sender's email to Spam, so {{name}} doesn't read it.",
-      /** Its two buttons. The second lets the agent read and answer it. */
-      show: "Show text",
-      not: "Not spam, let {{name}} read it",
       /** The one button under an email in Spam: it moves to the inbox, where the agent reads and answers it. */
       notSpam: "Not spam",
       /** The shown text's name to a screen reader. */
@@ -6787,11 +6797,13 @@ export const en = {
       title: "Which agents can use it",
       textPersonal: "They use it only when you ask them.",
       textTeam: "They use it when someone who can see it asks.",
+      /** After either of the two above: the right hand works for whoever talks to it. {{name}}: the right hand's. */
+      rightHand: "{{name}} uses what you can use when you ask in your own conversation, picked here or not.",
       all: "All agents",
       allDetail: "Also the ones added later",
     },
     summary: {
-      noAgents: "No agent can use it yet.",
+      noAgents: "No agent is picked yet.",
       allAgents: "Every agent",
       /** One item of the list of people in vault.summary.people. */
       inRole: "someone in {{role}}",
@@ -7588,6 +7600,24 @@ export const en = {
       /** In Home's own menu: moves and resizes its widgets. */
       organize: "Organize widgets",
     },
+  },
+  /** Read aloud in the car (Android Auto) and never seen: whole sentences, with no mark a voice would spell. */
+  car: {
+    /** After an answer that holds something a voice can't read. */
+    unsaid: {
+      more: "The rest is in the chat.",
+      table: "There's a table in the chat.",
+      chart: "There's a chart in the chat.",
+      code: "There's code in the chat.",
+      files_one: "There's a file in the chat.",
+      files_other: "There are {{count}} files in the chat.",
+    },
+    /** {{options}}: the choices of a question, apart by ";". */
+    sayOptions: "The options are: {{options}}.",
+    /** An approval that can't be given without reading it. */
+    sayReadFirst: "{{name}} needs an approval that has to be read first. It waits for you in the chat.",
+    /** A password, a location: what can't be told by voice. */
+    sayLater: "{{name}} needs something else from you. It waits for you in the chat.",
   },
   /** The widget on the phone's Home Screen while it shows no dashboard widget: two short lines over a drawing. */
   homeTeam: {
@@ -8831,6 +8861,9 @@ export const en = {
       adminsPersonal: "Only the people who run this space change this",
       adminsAndOwner: "Admins and {{name}} change this",
       adminsAndOwnerPersonal: "{{name}} and the people who run this space change this",
+      /** On the right hand's instructions and skills, for who manages agents but isn't an admin. {{name}}: the right hand's. */
+      rightHand: "Only admins change this, because {{name}} follows it with everyone",
+      rightHandPersonal: "Only the people who run this space change this, because {{name}} follows it with everyone",
     },
     readOnly: {
       member: "You see how {{name}} works. Only admins edit.",
@@ -21266,6 +21299,8 @@ export const en = {
       computer: "Each person picks where their own right hand works, under Computer on the agent's page.",
       /** `agent.right_hand_name`: renaming the right hand or changing its @ (ADR 0137, addendum of 2026-12-21). */
       name: "The right hand keeps the same name and @, so everyone reaches them the same way in the app and in linked chats.",
+      /** `agent.right_hand_text`: writing the right hand's instructions or team skills without being an admin (ADR 0137). */
+      text: "Only admins change the right hand's instructions and the team skills it uses, because it follows them with everyone.",
       /** `action_card.update_app`: a card this app shows without saying all it changes. */
       updateApp: "This app is too old to apply this card. Update it, or make the change in Settings.",
       /** `action_card.nobody_new`: an invite card whose addresses all belong to members or hold an invitation. */
@@ -26714,7 +26749,8 @@ export const en = {
       "Want to keep its agents? <export>Export them first</export>. The file has agents, skills, routines, wiki pages and shared files, not conversations.",
     bucket: "Files in your own storage stay there.",
     github: "The GitHub app stays installed on GitHub. Remove it there.",
-    plan: "Its plan stops renewing. Nothing is refunded.",
+    /** To an owner who doesn't pay for it (its payer reads `planMove.paid`). */
+    plan: "Its plan stays with whoever pays for it.",
     type: "Type {{name}} to confirm",
     submit: "Delete workspace",
   },
@@ -26831,18 +26867,42 @@ export const en = {
     deleted: "Your account goes for good on {{date}}. Sign in before then to restore it.",
   },
   /**
-   * Moving a plan to another workspace (ADR 0079), offered to its payer where it would be lost: deleting the workspace,
-   * and the line of one being deleted. `{{name}}`: the workspace it goes to.
+   * The plan of a workspace being deleted, to its payer (ADR 0079): in the dialog that deletes it and on the line of one
+   * being deleted. The plan stays theirs and deleting stops no renewal. `{{name}}`: a workspace it can move to.
    */
   planMove: {
-    /** In the dialog that deletes the workspace. */
-    warning: "Your plan stays with this workspace and stops renewing. Move it to another one of yours first?",
-    /** On the line of a workspace being deleted. */
-    deleting: "Your plan stops renewing with it. You can move it to another workspace.",
-    /** Behind the ⓘ beside either line. */
-    how: "The same card and paid period go with it. Nothing is charged again and nothing is refunded.",
+    /** `{{date}}`: with its year. Then `renews`, or `renewsThen` with no amount known, and `cancel` on the same line. */
+    paid: "Your plan is paid until {{date}}. Use it in another workspace.",
+    renews: "It goes on renewing: {{amount}} on that date.",
+    renewsThen: "It goes on renewing on that date.",
+    /** Opens the billing page where the renewal is canceled. */
+    cancel: "Cancel the renewal",
+    /** With no date known, then `cancel`; on the phone, in the dialog that deletes the workspace. */
+    warning:
+      "Your plan stays yours and goes on renewing, unless you've canceled it or its last payment failed. You can use it in another workspace.",
+    /** On the phone, on the line of a workspace being deleted. */
+    deleting: "Your plan stays yours and goes on renewing. You can use it in another workspace.",
+    /** In place of those lines when the last payment failed: deleting ends that plan at once. */
+    late: "Your plan's last payment didn't go through, so it ends with this workspace.",
+    /** Behind the ⓘ beside any of these lines but `late`. */
+    how: "It can go to another workspace you run that has no plan, with the same card, the paid period, and the renewal if it's still on. Nothing is charged now and nothing is refunded.",
     button: "Move my plan to {{name}}",
     moving: "Your plan is moving to {{name}}. It's there in about a minute.",
+  },
+  /** A plan the person paid for whose workspace was deleted, where a workspace asks for a plan (ADR 0079). */
+  sparePlan: {
+    /** Its button is `use`. `{{name}}`: the plan's ("Team"). */
+    title: "Your {{name}} plan is paid until {{date}}",
+    renews: "Nothing is charged now. It renews on that date for {{price}}.",
+    /** The same with no price known. */
+    renewsThen: "Nothing is charged now. It renews on that date.",
+    /** Its renewal was canceled. */
+    ends: "Nothing is charged now, and it doesn't renew.",
+    use: "Use it here",
+    /** Pressed "Not now" beside `use` (`onboarding.flow.plan.skipText` with nothing paid). */
+    skip: "Without a plan, {{agent}} doesn't start working and the first delivery waits. You can use yours later, in the workspace.",
+    /** Once a plan is in force here, until the workspace's hold lifts: nothing was paid just now. */
+    on: "The {{name}} plan is in this workspace now. Its agents start in a moment.",
   },
   /** The billing service (ADR 0079): this server shows no plan, price or currency, only the way there. */
   billing: {

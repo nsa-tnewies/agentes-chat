@@ -65,6 +65,7 @@ import { isCut, mailSetAside } from "./agent-mail/cut";
 import { lockWorkspaceMail } from "./agent-mail/limits";
 import { FOR_YOU_ALONE } from "./agent-mail/prompt";
 import { hiddenInRoom, ownMailBlock, ownMailNowAgain } from "./agent-mail/self";
+import { readsAllOwnMail } from "./agent-mail/tools";
 import { withTimeout } from "./agent-media";
 import { announceAgentStatus, askRunStatus, soleStatusPick, startRunStatus, statusCandidates } from "./agent-status";
 import { TECHNICAL_STYLE_LINE } from "./agent-style";
@@ -166,7 +167,7 @@ import { splitLastQuestion } from "./brakes";
 import { hasPersonalBrowser } from "./browser/devices";
 import { browserElsewhere } from "./browser/handoff";
 import { isOpening, openPageNow } from "./browser/open-page";
-import { cleanPages, ownPartOf, pieceOf, sentBesidePage } from "./browser/page-ref";
+import { ownPartOf, pieceOf, sentBesidePage, sentBesideSite } from "./browser/page-ref";
 import { takeBrowserRun } from "./browser/pictures";
 import { agentBrowserProfiles } from "./browser/profiles";
 import { browserPlacePrompt, browsersPrompt, forgetMovedBrowser } from "./browser/tools";
@@ -541,6 +542,7 @@ import {
   invokeWithChip,
   type MadeWidget,
   mergeToolEffects,
+  onDemandCall,
   type PauseRequests,
   postLateCards,
   postPauseCards,
@@ -659,6 +661,7 @@ import { grantedScopeKeys, grantKey } from "./tools/scopes";
 import type { ToolContext, ToolDefinition, ToolOutput, UnlistedWhy } from "./tools/types";
 import { closeDoneTurnThread, postHandOffResult } from "./turn-thread";
 import { slowMarks, type TurnTrace, turnRecorder } from "./turn-trace";
+import { asOneEntry, quotedUntrusted, speakerMark } from "./untrusted";
 import {
   budgetUsedPercent,
   continuesPastPlan,
@@ -1648,7 +1651,7 @@ const toolResultFor = (
     if (approval.status === "refused")
       return {
         content: approval.reason
-          ? `A person did not let this email go. What they want changed: ${approval.reason} Follow it, but don't quote it. If it can still be answered that way, write it again. It waits for a person again.`
+          ? `A person did not let this email go. What they want changed: ${quotedUntrusted(approval.reason, 2000)} Follow it, but don't quote it. If it can still be answered that way, write it again. It waits for a person again.`
           : "A person did not let this email go and gave no reason. Don't write it again. End your turn.",
         isError: true,
       };
@@ -1662,7 +1665,7 @@ const toolResultFor = (
   const ahead = approval.runAt !== null;
   if (approval.status === "refused") {
     return {
-      content: `${by ?? "A person"} refused this action${ahead ? " ahead: it won't run at its time" : ""}. Do not retry it.${approval.reason ? ` Reason${stranger ? ` (${FOR_YOU_ALONE})` : ""}: ${approval.reason}` : ""}`,
+      content: `${by ?? "A person"} refused this action${ahead ? " ahead: it won't run at its time" : ""}. Do not retry it.${approval.reason ? ` Reason${stranger ? ` (${FOR_YOU_ALONE})` : ""}: ${quotedUntrusted(approval.reason, 2000)}` : ""}`,
       isError: true,
     };
   }
@@ -3054,8 +3057,8 @@ async function executeRunInner(
   const canReviewImages =
     !isRightHand(agent) && ["read_file", "upload_file"].every((name) => granted.some((tool) => tool.name === name));
   let tools = presentTools(granted, isSensitive, ctx.loadedGroups);
-  /** Asked beside a page: the person's browser is where the work is (ADR 0341 §7). */
-  const besidePage = cleanPages(triggerRows[0]?.meta.pages).length > 0;
+  /** Asked beside a site: the person's browser is where the work is (ADR 0341 §7). */
+  const besidePage = sentBesideSite(triggerRows[0]?.meta);
   const browser = toolGroupKey({ scope: BROWSER_SCOPE });
   /** What a run on `kind` always lists: a run another agent started stays small, an email's has its own few tools. */
   const alwaysListed = async (kind: string) => {
@@ -3865,7 +3868,8 @@ async function executeRunInner(
   // What the bridge kept stays on the row until taken (`takeBridgeResult`); this copy never carries it.
   if (transcript) delete (transcript as unknown as Record<string, unknown>).bridgeEffects;
   // Granted: on demand it is one `use_tool` away. A mission's thread has the address and none of its tools.
-  const readsOwnMail = granted.some((t) => t.name === "mail_own_search");
+  const readsOwnMail =
+    granted.some((t) => t.name === "mail_own_search") && (await readsAllOwnMail(ctx, await authority()));
   // Resumed (its computer back, a decision, an answer): its teammates as they are after the wait.
   if (transcript) {
     const ai = { db, gateway: deps.gateway, machines: deps.machines };
@@ -4118,7 +4122,7 @@ async function executeRunInner(
       if (summary)
         system.push({
           conversation: true,
-          text: `# Earlier in this thread (summary)\n${itemLabel(summary)} ${summary.content}`,
+          text: `# Earlier in this thread (summary)\n${itemLabel(summary)} ${asOneEntry(summary.content)}`,
         });
       else if (asks) system.push({ conversation: true, text: SUMMARY_COMING_NOTE });
       prof.part("summary");
@@ -4133,7 +4137,7 @@ async function executeRunInner(
       if (found && (!dm || (await dm.item(found))))
         system.push({
           conversation: true,
-          text: `# Earlier in this conversation (summary, ${found.title})\n${itemLabel(found)} ${found.content}`,
+          text: `# Earlier in this conversation (summary, ${speakerMark(found.title)})\n${itemLabel(found)} ${asOneEntry(found.content)}`,
         });
     }
     // Per turn like memory: who the run acts for picks the rules, so they never move the cached prompt.
@@ -9175,17 +9179,18 @@ async function executeRunInner(
             const { use, outcome, cutShort } = r;
             followThread();
             await absorbToolOutcome(use, outcome);
+            const { name } = onDemandCall(use);
             if (outcome.type === "approval") {
-              calls.push({ toolUseId: use.id, name: use.name, approvalId: outcome.approval.id });
+              calls.push({ toolUseId: use.id, name, approvalId: outcome.approval.id });
               waiting.push(outcome.approval);
             } else if (outcome.type === "secret") {
-              calls.push({ toolUseId: use.id, name: use.name, secretRequestId: outcome.requestId });
+              calls.push({ toolUseId: use.id, name, secretRequestId: outcome.requestId });
               secretAsks.push(outcome.requestId);
             } else if (outcome.type === "question") {
               const questionId = Bun.randomUUIDv7();
               calls.push({
                 toolUseId: use.id,
-                name: use.name,
+                name,
                 questionId,
                 ...(outcome.kind === "coding" && { codingLaunch: outcome.launch }),
               });
@@ -9200,13 +9205,13 @@ async function executeRunInner(
               });
             } else if (!outcome.output.isError && waitOf(outcome.output.data)) {
               const wait = waitOf(outcome.output.data) as { id: string };
-              calls.push({ toolUseId: use.id, name: use.name, waitId: wait.id });
+              calls.push({ toolUseId: use.id, name, waitId: wait.id });
               waits.push(wait.id);
             } else {
               const { content, isError, images } = outcome.output;
               calls.push({
                 toolUseId: use.id,
-                name: use.name,
+                name,
                 result: {
                   content: cutShort && isError ? `${cutShortBy(signal.reason)}\n${content}` : content,
                   isError: isError === true,

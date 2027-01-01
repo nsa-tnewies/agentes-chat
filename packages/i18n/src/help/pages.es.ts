@@ -1117,7 +1117,6 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Configuración\u00a0›\u00a0Notificaciones**: Lo que te llega como aviso aquí. La bandeja de entrada guarda todo.",
               "**Configuración\u00a0›\u00a0Apps de agentes.chat**: El mismo workspace en la computadora y en el teléfono, con tu cuenta.",
               "**Configuración\u00a0›\u00a0General**: Nombre, zona horaria y lo que todos los agentes saben del espacio de trabajo.",
-              "**Configuración\u00a0›\u00a0Mano derecha**: El asistente que arma el equipo con cada persona, en su DM.",
               "**Configuración\u00a0›\u00a0Miembros**: Quién está en el espacio de trabajo.",
               "**Configuración\u00a0›\u00a0Invitaciones**: Quién puede entrar y qué recibe.",
               "**Configuración\u00a0›\u00a0Roles**: Cada rol suma permisos, canales y agentes.",
@@ -1191,8 +1190,22 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Eliminar un espacio de trabajo",
         blocks: [
           "Solo un propietario puede eliminar un espacio de trabajo: **Configuración\u00a0›\u00a0General**, en **Reiniciar o eliminar**. Pide el nombre del espacio de trabajo y una prueba de que eres tú, como un código enviado a tu correo.",
-          "Desde ese momento todos solo pueden leerlo, y sus agentes y rutinas se detienen. 7 días después se elimina para siempre: sus conversaciones, archivos, agentes y la memoria de ellos, con sus apps y buzones desconectados. Los archivos en tu propio almacenamiento se quedan ahí. Si tiene un plan de agentes.chat, el plan deja de renovarse y no se reembolsa nada.",
+          "Desde ese momento todos solo pueden leerlo, y sus agentes y rutinas se detienen. 7 días después se elimina para siempre: sus conversaciones, archivos, agentes y la memoria de ellos, con sus apps y buzones desconectados. Los archivos en tu propio almacenamiento se quedan ahí. Si tiene un plan de agentes.chat, eliminarlo no cancela el plan: se queda con quien lo paga y se renueva hasta que esa persona lo cancele. Solo un plan cuyo último pago no se concretó termina con el espacio de trabajo. No se reembolsa nada.",
           "Hasta ese día, cualquier propietario puede recuperarlo con **Restaurar espacio de trabajo**, en la parte de arriba de la app. Después no se puede deshacer. Para conservar sus agentes, [exporta el espacio de trabajo](/help/import#export) antes. La exportación no tiene conversaciones, ni páginas o archivos que solo ven algunas personas.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Usar o cancelar un plan de agentes.chat",
+        blocks: [
+          {
+            list: [
+              "**Usar un plan que ya pagaste**: si se eliminó un espacio de trabajo tuyo que tenía plan, crea otro o abre uno que administres y que no tenga plan. Donde pide un plan, en la web, aparece lo que ya pagaste: elige **Usar aquí**. En ese momento no se cobra nada, y el plan conserva su fecha pagada y su renovación.",
+              "**Cancelar un plan**: quien lo paga abre la página de facturación en **Configuración\u00a0›\u00a0Plan y facturación** y cancela allí. El plan funciona hasta el final del periodo ya pagado.",
+              "**Ver tus pagos, o cancelar sin ningún espacio de trabajo**: abre https://billing.agentes.chat/refund, escribe el correo con el que pagaste y el código que se envía a él. La página muestra tus planes, también el de un espacio de trabajo eliminado, con **Cancelar la renovación** en cada uno que se renueva, y tus compras de los últimos 60 días.",
+              "**Reembolsos**: las compras son definitivas, salvo donde la ley del país en que vives da a los consumidores el derecho a desistir. La misma página dice de qué compra puedes desistir, hasta cuándo y qué cambia eso en tu plan.",
+            ],
+          },
         ],
       },
       {

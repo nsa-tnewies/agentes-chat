@@ -194,6 +194,7 @@ import type {
   DatabaseConnection,
   DatabaseConnectionInput,
   DatabaseTable,
+  DeleteWorkspaceInput,
   DeletionProofInput,
   DesktopPictureView,
   DesktopRelease,
@@ -376,6 +377,7 @@ import type {
   RightHandApprovals,
   RightHandApprovalsInput,
   RightHandPlace,
+  RightHandToolServers,
   Role,
   RoleInput,
   RoleMailLoss,
@@ -879,7 +881,7 @@ export interface ApiClient {
      * Owners: closes the workspace for everyone now and deletes it for good 7 days later (`dueAt`); already being
      * deleted, its date. Proof as `account.delete`'s; 429 after 3 deletions of it in a day.
      */
-    deleteWorkspace(orgId: string, input?: DeletionProofInput): Promise<{ dueAt: string }>;
+    deleteWorkspace(orgId: string, input?: DeleteWorkspaceInput): Promise<{ dueAt: string }>;
     /** Owners, before its date: it opens again. `org.not_restorable` (409) once the date passed. */
     restore(orgId: string): Promise<void>;
     /** Owners: emails me the code that resetting this workspace takes (a deletion's code doesn't). */
@@ -1482,6 +1484,8 @@ export interface ApiClient {
         codingRefs?: { handle: string; connectionId: string; sessionId: string }[];
         /** An app or an agent worded `body`, even in part, and I sent it with a button (`UNTYPED`). */
         untyped?: true;
+        /** Said in my car, where a voice reads the reply to me (ADR 0354): stored as `meta.aloud`. */
+        aloud?: true;
       },
     ): Promise<Message>;
     /** Changes the words of a message I wrote. 409 `message.not_editable`: a voice message, a card's answer… */
@@ -1698,6 +1702,9 @@ export interface ApiClient {
     setTarget(orgId: string, agentId: string, machineId: string | null): Promise<ComputerTarget>;
     /** Adding takes whoever connected the agent's computer; removing, anyone who manages the agent. */
     setOwnMcp(orgId: string, agentId: string, change: AgentOwnMcpChange | boolean): Promise<AgentOwnMcp>;
+    /** The tool servers of the viewer's own right hand, where it thinks for them; null where it can have none. */
+    rightHandServers(orgId: string): Promise<RightHandToolServers | null>;
+    setRightHandServer(orgId: string, server: string, on: boolean): Promise<RightHandToolServers>;
   };
   /** Bring your own devices: computers people connect and the phones they reach, as agents' targets. */
   devices: {
@@ -2883,6 +2890,11 @@ export interface ApiClient {
     unreadTasks?(orgId: string): Promise<UnreadTask[]>;
     /** The live files whose conversation has a reply I haven't read, with the ones that mention me (ADR 0199). */
     unreadFiles?(orgId: string): Promise<UnreadFile[]>;
+  };
+  /** My car (ADR 0354), of a server that knows of it. */
+  car?: {
+    /** I heard this notice there, up to that message: it is read that far, and what came after it is pushed now. */
+    heard(orgId: string, notificationId: string, messageId: string): Promise<void>;
   };
   /** Where I was, on any device (`GET …/recents`): "Continuar de onde parou" and ⌘K's first rows. */
   recents?: {

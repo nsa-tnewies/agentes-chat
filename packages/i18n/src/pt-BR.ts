@@ -3678,6 +3678,17 @@ export const ptBR = {
       groupWorkspace: "Para todo o workspace",
       groupAdmins: "só admins",
     },
+    servers: {
+      hint: "Sua conversa com o {{name}} usa os servidores de ferramentas dos agentes que respondem a você, com as mesmas chaves e os mesmos limites. Desligue um só para você, ou ligue um do seu próprio computador.",
+      hint_female:
+        "Sua conversa com a {{name}} usa os servidores de ferramentas dos agentes que respondem a você, com as mesmas chaves e os mesmos limites. Desligue um só para você, ou ligue um do seu próprio computador.",
+      from: "De {{agent}}",
+      own: "No seu computador",
+      waits: {
+        room: "Não começa agora: os outros já enchem a conversa. Desligue alguns para abrir espaço.",
+        key: "Não começa: a chave de que precisa não está liberada para você. Peça a quem cuida do Cofre.",
+      },
+    },
     /** Its "Computador" row: the computer is the viewer's own seat (ADR 0175). */
     computerYours: "Seu espaço próprio no computador do workspace. Só você pode ver ou controlar.",
     sharedName: "{{name}} (compartilhado)",
@@ -4856,8 +4867,6 @@ export const ptBR = {
       allowlist: "Quem enviou está fora da lista de remetentes permitidos, então {{name}} não leu.",
       unsafe: "Isto parece perigoso, então {{name}} não leu.",
       person: "Alguém daqui moveu os e-mails deste remetente para o spam, então {{name}} não lê.",
-      show: "Mostrar texto",
-      not: "Não é spam, deixar {{name}} ler",
       notSpam: "Não é spam",
       textLabel: "O que o e-mail diz",
       noText: "Não tem texto.",
@@ -6381,11 +6390,12 @@ export const ptBR = {
       title: "Quais agentes podem usar",
       textPersonal: "Eles só usam quando você pede.",
       textTeam: "Eles usam quando alguém que pode ver pede.",
+      rightHand: "{{name}} usa o que você pode usar quando você pede na conversa de vocês, com ou sem escolher aqui.",
       all: "Todos os agentes",
       allDetail: "Também os que forem criados depois",
     },
     summary: {
-      noAgents: "Nenhum agente pode usar ainda.",
+      noAgents: "Nenhum agente escolhido ainda.",
       allAgents: "Qualquer agente",
       inRole: "alguém de {{role}}",
       personal_one: "{{agents}} pode usar, só quando você pedir.",
@@ -7142,6 +7152,19 @@ export const ptBR = {
       hidden: "“{{name}}” saiu do Início",
       organize: "Organizar widgets",
     },
+  },
+  car: {
+    unsaid: {
+      more: "O resto está na conversa.",
+      table: "Tem uma tabela na conversa.",
+      chart: "Tem um gráfico na conversa.",
+      code: "Tem código na conversa.",
+      files_one: "Tem um arquivo na conversa.",
+      files_other: "Tem {{count}} arquivos na conversa.",
+    },
+    sayOptions: "As opções são: {{options}}.",
+    sayReadFirst: "{{name}} precisa de uma aprovação que você tem que ler antes. Ela espera por você na conversa.",
+    sayLater: "{{name}} precisa de outra coisa sua. O pedido espera por você na conversa.",
   },
   /** O widget da tela de início do celular enquanto não mostra um widget do painel: duas linhas curtas sobre um desenho. */
   homeTeam: {
@@ -8377,6 +8400,8 @@ export const ptBR = {
       adminsPersonal: "Só quem cuida daqui muda",
       adminsAndOwner: "Admins e {{name}} mudam",
       adminsAndOwnerPersonal: "{{name}} e quem cuida daqui mudam",
+      rightHand: "Só admins mudam, porque {{name}} segue isso com todo mundo",
+      rightHandPersonal: "Só quem cuida daqui muda, porque {{name}} segue isso com todo mundo",
     },
     readOnly: {
       member: "Você vê como o {{name}} trabalha. Só admins editam.",
@@ -20611,6 +20636,7 @@ export const ptBR = {
         "O braço direito faz parte do workspace e fica fora dos canais. Uma @menção o chama em qualquer um deles.",
       computer: "Cada pessoa escolhe onde o seu braço direito trabalha, em Computador na página dele.",
       name: "O braço direito mantém o nome e o @, para todo mundo o encontrar do mesmo jeito no app e nos chats conectados.",
+      text: "Só admins mudam as instruções do braço direito e as skills do time que ele usa, porque ele segue tudo isso com todo mundo.",
       updateApp: "Este app é antigo demais para aplicar este card. Atualize o app ou faça a mudança nas Configurações.",
       nobodyNew:
         "Todo mundo deste card já está aqui ou já foi convidado. Descarte o card ou reenvie um convite na página Convites.",
@@ -25786,7 +25812,7 @@ export const ptBR = {
       "Quer guardar os agentes? <export>Exporte antes</export>. O arquivo tem agentes, skills, rotinas, páginas da wiki e arquivos compartilhados, sem conversas.",
     bucket: "Os arquivos no seu próprio armazenamento continuam lá.",
     github: "O app do GitHub continua instalado lá. Remova pelo GitHub.",
-    plan: "O plano dele para de renovar. Nada é reembolsado.",
+    plan: "O plano dele continua com quem paga por ele.",
     type: "Digite {{name}} para confirmar",
     submit: "Apagar workspace",
   },
@@ -25896,19 +25922,27 @@ export const ptBR = {
     submit: "Apagar conta",
     deleted: "Sua conta some de vez em {{date}}. Entre antes disso para restaurar.",
   },
-  /**
-   * Moving a plan to another workspace (ADR 0079), offered to its payer where it would be lost: deleting the workspace,
-   * and the line of one being deleted. `{{name}}`: the workspace it goes to.
-   */
   planMove: {
-    /** In the dialog that deletes the workspace. */
-    warning: "Seu plano fica com este workspace e para de renovar. Quer mover para outro seu antes?",
-    /** On the line of a workspace being deleted. */
-    deleting: "Seu plano para de renovar com ele. Você pode mover para outro workspace.",
-    /** Behind the ⓘ beside either line. */
-    how: "O mesmo cartão e o período já pago vão junto. Nada é cobrado de novo e nada é reembolsado.",
+    paid: "Seu plano está pago até {{date}}. Use em outro workspace.",
+    renews: "Ele continua renovando: {{amount}} nessa data.",
+    renewsThen: "Ele continua renovando nessa data.",
+    cancel: "Cancelar a renovação",
+    warning:
+      "Seu plano continua com você e segue renovando, a não ser que você já tenha cancelado ou que o último pagamento tenha falhado. Use em outro workspace.",
+    deleting: "Seu plano continua com você e segue renovando. Use em outro workspace.",
+    late: "O último pagamento do seu plano não passou, então ele termina com este workspace.",
+    how: "Ele pode ir para outro workspace que você administra e que não tenha plano, com o mesmo cartão, o período já pago e a renovação, se ela ainda estiver ativa. Nada é cobrado agora e nada é reembolsado.",
     button: "Mover meu plano para {{name}}",
     moving: "Seu plano está indo para {{name}}. Chega em cerca de um minuto.",
+  },
+  sparePlan: {
+    title: "Seu plano {{name}} está pago até {{date}}",
+    renews: "Nada é cobrado agora. Ele renova nessa data por {{price}}.",
+    renewsThen: "Nada é cobrado agora. Ele renova nessa data.",
+    ends: "Nada é cobrado agora, e ele não renova.",
+    use: "Usar aqui",
+    skip: "Sem um plano, {{agent}} não começa a trabalhar e a primeira entrega fica esperando. Dá para usar o seu depois, no workspace.",
+    on: "O plano {{name}} já está neste workspace. Os agentes começam em instantes.",
   },
   /** The billing service (ADR 0079): this server shows no plan, price or currency, only the way there. */
   billing: {

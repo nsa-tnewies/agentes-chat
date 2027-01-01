@@ -2797,7 +2797,7 @@
       "tooManyPeople": "En fazla 500 kişi seçin.",
       "tooManyAgents": "En fazla 200 ajan seçin.",
       "sentence": {
-        "none": "Henüz hiçbir ajan kullanmıyor.",
+        "none": "Henüz seçilen ajan yok.",
         "personalAll": "Ajanlarınız siz istediğinizde kullanır.",
         "everyAgent": "Tüm ajanlar",
         "personal_one": "{{agents}} siz istediğinizde kullanır.",
@@ -3415,6 +3415,10 @@
       "savedMonday": "{{name}} pazartesi kaydetti",
       "now": "şimdi"
     }
+  },
+  "car": {
+    "unsentTitle": "{{name}} için yanıtınız gönderilmedi",
+    "unsentText": "Sohbeti açıp göndermek için dokunun."
   },
   "phoneCall": {
     "call": "Ara",

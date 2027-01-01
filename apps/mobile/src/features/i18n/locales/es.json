@@ -2923,7 +2923,7 @@
       "tooManyPeople": "Elige como máximo 500 personas.",
       "tooManyAgents": "Elige como máximo 200 agentes.",
       "sentence": {
-        "none": "Ningún agente lo usa todavía.",
+        "none": "Todavía no hay ningún agente elegido.",
         "personalAll": "Tus agentes lo usan cuando se lo pides.",
         "everyAgent": "Todos los agentes",
         "personal_one": "{{agents}} lo usa cuando se lo pides.",
@@ -3559,6 +3559,10 @@
       "savedMonday": "{{name}} lo guardó el lunes",
       "now": "ahora"
     }
+  },
+  "car": {
+    "unsentTitle": "Tu respuesta a {{name}} no ha salido",
+    "unsentText": "Toca para abrir la conversación y enviarla."
   },
   "phoneCall": {
     "call": "Llamar",

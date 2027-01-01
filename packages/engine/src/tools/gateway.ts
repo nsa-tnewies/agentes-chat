@@ -36,6 +36,7 @@ import {
   sqlReadsTarget,
 } from "../approval-rules";
 import { certificatesNamed, certificateTitle } from "../approvals";
+import { openedFor } from "../asked-for";
 import { type AgentOwnerFields, NO_OWNER, OWNER_COLUMNS } from "../audience";
 import {
   fedByRoutine,
@@ -75,6 +76,7 @@ import { sha256 } from "../crypto";
 import { provenReadOnly } from "../databases/guard";
 import { plainLines, stripInvisible } from "../email/inert";
 import { errorNumber, failureWords, isForeignKeyViolation, isUnexpectedError, ToolOffError } from "../errors";
+import { publishMessageChanged, publishMessageCreated } from "../events";
 import { fitModelPictures } from "../file-reader";
 import { CANCEL_FOLLOW_UP_TOOL, FOLLOW_UP_TOOL } from "../follow-through";
 import { apartLinks, cutMarked, cutText, inertJson, inertLinks, pgSafeJson, pgSafeText } from "../format";
@@ -85,6 +87,7 @@ import { MAIL_SCOPES } from "../mail/accounts";
 import { fileIdsOf } from "../mail/files";
 import { senderParts } from "../mail/text";
 import { ownTyped } from "../message-origin";
+import { getMessage, messageView } from "../messages";
 import { missionOfRun } from "../mission-context";
 import { WITHDRAW_REQUEST_TOOL } from "../open-requests";
 import { readsIdOf, recordRead } from "../outbound";
@@ -1310,7 +1313,10 @@ export function createToolGateway(deps: {
     const done = startInFlight(`tool ${tool.name}`, ctx.runId);
     try {
       deps.beforeTool?.(tool, ctx, input);
-      const output = await withOwnReach(() => tool.execute(input, ctx));
+      const opened = await openedFor(tool, input, ctx);
+      const answer = await withOwnReach(() => tool.execute(input, ctx), opened);
+      // Kept with the step: a question that goes on from it needs no name again, and nothing learns from it.
+      const output = opened.length > 0 && !answer.isError ? { ...answer, data: { ...answer.data, opened } } : answer;
       if (!output.isError) deps.afterTool?.(tool, ctx, output);
       if (output.outcome) {
         await recordOutcome(ctx.db, {
@@ -1894,9 +1900,12 @@ export function createToolGateway(deps: {
 
   /**
    * A confidential result's step, written with its thread's mark or not at all (ADR 0190): a step that carried the
-   * mark in a thread that didn't would leave the words readable from outside it.
+   * mark in a thread that didn't would leave the words readable from outside it. An app that has the message that asked
+   * on screen, or in one of its lists, hears of the first mark: beside that page, no other agent is told what it says
+   * (ADR 0341).
    */
   async function markedStep(ctx: ToolContext, connectionId: string | null, data: Record<string, unknown>) {
+    const first = !ctx.confidential;
     await ctx.db.transaction(async (tx) => {
       await markThreadConfidential(tx, {
         orgId: ctx.orgId,
@@ -1909,6 +1918,12 @@ export function createToolGateway(deps: {
     });
     ctx.confidential = true;
     noteConfidentialRun(ctx.runId);
+    const asked = first && deps.pubsub ? await getMessage(ctx.db, ctx.orgId, ctx.threadRootId) : null;
+    if (asked && deps.pubsub) {
+      const change = { changed: true, byWriter: true, activity: false };
+      await publishMessageCreated(deps.pubsub, messageView(asked), change).catch(() => {});
+      await publishMessageChanged(deps.pubsub, { channelId: asked.channelId, threadId: asked.id });
+    }
   }
 
   /**
