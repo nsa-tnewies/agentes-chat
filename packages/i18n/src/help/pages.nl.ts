@@ -484,7 +484,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Eén keer, of altijd",
         blocks: [
           "Goedkeuren geldt voor één precieze actie, met haar waarden. Verandert de agent iets, dan vraagt hij het opnieuw.",
-          "**Altijd goedkeuren** laat de agent dat soort actie vanaf nu doen, met elke waarde, zonder te vragen. Bij het verzoek van een routine doet **Altijd in deze routine** hetzelfde, alleen voor die routine. **Altijd goedkeuren** staat in het menu **⋯** van het verzoek, niet op de kaart zelf. Het wordt alleen aangeboden zolang de agent op het niveau **Alleen wat riskant is** staat, ook voor mergen en deployen, maar nooit voor verzendingen uit een mailbox (daarover beslist de eigenaar), voor verzoeken die de agent zelf aan iemand wilde stellen, of als iets van buiten de run startte, zoals de webhook van een routine. **Altijd in deze routine** wordt niet aangeboden voor mergen, deployen, terugdraaien en dergelijke. Ongedaan maken doe je in **Apps** op de pagina van de agent, of in de instellingen van de routine.",
+          "**Altijd goedkeuren** laat de agent dat soort actie vanaf nu doen, met elke waarde, zonder te vragen. Bij het verzoek van een routine doet **Altijd in deze routine** hetzelfde, alleen voor die routine. **Altijd goedkeuren** staat in het menu **⋯** van het verzoek, niet op de kaart zelf. Het wordt alleen aangeboden zolang de agent op het niveau **Alleen wat riskant is** staat, ook voor mergen en deployen, maar nooit voor verzendingen uit een mailbox (daarover beslist de eigenaar), voor verzoeken die de agent zelf aan iemand wilde stellen, of als iets van buiten de run startte, zoals de webhook van een routine. **Altijd in deze routine** wordt niet aangeboden voor mergen, deployen, terugdraaien en dergelijke. Ongedaan maken doe je in **Apps** op de pagina van de agent, bij **Doet zonder te vragen**, of in de instellingen van de routine.",
         ],
       },
       {
@@ -667,7 +667,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
               "De namen en rollen van je agents, het begin van hun instructies en de tools die ze kunnen gebruiken",
               "De geheugenitems die het vergelijkt",
               "De taak van een agent en het begin van de resultaten van zijn tools",
-              "Het doel van een missie en de opdrachten die een agent ervoor wil uitvoeren",
+              "De opdrachten die een agent wil uitvoeren",
               "De tools die een gekoppelde app aanbiedt",
               "De pagina of het scherm dat een agent gebruikt, schermafbeeldingen inbegrepen",
             ],
@@ -1061,7 +1061,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Postvak IN**: Alles wat op jouw antwoord wacht. Met het filter **Verbeteringen van agents** zie je wat er is veranderd en waarom.",
               "**Start**: Je dag: wat op je wacht en wat je agents nu doen",
               "**Goedkeuringen**: Wat agents je vragen toe te staan",
-              "**Threads**: Gesprekken die aftakken, en missies",
+              "**Threads**: De threads die je volgt of waarin je bent genoemd",
               "**Taken**: Het werk van het team, voor mensen en agents",
               "**Wiki**: Wat het team weet, voor iedereen opgeschreven",
               "**Drive**: Bestanden, rapporten en tabellen",
@@ -1113,7 +1113,6 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Instellingen\u00a0›\u00a0Meldingen**: Wat je hier als melding bereikt. De inbox bewaart alles.",
               "**Instellingen\u00a0›\u00a0Apps van agentes.chat**: Dezelfde workspace op je computer en je telefoon, met je account.",
               "**Instellingen\u00a0›\u00a0Algemeen**: Naam, tijdzone en wat elke agent over de werkruimte weet.",
-              "**Instellingen\u00a0›\u00a0Rechterhand**: De assistent die met ieder het team opbouwt, in hun DM.",
               "**Instellingen\u00a0›\u00a0Leden**: Wie er in de werkruimte zit.",
               "**Instellingen\u00a0›\u00a0Uitnodigingen**: Wie erin kan en wat diegene krijgt.",
               "**Instellingen\u00a0›\u00a0Rollen**: Elke rol voegt rechten, kanalen en agents toe.",
@@ -1176,7 +1175,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
             list: [
               "**Vragen van buiten**: een eenvoudige vraag beantwoordt de agent zelf. Gebruikt een antwoord iets uit de werkruimte, dan leest iemand eerst de hele e-mail, en die wordt alleen verstuurd met de goedkeuring van die persoon. Dat geldt ook voor een agent die op **Nooit vragen** staat. Bij **Altijd vragen** wacht elke e-mail op goedkeuring.",
               "**Een privé-agent** antwoordt mensen van buiten alleen in gesprekken die hij zelf is begonnen. Andere e-mail wacht onbeantwoord onder **E-mail**. Wie over de agent beslist, ziet daarover een regel in de eigen inbox, maar krijgt geen melding op de telefoon.",
-              "**Uitzetten**: via **E-mailinstellingen** op de pagina van de agent, of via **Instellingen\u00a0›\u00a0E-mail van agents** voor meerdere agents tegelijk. Wie schrijft, krijgt dat niet te horen, en wat binnenkomt terwijl de e-mail uitstaat, wordt niet bewaard. Wil je de e-mail blijven lezen zonder dat de agent mensen van buiten antwoordt, laat de e-mail dan aanstaan en wijzig **Wie ernaar kan mailen**.",
+              "**Uitzetten**: via **E-mailinstellingen** op de pagina van de agent, of via **Instellingen\u00a0›\u00a0E-mail van agents** voor meerdere agents tegelijk. E-mail die wordt verstuurd terwijl dit uitstaat, wordt geweigerd, en wie schreef, hoort van de eigen e-maildienst dat die niet is bezorgd. Wil je de e-mail blijven lezen zonder dat de agent mensen van buiten antwoordt, laat de e-mail dan aanstaan en wijzig **Wie ernaar kan mailen**.",
               "**Het adres blijft hetzelfde** als de agent of de werkruimte een nieuwe naam krijgt. Alleen met je eigen domein krijgen de agents nieuwe adressen (**Instellingen\u00a0›\u00a0E-mail van agents**, voor beheerders), en de oude blijven e-mail ontvangen.",
             ],
           },
@@ -1187,8 +1186,22 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Een werkruimte verwijderen",
         blocks: [
           "Alleen een eigenaar kan een werkruimte verwijderen: **Instellingen\u00a0›\u00a0Algemeen**, onder **Resetten of verwijderen**. Je geeft de naam van de werkruimte op en bewijst dat jij het bent, bijvoorbeeld met een code die naar je e-mail wordt gestuurd.",
-          "Vanaf dat moment kan iedereen hem alleen nog lezen, en stoppen de agents en routines. 7 dagen later wordt hij definitief verwijderd: de gesprekken, bestanden, agents en hun geheugen, en de apps en mailboxen worden ontkoppeld. Bestanden in je eigen opslag blijven daar. Heeft hij een agentes.chat-abonnement, dan wordt dat niet meer verlengd en wordt er niets terugbetaald.",
+          "Vanaf dat moment kan iedereen hem alleen nog lezen, en stoppen de agents en routines. 7 dagen later wordt hij definitief verwijderd: de gesprekken, bestanden, agents en hun geheugen, en de apps en mailboxen worden ontkoppeld. Bestanden in je eigen opslag blijven daar. Heeft hij een agentes.chat-abonnement, dan zegt verwijderen dat niet op: het blijft bij wie ervoor betaalt en wordt verlengd tot die persoon het opzegt. Alleen een abonnement waarvan de laatste betaling niet is gelukt, stopt samen met de werkruimte. Er wordt niets terugbetaald.",
           "Tot die dag kan elke eigenaar hem terughalen met **Werkruimte herstellen**, bovenaan in de app. Daarna is het niet meer ongedaan te maken. Wil je de agents houden, [exporteer de werkruimte](/help/import#export) dan eerst. De export bevat geen gesprekken, en geen pagina's of bestanden die maar sommige mensen zien.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Een agentes.chat-abonnement gebruiken of opzeggen",
+        blocks: [
+          {
+            list: [
+              "**Een al betaald abonnement gebruiken**: is een werkruimte van je met een abonnement verwijderd, maak dan een andere, of open er een die je beheert en die geen abonnement heeft. Waar op het web om een abonnement wordt gevraagd, staat wat je al hebt betaald: kies **Hier gebruiken**. Er wordt op dat moment niets in rekening gebracht, en het abonnement houdt zijn betaalde datum en zijn verlenging.",
+              "**Een abonnement opzeggen**: wie ervoor betaalt opent de factureringspagina via **Instellingen\u00a0›\u00a0Abonnement en facturatie** en zegt daar op. Het abonnement werkt tot het einde van de betaalde periode.",
+              "**Je betalingen bekijken, of opzeggen zonder werkruimte**: open https://billing.agentes.chat/refund, typ het e-mailadres waarmee je hebt betaald en de code die daarheen wordt gestuurd. De pagina toont je abonnementen, ook dat van een verwijderde werkruimte, met **Verlenging opzeggen** bij elk abonnement dat wordt verlengd, en je aankopen van de afgelopen 60 dagen.",
+              "**Terugbetalingen**: aankopen zijn definitief, behalve waar de wet van het land waar je woont consumenten een herroepingsrecht geeft. Dezelfde pagina zegt welke aankoop je kunt herroepen, tot wanneer, en wat dat voor je abonnement betekent.",
+            ],
+          },
         ],
       },
       {

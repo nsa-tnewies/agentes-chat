@@ -23,7 +23,8 @@ import { plainLines } from "@agenteschat/ui/markdown";
 import { linkRunActions, publishMessageActions } from "./agent-actions";
 import { notifiedIds } from "./approvals";
 import { type AuthorityRun, runAuthority, samePrincipal, sentViaApp } from "./authority";
-import { callOfRun } from "./calls/tools";
+import { askingCallOf, callOfRun } from "./calls/waiting";
+import { openedCard } from "./coding/place";
 import { confidentialThreadSql, threadIsConfidential } from "./confidential";
 import { answersHandOffs, consultationOrigin, settleHandedWorkTrace } from "./consultations";
 import { getChannelCached } from "./context";
@@ -56,6 +57,7 @@ import { ago, stepLine } from "./talker-snapshot";
 import { channelReaderSql } from "./task-access";
 import { nameWork } from "./thread-assess";
 import { maskCredentials } from "./tool-detail";
+import { quotedLabel, quotedUntrusted } from "./untrusted";
 import { currentWaits, type WaitKind } from "./waits";
 import { recordReportedAsks, reportedAsks, type WorkEndAsks } from "./work-report";
 
@@ -732,6 +734,8 @@ export async function workEligible(db: Executor, run: RunLike): Promise<boolean>
   if (run.workId || isTerminal(run.status)) return false;
   // Asked out loud in a call: people wait to hear it there, and its move would post lines in the call's chat.
   if (await movableRun(db, run)) return (await callOfRun(db, run)) === null;
+  // Another agent's, that the call waits to hear: in the background it could say no line there.
+  if (await askingCallOf(db, run)) return false;
   return Boolean(await handedHome(db, run));
 }
 
@@ -765,6 +769,16 @@ export async function handedHome(db: Executor, run: RunLike) {
   if (surfaceOn() && (await surfaceConversationNow(db, run.orgId, origin.channelId))) return null;
   const authority = await runAuthority(db, run);
   return authority.kind === "person" ? { ...origin, personId: authority.personId, consultationId: started.id } : null;
+}
+
+/** The conversation a run's last words are posted in as its report on handed work (`handOverWork`). Null: it has none. */
+export async function reportHome(db: Executor, run: Pick<AgentRun, "id" | "orgId">): Promise<string | null> {
+  const [work] = await db
+    .select({ channelId: agentWorks.channelId })
+    .from(agentRuns)
+    .innerJoin(agentWorks, and(eq(agentWorks.id, agentRuns.workId), eq(agentWorks.how, "handed")))
+    .where(and(eq(agentRuns.orgId, run.orgId), eq(agentRuns.id, run.id)));
+  return work?.channelId ?? null;
 }
 
 /** Whether a run's work may leave where it answers now (`moveRun`, `moveToBackground`). */
@@ -1506,6 +1520,8 @@ export async function endWork(
       });
       resultId = end.id;
     }
+    // It said all it had to as it opened a coding session there: that card is where the work goes on (ADR 0320).
+    if (!resultId && status === "done" && work.how === "handed") resultId = (await openedCard(tx, run))?.id ?? null;
     // Its request was deleted and it ended without a word: a line saying it ended would answer what nobody asks.
     if (!resultId && !(status === "done" && (await askTakenBack(tx, run)))) {
       const detail = status === "failed" ? runErrorDetail(run.error) : null;
@@ -2163,7 +2179,7 @@ export async function workBrief(
     list.map(async (w, i) => {
       const minutes = Math.max(0, Math.round((now.getTime() - w.startedAt.getTime()) / 60_000));
       const plan = w.plan.length
-        ? ` Plan: ${w.plan.map((p) => `[${p.state === "done" ? "x" : p.state === "doing" ? "~" : " "}] ${p.text}`).join("; ")}.`
+        ? ` Plan: ${w.plan.map((p) => `[${p.state === "done" ? "x" : p.state === "doing" ? "~" : " "}] ${quotedLabel(p.text)}`).join("; ")}.`
         : "";
       const [updates, steps] = await Promise.all([
         flatWork(w)
@@ -2202,7 +2218,7 @@ export async function workBrief(
       const told = updates.length
         ? ` Updates so far: ${updates
             .reverse()
-            .map((u) => `"${cutText(u.body, 300)}"`)
+            .map((u) => quotedUntrusted(u.body, 300))
             .join("; ")}.`
         : "";
       const lately = steps.reverse().flatMap((st) => {
@@ -2212,7 +2228,7 @@ export async function workBrief(
       const doing = lately.length ? ` Latest steps: ${lately.join("; ")}.` : "";
       const where = !here || here.has(w.id) ? "" : `, ${await workPlace(db, w, run)}`;
       const state = w.status === "queued" ? "waiting in line" : (pauses[i]?.words ?? `${minutes} min in`);
-      return `- work_id ${w.id}: ${w.title ? `"${w.title}"` : "(untitled)"} (${state}${where}).${plan}${told}${doing}`;
+      return `- work_id ${w.id}: ${w.title ? quotedLabel(w.title) : "(untitled)"} (${state}${where}).${plan}${told}${doing}`;
     }),
   );
   const paused = pauses.filter((p) => p !== null);

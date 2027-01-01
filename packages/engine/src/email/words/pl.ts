@@ -100,6 +100,24 @@ export const words: EmailWords = {
     button: "Wyślij nowe zaproszenie",
     why: (org) =>
       `Otrzymujesz tę wiadomość, ponieważ to zaproszenie pochodzi od ciebie albo zarządzasz członkami przestrzeni roboczej ${org}.`,
+    full: {
+      seats: {
+        headline: "Ktoś czeka na miejsce",
+        body: (email) => [
+          "Z adresu ",
+          { b: email },
+          " otwarto zaproszenie do twojej przestrzeni roboczej, ale nie ma już wolnych miejsc.",
+        ],
+        next: "Osoba, która zarządza przestrzenią roboczą, może dodać miejsce, a wtedy ten sam link zadziała.",
+      },
+      link: {
+        headline: "Link z zaproszeniem osiągnął limit",
+        body: () =>
+          "Ktoś otworzył link z zaproszeniem do twojej przestrzeni roboczej, ale wpuścił on już wszystkie dozwolone osoby.",
+        next: "Zwiększ limit, a ten sam link znów zadziała.",
+      },
+      button: "Otwórz zaproszenia",
+    },
     personal: {
       body: (email) =>
         email
@@ -400,6 +418,80 @@ export const words: EmailWords = {
       "Działa przez 10 minut. Jeśli to nie Ty, nikomu go nie podawaj i daj znać osobom, które prowadzą ten serwer.",
     why: "Dostajesz tę wiadomość, bo ktoś poprosił o kod do logowania na Twoje konto agentes.chat.",
   },
+  twoStep: {
+    preheader: "Jeśli to nie ty, sprawdź teraz swoje konto.",
+    on: {
+      subject: "Logowanie dwuetapowe jest włączone",
+      body: (email) => ["Konto ", { b: email }, " prosi teraz przy logowaniu o kod z aplikacji uwierzytelniającej."],
+    },
+    off: {
+      subject: "Logowanie dwuetapowe jest wyłączone",
+      body: (email) => ["Konto ", { b: email }, " nie prosi już przy logowaniu o drugi kod."],
+    },
+    codes: {
+      subject: "Masz nowe kody odzyskiwania",
+      body: (email) => ["Utworzono nowe kody odzyskiwania dla konta ", { b: email }, ". Stare już nie działają."],
+    },
+    recovery: {
+      subject: "Użyto kodu odzyskiwania do logowania",
+      body: (email, left) => [
+        "Ktoś zalogował się na konto ",
+        { b: email },
+        ` kodem odzyskiwania. Pozostałe kody: ${left}.`,
+      ],
+    },
+    ending: {
+      subject: "Logowanie dwuetapowe zostanie wyłączone",
+      body: (email, day) => [
+        "Ktoś, kto może otworzyć tę skrzynkę, zgłosił utratę aplikacji uwierzytelniającej i kodów odzyskiwania konta ",
+        { b: email },
+        ". Logowanie dwuetapowe wyłączy się ",
+        { nobr: `${day}.` },
+      ],
+      keep: "To nie ty albo aplikacja się znalazła? Otwórz Twoje konto przed tym dniem i naciśnij Zostaw włączone. Jeśli to nie ty, zmień też hasło.",
+    },
+    locked: {
+      subject: "Błędne kody zablokowały twój drugi krok",
+      body: (email) => [
+        "Ktoś przeszedł pierwszy krok logowania na konto ",
+        { b: email },
+        " i wpisał 10 błędnych kodów. Nie udało mu się wejść. Przez 15 minut nie działa żaden kod, nawet poprawny.",
+      ],
+      notYou:
+        "To nie ty? Ktoś może znać twoje hasło. Ustaw nowe: jeśli nie masz otwartej sesji, naciśnij Nie pamiętam hasła na stronie logowania.",
+      why: "Otrzymujesz tę wiadomość z powodu błędnych kodów w drugim kroku logowania na twoje konto agentes.chat.",
+    },
+    provider: {
+      subject: (provider) => `Na Twoje konto można teraz zalogować się przez ${provider}`,
+      body: (email, provider) => [
+        "Na konto ",
+        { b: email },
+        ` można teraz zalogować się przez ${provider}, które ma własny drugi krok. To logowanie nie pyta o kod z Twojej aplikacji.`,
+      ],
+      notYou: (provider) => `To nie ty? Odłącz ${provider} w sekcji Twoje konto i zmień hasło.`,
+    },
+    code: {
+      subject: (code) => `${code} to twój kod do wyłączenia logowania dwuetapowego`,
+      preheader: "Wpisz go na stronie logowania. Działa przez 10 minut.",
+      headline: "Nie masz aplikacji ani kodów odzyskiwania?",
+      body: (email) => [
+        "Wpisz ten kod na stronie logowania, aby wyłączyć logowanie dwuetapowe na koncie ",
+        { b: email },
+        ". Wyłączy się 7 dni później.",
+      ],
+      why: "Otrzymujesz tę wiadomość, bo ktoś przy logowaniu na twoje konto agentes.chat zgłosił utratę aplikacji uwierzytelniającej.",
+    },
+    codeOn: {
+      subject: (code) => `${code} to twój kod do skonfigurowania logowania dwuetapowego`,
+      preheader: "Wpisz go w agentes.chat. Działa przez 10 minut.",
+      headline: "Skonfiguruj logowanie dwuetapowe",
+      body: (email) => ["Wpisz ten kod, aby skonfigurować logowanie dwuetapowe na koncie ", { b: email }, "."],
+      why: "Otrzymujesz tę wiadomość, bo z twojego konta poproszono o skonfigurowanie logowania dwuetapowego w agentes.chat.",
+    },
+    notYou: "To nie ty? Zmień hasło i sprawdź logowanie dwuetapowe w sekcji Twoje konto.",
+    button: "Otwórz Twoje konto",
+    why: "Otrzymujesz tę wiadomość, bo na twoim koncie agentes.chat zmieniło się logowanie dwuetapowe.",
+  },
   emailChange: {
     code: {
       subject: (code) => `${code} to twój kod do zmiany adresu e-mail`,
@@ -442,6 +534,11 @@ export const words: EmailWords = {
       " usuwa przestrzeń roboczą ",
       { b: org },
       `. Jest już tylko do odczytu i zniknie na dobre ${day} o ${time}.`,
+    ],
+    plan: (url) => [
+      "Plan, za który płacisz, pozostaje Twój i nadal się odnawia, chyba że został już anulowany lub ostatnia płatność się nie powiodła. Użyj go w innej przestrzeni roboczej albo anuluj odnawianie na stronie ",
+      { a: "Twoje płatności", url },
+      ".",
     ],
     button: "Przywróć przestrzeń roboczą",
     member: "Jeśli to pomyłka, poproś właściciela o jej przywrócenie.",
@@ -706,6 +803,20 @@ export const words: EmailWords = {
         },
       },
     },
+  },
+  /** A sign-in from a browser or app new to the account (ADR 0353). */
+  newSignIn: {
+    subject: "Nowe logowanie na Twoje konto agentes.chat",
+    preheader: "Z przeglądarki lub aplikacji, której to konto jeszcze nie używało.",
+    headline: "Nowe logowanie na Twoje konto",
+    body: "Na Twoje konto zalogowano się z przeglądarki lub aplikacji, której jeszcze nie używało.",
+    facts: { when: "Kiedy", using: "Czym", place: "Skąd" },
+    notYou:
+      "To nie Ty? Wyloguj swoje inne urządzenia, a potem ustaw nowe hasło. Jedno i drugie znajdziesz pod tym przyciskiem.",
+    button: "Zobacz ostatnie logowania",
+    why: "Dostajesz tę wiadomość, bo na Twoje konto agentes.chat zalogowano się z nowej przeglądarki lub aplikacji.",
+    phoneApp: "Aplikacja mobilna",
+    desktopApp: "Aplikacja na komputer",
   },
   githubLinked: {
     subject: "Do twojego konta agentes.chat połączono konto GitHub",

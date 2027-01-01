@@ -8,6 +8,7 @@ import {
   type OrgSummary,
   useAiStatus,
   useAuthConfig,
+  useBillingAnswer,
   useFirstAgents,
   useFirstDeliveryRow,
   useJevKey,
@@ -15,7 +16,7 @@ import {
   useStartFirstAgent,
   type WorkspaceMode,
 } from "@agenteschat/client";
-import { billingHoldOf, planChoiceOf, planDiscountOf } from "@agenteschat/client/lib/billing";
+import { billingHoldOf, planChoiceOf, planDiscountOf, standingActive } from "@agenteschat/client/lib/billing";
 import { accountOutOfReach } from "@agenteschat/client/lib/deletion";
 import { errorCode, errorText } from "@agenteschat/client/lib/errors";
 import {
@@ -68,10 +69,12 @@ import { BillingLinkButton } from "@/components/BillingLinkButton";
 import { DeleteAccountDialog } from "@/components/DeleteAccount";
 import { DeleteWorkspaceDialog } from "@/components/DeleteWorkspace";
 import { useDesktopLocale, useDesktopOrgs } from "@/components/DesktopMenus";
+import { useLiftingOf } from "@/components/HoldPlanButton";
 import { ErrorState } from "@/components/Loading";
 import { OrgProvider } from "@/components/org-context";
 import { ImageCropDialog, OrgMark } from "@/components/ProfilePhoto";
 import { BootSplash } from "@/components/Sky";
+import { UNSEEN } from "@/components/Standing";
 import { ZonePicker } from "@/components/ZoneSelect";
 import { useSignOut } from "@/hooks/useSignOut";
 import { analytics } from "@/lib/analytics";
@@ -81,7 +84,7 @@ import { sendNewLink } from "@/lib/email-confirmation";
 import { lookOf } from "@/lib/look";
 import { useOpenParam } from "@/lib/open-param";
 import { usePaidPlan, usePaidReturn } from "@/lib/paid-return";
-import { useBillingAnswer, usePlanOffer } from "@/lib/plan-offer";
+import { usePlanOffer, useSparePlan } from "@/lib/plan-offer";
 import { returnPlace } from "@/lib/return-to";
 import { STORAGE_KEYS, sessionStore, storage } from "@/lib/storage";
 import { useToast } from "@/lib/toast";
@@ -224,7 +227,9 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
   const held = billingHoldOf(mine?.standing) === "payment";
   // Back from paying, until the billing service lifts the hold: `/me` again meanwhile, as the hold's banner does.
   const paid = usePaidReturn(orgId ?? "", held);
-  useQuery({ ...meQuery(api), enabled: paid, refetchInterval: PAID_POLL_MS });
+  const spare = useSparePlan(orgId, i18n.language, can(mine, "manage_billing"));
+  const starting = held ? spare.starting : null;
+  useQuery({ ...meQuery(api), enabled: paid || starting !== null, refetchInterval: PAID_POLL_MS });
   // The workspace's own mode once `/me` lists it; before, "For me" picked.
   const personalNow = mine ? isPersonal(mine) : personal;
 
@@ -269,12 +274,9 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
     planLater,
   });
   const loaded =
-    orgId === null ||
-    (settings.data !== undefined &&
-      agents.data !== undefined &&
-      delivery.data !== undefined &&
-      mine !== undefined &&
-      (authConfig !== undefined || config.isError));
+    (authConfig !== undefined || config.isError) &&
+    (orgId === null ||
+      (settings.data !== undefined && agents.data !== undefined && delivery.data !== undefined && mine !== undefined));
   // Everything else answered, the AI decides between its step and the photo: while that read is on its way, the step on
   // screen stays, never a splash between it and the next one.
   const deciding = lodi !== undefined && thinks === undefined && !status.isError && rail.at !== "area";
@@ -302,7 +304,7 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
     loaded &&
     !(deciding && frozen === null) &&
     // The price opens as it stays: never the plan's own, struck a moment later.
-    !(step === "plan" && (plans.loading || cut.loading)) &&
+    !(step === "plan" && (plans.loading || spare.loading)) &&
     !(step === "agent" && firstAgents.isLoading);
   const name = mine?.name ?? "";
   const zoneNow = zone ?? settings.data?.timezone ?? browserTimezone() ?? "UTC";
@@ -682,7 +684,8 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
         {unpaidElsewhere && (
           <UnpaidNote
             orgId={unpaidElsewhere}
-            name={me.data?.organizations.find((o) => o.id === unpaidElsewhere)?.name}
+            org={me.data?.organizations.find((o) => o.id === unpaidElsewhere)}
+            readSince={me.dataUpdatedAt > save.submittedAt}
             billing={Boolean(authConfig?.billingUrl)}
           />
         )}
@@ -860,6 +863,16 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
                     { value: "team", title: t("onboarding.purpose.team"), text: t("onboarding.purpose.teamLine") },
                   ]}
                 />
+                {/* What it costs, before any other step. While the price is on its way the same sentence keeps the room, unseen,
+                  with a stand-in figure: the one with no figure is longer, and Continue would jump up. No price
+                  for whoever may not make a workspace: there is nothing they can buy. */}
+                {authConfig?.billingUrl && !inviteOnly && (
+                  <p className="onbx__lead" data-pending={plans.loading ? "" : undefined}>
+                    {plans.loading || offer?.price
+                      ? t("onboarding.purpose.cost", { price: offer?.price ?? "$00" })
+                      : t("onboarding.purpose.costAny")}
+                  </p>
+                )}
                 {/* Product analytics is on from here: said once, with the way to turn it off. */}
                 <UsageNote />
                 {notes}
@@ -958,8 +971,12 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
             area={area === "custom" ? null : area}
             offer={offer}
             discount={planDiscountOf(cut.answer, offer?.key)}
+            spare={paid ? null : spare.plan}
             personal={personalNow}
-            confirming={paid}
+            confirming={
+              paid ? t("standing.billing.paid") : starting ? t("sparePlan.on", { name: starting }) : undefined
+            }
+            used={!paid && starting !== null}
             skipping={open.isPending}
             // "Not now", once its question is answered: the photo, then the workspace, the plan waiting there.
             onSkip={() => {
@@ -1232,16 +1249,31 @@ function StepHost({
 
 /**
  * Owning a workspace that waits for its first plan: said in place, with the way into that workspace (someone who came
- * back to this page after making it was looking for it, not for another) and the way to its plan.
+ * back to this page after making it was looking for it, not for another) and the way to its plan. With that plan there,
+ * its hold still lifting or gone, that it has one. `readSince`: `org` was read after the refusal, which an older read
+ * with no hold doesn't undo.
  */
-function UnpaidNote({ orgId, name, billing }: { orgId: string; name: string | undefined; billing: boolean }) {
+function UnpaidNote({
+  orgId,
+  org,
+  readSince,
+  billing,
+}: {
+  orgId: string;
+  org: OrgSummary | undefined;
+  readSince: boolean;
+  billing: boolean;
+}) {
   const { t } = useTranslation();
+  const { words, loading } = useLiftingOf(org);
+  const planned = words !== null || (readSince && org !== undefined && standingActive(org.standing));
+  const name = org?.name;
   const navigate = useNavigate();
   return (
     <>
       <p className="onb__status ac-iconline" role="alert">
         <Icon name="pause" size={14} />
-        <span>{t("standing.createUnpaid")}</span>
+        <span>{planned ? t("surface.view.plan.has", { org: name }) : t("standing.createUnpaid")}</span>
       </p>
       {(name || billing) && (
         <div className="row">
@@ -1250,8 +1282,8 @@ function UnpaidNote({ orgId, name, billing }: { orgId: string; name: string | un
               {t("standing.createUnpaidOpen", { name })}
             </Button>
           )}
-          {billing && (
-            <BillingLinkButton orgId={orgId} from="new_workspace" icon="external">
+          {billing && !planned && (
+            <BillingLinkButton orgId={orgId} from="new_workspace" icon="external" {...(loading && UNSEEN)}>
               {t("standing.billing.cta.payment")}
             </BillingLinkButton>
           )}

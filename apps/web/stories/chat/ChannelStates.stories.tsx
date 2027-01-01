@@ -1,7 +1,9 @@
 import type { Message } from "@agenteschat/client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, ORG_ID, screen } from "../app";
+import type { FakeState } from "../../test/fake-api";
+import { notification } from "../../test/fakes/notifications";
+import { ADA_ID, ATLAS_ID, ENG_ID, GENERAL_ID, NOW, ORG_ID, screen } from "../app";
 import { onPage } from "../plays";
 import { said } from "./said";
 import { listStill } from "./still";
@@ -19,6 +21,7 @@ const meta = {
         "components/MessageMore.tsx",
         "components/ConversationMenu.tsx",
         "components/TalkAsks.tsx",
+        "components/WaitingLine.tsx",
       ],
     },
   },
@@ -55,6 +58,26 @@ const questionCard = (over: Record<string, unknown>): Message =>
     meta: { question: question(over) },
   } as never);
 
+/** Two cards Ada offered further up than the loaded messages: the line over the box names each, and × puts it away. */
+const offered = (why: string, app: string) => (s: FakeState) => {
+  const card = (id: string, minutes: number, source: object, text: string) =>
+    notification({
+      id,
+      kind: "change_request",
+      waiting: true,
+      actors: [{ type: "agent", id: ADA_ID }],
+      source: { channelId: ENG_ID, messageId: `msg-${id}`, agentId: ADA_ID, ...source },
+      latest: { text },
+      createdAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(),
+      updatedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString(),
+    });
+  s.notifications = [
+    card("n-change", 300, { action: "create_role" }, why),
+    card("n-app", 200, { action: "connect_app", label: app }, "To read the issues each release closes"),
+  ];
+  return s;
+};
+
 /** A channel nobody has written in. */
 export const Empty: StoryObj = screen(`/org/${ORG_ID}/c/${GENERAL_ID}`);
 
@@ -70,6 +93,27 @@ export const OpenQuestion: StoryObj = screen(ENG, {
     await expect(await page().findByRole("group", { name: "Question from Ada" }, { timeout: 5000 })).toBeVisible();
   },
 });
+
+export const OffersFurtherUp: StoryObj = screen(ENG, {
+  state: offered("A role for whoever answers customers", "Linear"),
+  play: async () => {
+    await expect(await page().findByRole("button", { name: "Dismiss" }, { timeout: 5000 })).toBeVisible();
+  },
+});
+
+/** The next of the two, with names and words that leave the line no room. */
+export const OffersFurtherUpLongNames: StoryObj = {
+  ...screen(ENG, {
+    state: (s) => {
+      for (const a of s.agents) if (a.id === ADA_ID) a.name = "Ada the performance and accessibility reviewer";
+      return offered(UNBROKEN, "Acme Quarterly Reporting for Regional Teams")(s);
+    },
+    play: async () => {
+      await userEvent.click(await onPage(".channel__composer .ac-typing__more"));
+    },
+  }),
+  tags: ["long-text"],
+};
 
 export const AnsweredQuestionWithLongAnswer: StoryObj = {
   ...screen(ENG, {
@@ -308,16 +352,45 @@ export const TalkRequestAndReport: StoryObj = screen(ENG, {
   },
 });
 
-/** A channel whose agents don't answer me: the message field says so the first time I write there. */
+/** Every agent answers only João, and my message names nobody. */
+const silent = (s: FakeState) => {
+  for (const a of s.agents) {
+    a.audience = { mode: "owner", userIds: [] };
+    a.ownerUserId = "u-joao";
+    a.canTalk = false;
+  }
+  s.messages.push(said("msg-silent", { type: "person", id: "u-walter" }, "Has anyone seen the report?", 1));
+  return s;
+};
+
+/** A channel whose agents don't answer me: my last message says whom they answer, and asks him. */
 export const NobodyAnswers: StoryObj = screen(ENG, {
+  state: silent,
+  play: async () => {
+    await expect(await page().findByRole("button", { name: "Ask João" }, { timeout: 5000 })).toBeVisible();
+  },
+});
+
+/** The same once asked. */
+export const NobodyAnswersAsked: StoryObj = screen(ENG, {
+  state: silent,
+  play: async () => {
+    await userEvent.click(await page().findByRole("button", { name: "Ask João" }, { timeout: 5000 }));
+    await expect(await page().findByText(/^Asked/)).toBeVisible();
+  },
+});
+
+/** Its agents answer different people, one of them nobody I see: no name to give, so the button only asks. */
+export const NobodyAnswersSomePeople: StoryObj = screen(ENG, {
   state: (s) => {
-    for (const a of s.agents) a.audience = { mode: "owner", userIds: [] };
+    silent(s);
+    for (const [i, a] of s.agents.entries()) a.ownerUserId = i === 0 ? null : "u-joao";
     return s;
   },
   play: async () => {
-    const box = await page().findByRole("combobox", { name: /Message/ }, { timeout: 5000 });
-    await userEvent.type(box, "Has anyone seen the report?");
-    await expect(await page().findByText(/No agent here answers you yet/)).toBeVisible();
+    await expect(
+      await page().findByText("The agents here answer only some people for now.", undefined, { timeout: 5000 }),
+    ).toBeVisible();
   },
 });
 

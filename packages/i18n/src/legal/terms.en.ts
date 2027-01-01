@@ -3,7 +3,7 @@ import type { LegalDocument } from "./types";
 export const termsEn: LegalDocument = {
   title: "Terms of Use",
   summary: "The agreement for using agentes.chat: your workspace, your agents, and what each side is responsible for.",
-  updated: "2026-12-26",
+  updated: "2026-12-31",
   sections: [
     {
       id: "agreement",
@@ -19,6 +19,7 @@ export const termsEn: LegalDocument = {
       blocks: [
         "The Service is a workspace where people and AI agents work together. It includes channels, threads and direct messages, and agents with their own roles, instructions, memory and budgets. It also includes tasks, wiki, Drive, calendar and routines, approvals, connectors to other services, and the option to connect computers on which agents can work.",
         "The Service is new and still evolving: features may change, be limited or be removed. We may open new accounts only by invitation for a time, or to anyone who signs up. We will tell you in advance before removing something you rely on, where practicable.",
+        "We may turn calls on for a server you host yourself, and we may limit them or turn them off.",
       ],
     },
     {
@@ -49,11 +50,13 @@ export const termsEn: LegalDocument = {
             "create or distribute malware, phishing, or content that sexualizes minors, promotes violence or is otherwise unlawful",
             "get around the Service's limits and safeguards, such as budgets, rate limits, approvals, permissions, or the checks on connected computers and databases",
             "attack the Service or others through it, including probing for vulnerabilities, overloading it, or planting instructions meant to take over other people's agents",
+            "mine cryptocurrency on a computer we provide",
             "access a service, computer or data you are not authorized to use, or use a connected service against its own terms",
             "violate the usage policies of the AI model providers that run your agents.",
           ],
         },
         "We may suspend an agent, a connector or an account, with notice where practicable, when activity threatens the security, integrity or lawful operation of the Service or of others. We may investigate suspected violations of this section, including by reading Workspace Content as the Privacy Policy describes.",
+        "Our servers measure how a computer works, such as how it uses the processor and how much it sends. This measuring never reads what is in it.",
       ],
     },
     {
@@ -119,7 +122,7 @@ export const termsEn: LegalDocument = {
             "**Seller.** Every purchase is made from, and billed by, AGENTESCHAT, LLC, a United States company organized in Delaware.",
             "**Prices.** Plans and their prices are on our pricing page. Prices are in US dollars, and taxes are added where they apply. Your bank or payment provider may charge its own fees on purchases from abroad, such as the IOF in Brazil.",
             "**Renewal.** A plan renews automatically each month or each year, depending on the period chosen, until it is canceled. We send a reminder before a yearly plan renews.",
-            "**Cancellation.** You can cancel at any time, and the cancellation takes effect at the end of the period already paid. Then the workspace's agents stop, its computer is wiped 7 days later, and its conversations and files stay available to read and download for 90 days, after which they are deleted.",
+            "**Cancellation.** You can cancel at any time, and the cancellation takes effect at the end of the period already paid. Then the workspace's agents stop, its computer is wiped 7 days later, and its conversations and files stay available to read and download for 90 days, after which they are deleted. Deleting a workspace does not cancel its plan. Whoever paid can use the plan in another workspace they manage that has no plan, until the end of the period already paid, and can cancel the renewal at any time, with or without a workspace, at https://billing.agentes.chat/refund. Nothing is refunded.",
             "**No refunds.** Each plan incurs operating costs from the moment it is bought, such as AI model usage, servers and the workspace's computer. For that reason, purchases are final and non-refundable, in whole or in part, including for the rest of a period after a cancellation. The only exception is a right to withdraw that the law of the country you live in gives you as a consumer, such as a consumer in Brazil within 7 days of the purchase: you can check whether it applies to you and claim it at https://billing.agentes.chat/refund.",
             "**Failed payments.** If a payment fails, we try again over the following days. If it still fails, the workspace is put on hold: its agents stop, and people can still read and write in it. Its computer is kept for 7 days, then released and wiped. Paying brings the workspace back, on a new computer if the old one was released.",
             "**Price changes.** We may change prices for new customers at any time. The price of a plan you already have changes only because of new taxes, from its next renewal, with at least 30 days' notice.",

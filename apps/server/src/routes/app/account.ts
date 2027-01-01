@@ -2,6 +2,7 @@ import { retryInSeconds } from "@agenteschat/adapters";
 import { isLoopback } from "@agenteschat/client/lib/server";
 import { isWorkAreaAnswer, WORK_AREA_ANSWERS } from "@agenteschat/client/lib/work-area";
 import { maxFileBytes, productAnalyticsOf, supportChatOf } from "@agenteschat/config";
+import { schema } from "@agenteschat/db";
 import {
   acceptInvitation,
   accountDeletionPlan,
@@ -22,6 +23,7 @@ import {
   type DeletionDeps,
   deriveSecret,
   emailConfirmation,
+  emailLocale,
   getOrganization,
   githubAppInstallable,
   HOST_LOGO_PATH,
@@ -50,6 +52,8 @@ import {
   pinnedOwner,
   previewInvitation,
   queueInvitationEmail,
+  queuePlanEmailNow,
+  recentSignIns,
   removalPreview,
   removeAvatar,
   removeMember,
@@ -107,11 +111,13 @@ import {
   sessionUser,
   signedInLately,
   signOutDeviceAccount,
+  signOutOthers,
   signupOpen,
   signupPolicy,
   switchDeviceAccount,
   workspacePolicy,
 } from "../../auth";
+import { programOf } from "../../http/access-from";
 import { requestLimitIp } from "../../http/client-ip";
 import { asksFirst } from "../../http/consent-region";
 import { apiError, errorResponse } from "../../http/errors";
@@ -123,6 +129,7 @@ import { newWorkspace } from "../../new-workspace";
 import { releaseOf } from "../../version";
 import { githubAccess, githubAppOf } from "../github-app";
 import {
+  APP_CLIENT_HEADER,
   type AppDeps,
   body,
   createAppRouter,
@@ -153,6 +160,12 @@ const Proof = z.object({
     .regex(new RegExp(`^\\d{${CODE_LENGTH}}$`))
     .optional(),
   password: z.string().min(1).max(128).optional(),
+});
+const Deletion = Proof.extend({
+  planStays: z.literal(true).optional().openapi({
+    description:
+      "The app told the person that the workspace's plan stays with whoever pays for it and goes on renewing. Kept with the deletion and passed to the billing service in the operator's `organization.deletion_requested`: without it, the renewal stops (ADR 0079).",
+  }),
 });
 const PROOF_TEXT =
   "Proof that it's you: the `code` emailed by `POST …/deletion/code` (403 `reauth.code` without one; `reauth.code_wrong`, `reauth.code_expired` or `reauth.code_tries` when refused, and 429 `reauth.code_limit` for every code once the account's 10 wrong tries of the day are spent; it works once, for this deletion only). On a server that sends no email, `password` instead (403 `reauth.password` without it or wrong, 429 after 5 in 15 minutes), or nothing from the owner `GET /me` marks `confirmsOnThisMac` who signed in less than 10 minutes ago (403 `reauth.sign_in` past that).";
@@ -189,6 +202,13 @@ const Me = z
       hasPassword: z.boolean().openapi({
         description:
           "Signs in with a password. False for social sign-ins only, and for the owner the desktop app signs in.",
+      }),
+      twoStep: z.boolean().openapi({
+        description: "Two-step sign-in is on (`/me/two-step`, ADR 0352).",
+      }),
+      twoStepOffAt: z.string().optional().openapi({
+        description:
+          "When two-step sign-in goes off by itself: somebody signing in said the app and the recovery codes are lost. `POST /me/two-step/keep` keeps it on.",
       }),
       emailVerified: z.boolean().openapi({
         description: "The person opened the link that confirms their email address.",
@@ -300,6 +320,11 @@ export function accountRoutes(deps: AppDeps) {
       memberships.flatMap((m) => (m.standing?.deletionDueAt ? [m.orgId] : [])),
     );
     const now = Date.now();
+    const confirmation = emailConfirmation({
+      emailDelivers: deps.adapters.email.delivers === true,
+      verified,
+      workspaces: memberships.length,
+    });
     return {
       user: {
         id: user.id,
@@ -307,12 +332,12 @@ export function accountRoutes(deps: AppDeps) {
         email: user.email,
         image: account.image,
         hasPassword: password,
+        twoStep: account.twoStep,
+        ...(account.twoStepOffAt && account.twoStepOffAt.getTime() > now
+          ? { twoStepOffAt: account.twoStepOffAt.toISOString() }
+          : {}),
         emailVerified: verified,
-        emailConfirmation: emailConfirmation({
-          emailDelivers: deps.adapters.email.delivers === true,
-          verified,
-          workspaces: memberships.length,
-        }),
+        emailConfirmation: confirmation,
         emailUndelivered: account.emailUndelivered,
         confirmsOnThisMac: onThisMac,
         locale: account.locale,
@@ -345,6 +370,8 @@ export function accountRoutes(deps: AppDeps) {
           ...(m.orgCreatedAt ? { createdAt: m.orgCreatedAt.toISOString() } : {}),
           ...(m.start ? { start: m.start } : {}),
           ...(m.paysPlan ? { paysPlan: true as const } : {}),
+          // Not before the address is confirmed: setting it up is refused until then (`two_step.confirm_email`).
+          ...(m.twoStepRequired && !confirmation ? { twoStepRequired: true as const } : {}),
           showActivity: m.showActivity ?? false,
           agentStyle: m.agentStyle ?? null,
           chatPrefs: m.chatPrefs ?? {},
@@ -381,7 +408,9 @@ export function accountRoutes(deps: AppDeps) {
     db,
     pubsub: deps.adapters.pubsub,
     hub: deps.extras?.sandbox?.machines?.hub,
-    emails: deps.adapters.email.delivers ? { publicUrl: config.PUBLIC_URL, support: config.SUPPORT_EMAIL } : null,
+    emails: deps.adapters.email.delivers
+      ? { publicUrl: config.PUBLIC_URL, support: config.SUPPORT_EMAIL, billingUrl: config.BILLING_URL }
+      : null,
   };
   const codes = {
     db,
@@ -473,7 +502,7 @@ export function accountRoutes(deps: AppDeps) {
             }),
             referralsUrl: z.string().nullable().openapi({
               description:
-                "The referral service (REFERRALS_URL, ADR 0192): a signed-in person opens it through `POST /api/app/referrals-link`. Null: no referrals.",
+                "The referral service (REFERRALS_URL, ADR 0192): a signed-in person opens it through `POST /api/app/referrals-link`. Null: none here, and a self-hosted server's owners and admins get agentes.chat Cloud's program.",
             }),
             cloud: z.boolean().openapi({
               description:
@@ -769,6 +798,9 @@ export function accountRoutes(deps: AppDeps) {
                 description:
                   "An email invitation: how its address signs in (ADR 0090), so the page asks only what is missing.",
               }),
+            paused: z.literal(true).optional().openapi({
+              description: "With `closed`: its workspace takes nobody now, so a new invitation wouldn't open either.",
+            }),
             full: z
               .literal(true)
               .optional()
@@ -1129,7 +1161,7 @@ export function accountRoutes(deps: AppDeps) {
       path: "/me/sign-ins",
       tags,
       security,
-      summary: "The ways you sign in besides a password, and the ones you can link",
+      summary: "The ways you sign in besides a password, the ones you can link, and your last sign-ins",
       description:
         "Each provider the account is linked to, or that this server lets it link. `link`: how to link it, `social` (Better Auth's `/api/auth/link-social`, the same email only) or `app` (GitHub through this server's GitHub App, `POST /github-app/link`, any GitHub account); null: it can't be linked here. `login`: the linked GitHub account's, null when GitHub didn't say. A linked GitHub account is what lets your comments on GitHub wake agents.",
       responses: {
@@ -1143,6 +1175,27 @@ export function accountRoutes(deps: AppDeps) {
                 link: z.enum(["social", "app"]).nullable(),
               }),
             ),
+            recent: z
+              .array(
+                z.object({
+                  at: z.string(),
+                  client: z.enum(schema.ACCESS_CLIENTS),
+                  program: z.string().nullable(),
+                  os: z.string().nullable(),
+                  address: z.string().nullable(),
+                  country: z.string().nullable(),
+                  countryName: z.string().nullable(),
+                  way: z.enum(schema.ACCESS_WAYS).nullable(),
+                  current: z.boolean(),
+                }),
+              )
+              .openapi({
+                description:
+                  "Your last sign-ins, the latest first (ADR 0353): with what, from where and how. `way` is null for a session open since before this server kept them. `country`: its address's then, as two letters, null where this server isn't told it, and `countryName` in your language. `current`: the one you are asking from.",
+              }),
+            refused: z.number().int().openapi({
+              description: "Sign-ins to your account refused for their password or code in the last 7 days.",
+            }),
           }),
         ),
         401: errors[401],
@@ -1162,7 +1215,39 @@ export function accountRoutes(deps: AppDeps) {
           link: id === "github" && viaApp ? ("app" as const) : social[id] ? ("social" as const) : null,
         }))
         .filter((p) => p.linked || p.link);
-      return c.json({ providers }, 200);
+      const { headers } = c.req.raw;
+      const here = {
+        ...programOf(headers.get("user-agent") ?? "", headers.get(APP_CLIENT_HEADER)),
+        sessionId: (await sessionOf(deps.auth, headers))?.session.id ?? "",
+      };
+      const { signIns, refused } = await recentSignIns(db, config.AGENTES_SECRET, userId, here, programOf);
+      // The phone's JavaScript engine has no `Intl.DisplayNames`.
+      const countries = new Intl.DisplayNames([emailLocale((await myAccount(db, userId)).locale)], { type: "region" });
+      const recent = signIns.map(({ lastAt, firstAt: _, times: __, ...rest }) => ({
+        ...rest,
+        countryName: rest.country && (countries.of(rest.country) ?? null),
+        at: lastAt.toISOString(),
+      }));
+      return c.json({ providers, recent, refused }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/me/sessions",
+      tags,
+      security,
+      summary: "Sign out your other devices",
+      description:
+        "Ends every session of yours but this one, everywhere, and forgets the devices remembered at the second step. AI apps and personal tokens stay connected: a new password cuts those too.",
+      responses: { 204: noContent[204], 401: errors[401] },
+    }),
+    async (c) => {
+      const current = await sessionOf(deps.auth, c.req.raw.headers);
+      if (!current) return apiError(c, 401, "unauthorized", "Sign in to continue");
+      await signOutOthers(db, current.user.id, current.session.token);
+      return c.body(null, 204);
     },
   );
 
@@ -1828,10 +1913,16 @@ export function accountRoutes(deps: AppDeps) {
       security,
       summary: "Save how far you got in setting up your workspace",
       description:
-        "Its owner only (403 for anyone else). `step`: the furthest step reached, saved as each one is passed (a skipped one counts); it only moves forward, so an earlier one changes nothing. `finished`: the onboarding is over, for good; the answer then says where the workspace opens (`rightHandId`) and carries `GET /me` as it is now. Until then the apps open the onboarding instead of the workspace (`onboarding` in `GET /me`).",
+        "Its owner only (403 for anyone else). `step`: the furthest step reached, saved as each one is passed (a skipped one counts); it only moves forward, so an earlier one changes nothing. `finished`: the onboarding is over, for good; the answer then says where the workspace opens (`rightHandId`) and carries `GET /me` as it is now. Until then the apps open the onboarding instead of the workspace (`onboarding` in `GET /me`). `planByEmail`, with `finished`: a workspace waiting for its first plan has its owner emailed about it now instead of an hour after, once (an app that can't say where a plan is chosen).",
       request: {
         params: OrgParams,
-        body: body(z.object({ step: z.enum(ONBOARDING_STEPS).optional(), finished: z.literal(true).optional() })),
+        body: body(
+          z.object({
+            step: z.enum(ONBOARDING_STEPS).optional(),
+            finished: z.literal(true).optional(),
+            planByEmail: z.literal(true).optional(),
+          }),
+        ),
       },
       responses: {
         200: json(
@@ -1848,8 +1939,9 @@ export function accountRoutes(deps: AppDeps) {
     async (c) => {
       const user = c.get("user");
       const { orgId } = c.req.valid("param");
-      const input = c.req.valid("json");
+      const { planByEmail, ...input } = c.req.valid("json");
       const saved = await saveOnboarding(db, user.id, orgId, input);
+      if (input.finished && planByEmail) await queuePlanEmailNow(db, user.id, orgId);
       return c.json({ ...saved, ...(input.finished ? await opened(user, orgId, c.req.raw.headers) : {}) }, 200);
     },
   );
@@ -1910,7 +2002,7 @@ export function accountRoutes(deps: AppDeps) {
       security,
       summary: "Delete a workspace (owners)",
       description: `It turns read-only for everyone now: its members still read it, every other change answers 403 \`org.deleting\` (restoring it, leaving it, read marks, the inbox and their own settings there stay open), and its people's apps hear an \`org.deleting\` org event. Its work stops, and it is deleted for good 7 days later. Until then any owner can restore it (\`DELETE …/deletion\`). ${PROOF_TEXT} A workspace takes 3 deletions a day (429). Already being deleted, it answers 202 with its date before any proof, and nobody is told again. 403 \`forbidden\` for anyone but an owner, \`org.suspended\` while suspended.`,
-      request: { params: OrgParams, body: body(Proof) },
+      request: { params: OrgParams, body: body(Deletion) },
       responses: {
         202: json(
           z.object({
@@ -1929,11 +2021,12 @@ export function accountRoutes(deps: AppDeps) {
       const { orgId } = c.req.valid("param");
       const due = (await requireOwnerToDelete(db, user.id, orgId)).standing?.deletionDueAt;
       if (due) return c.json({ deletion: { dueAt: due.toISOString() } }, 202);
-      await prove(c, user.id, orgId, c.req.valid("json"));
+      const { planStays, ...proof } = c.req.valid("json");
+      await prove(c, user.id, orgId, proof);
       if (!(await deps.adapters.rateLimiter.consume(`org-deletion:${orgId}`, DELETIONS_PER_DAY)).allowed) {
         return apiError(c, 429, "rate_limited", "This workspace was deleted too many times today. Try again tomorrow.");
       }
-      const { dueAt } = await scheduleDeletion(deletion, user.id, orgId, "owner");
+      const { dueAt } = await scheduleDeletion(deletion, user.id, orgId, "owner", { planStays });
       deps.wakeWorkers?.();
       return c.json({ deletion: { dueAt: dueAt.toISOString() } }, 202);
     },

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { AppServices } from "@/app/providers";
 import { island } from "@/lib/island";
+import { fakeBillingService } from "../../test/billing-service";
 import { ADA_ID, GENERAL_ID } from "../../test/fake-api";
 import { notification } from "../../test/fakes/notifications";
 import { ENG_ID, ORG_ID, screen } from "../app";
@@ -58,6 +59,28 @@ export const Suspended: StoryObj = {
   tags: ["long-text", "narrow"],
 };
 
+/** The workspace's owner asks everybody for two-step sign-in and this person has none. */
+export const AsksForTwoStep: StoryObj = {
+  ...screen(path, {
+    state: edited((s) => {
+      if (!s.me) return;
+      s.me.user = { ...s.me.user, twoStep: false };
+      for (const org of s.me.organizations) org.twoStepRequired = true;
+    }),
+  }),
+  tags: ["long-text", "narrow"],
+};
+
+/** Two-step sign-in goes off by itself in some days: somebody signing in said the app and the codes are lost. */
+export const TwoStepEnding: StoryObj = {
+  ...screen(path, {
+    state: edited((s) => {
+      if (s.me) s.me.user = { ...s.me.user, twoStep: true, twoStepOffAt: "2027-01-05T18:00:00.000Z" };
+    }),
+  }),
+  tags: ["long-text", "narrow"],
+};
+
 /** The workspace's deletion is scheduled; its owner can restore it. */
 export const DeletionPending: StoryObj = screen(path, {
   state: edited((s) => {
@@ -66,6 +89,42 @@ export const DeletionPending: StoryObj = screen(path, {
   }),
 });
 DeletionPending.name = "Deletion pending";
+
+/**
+ * The same to whoever pays for its plan, with another workspace to move it to, in the room the notice has beside the
+ * sidebar at 768: its buttons go under its words, never over them.
+ */
+export const DeletionPendingNarrow: StoryObj = {
+  ...screen(path, {
+    state: edited((s) => {
+      s.authConfig = { ...s.authConfig, billingUrl: "https://billing.example.com" };
+      const [org] = s.me?.organizations ?? [];
+      if (!s.me || !org) return;
+      org.deletion = { dueAt: "2026-10-20T00:00:00Z", requestedAt: null, requestedBy: null };
+      org.paysPlan = true;
+      s.me.organizations.push({
+        ...org,
+        id: "org-studio",
+        name: "North Studio",
+        deletion: undefined,
+        paysPlan: undefined,
+        standing: { state: "hold", reason: "payment" },
+      });
+    }),
+    play: async () => {
+      const notice = await waitFor(() => {
+        const el = document.querySelector<HTMLElement>(".deleting-banner");
+        if (!el?.querySelector(".plan-kept__renews")) throw new Error("The plan's lines did not appear");
+        return el;
+      });
+      notice.style.maxWidth = "440px";
+      const box = (part: string) => notice.querySelector(part)?.getBoundingClientRect() as DOMRect;
+      await expect(box(".outage__acts").top).toBeGreaterThanOrEqual(box(".outage__text").bottom);
+    },
+  }),
+  beforeEach: () => fakeBillingService({ name: "Team", next: { on: "2027-08-20", amount: "$360" } }),
+};
+DeletionPendingNarrow.name = "Deletion pending, narrow";
 
 /** The person's address was never confirmed: a reminder with a way to resend or change it. */
 export const ConfirmEmail: StoryObj = {
@@ -172,6 +231,21 @@ export const IslandClosed: StoryObj = screen(path, {
   },
 });
 IslandClosed.name = "Notice island closed";
+
+/** Over an agent's page in the side panel: a card of its own, with no soft edge to cut across the panel. */
+export const IslandOverPanel: StoryObj = {
+  ...screen(`${path}?agent=${ADA_ID}`, {
+    play: async () => {
+      await waitFor(() => expect(document.querySelector(".thread-panel")).toBeVisible(), { timeout: 5000 });
+      arrive(reply());
+      const card = (await pill()).closest(".ni") as HTMLElement;
+      await expect(getComputedStyle(card.parentElement as HTMLElement, "::before").content).toBe("none");
+      await expect(getComputedStyle(card).boxShadow).not.toBe("none");
+    },
+  }),
+  tags: ["narrow"],
+};
+IslandOverPanel.name = "Notice island over a panel";
 
 /** Hover near either edge must stay inside the notice as the list opens. Measure the rendered bounds. */
 const hoverIsland = async () => {

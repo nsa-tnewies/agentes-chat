@@ -11,6 +11,7 @@ import { forgetEndedSignIn, rememberSignIn, takeUnfinishedSignIn } from "@/lib/r
 import { connectedWho, openStore, toastAction, toasts } from "./catalog";
 import { ADA_ID, createFakeApi, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
+import { told } from "./told";
 
 /**
  * A sign-in through the computer (ADR 0299) in the web's connect dialog: each state says its cause with one way on.
@@ -97,7 +98,8 @@ describe("connecting through the computer", () => {
       return null;
     }) as typeof window.open;
     try {
-      await click(within(dialog()).getByRole("button", { name: /^Continuar em/ }));
+      // A server known by its host alone: the button doesn't carry it, a host can be longer than a button.
+      await click(within(dialog()).getByRole("button", { name: "Conectar" }));
     } finally {
       window.open = before;
     }
@@ -199,6 +201,7 @@ describe("connecting through the computer", () => {
       const summary = dialog().querySelector("summary");
       if (summary && !summary.parentElement?.hasAttribute("open")) await click(summary);
       await type(within(dialog()).getByLabelText("Endereço dessa página"), text);
+      expect(told()).not.toContain("code=");
       await click(within(dialog()).getByRole("button", { name: "Concluir" }));
       await settle(3);
     };
@@ -216,43 +219,26 @@ describe("connecting through the computer", () => {
 
   test("it didn't work either: the ways an admin has left (their own app), never this way again", async () => {
     await world();
-    await click(within(dialog()).getByRole("button", { name: /^Continuar em/ }));
+    await click(within(dialog()).getByRole("button", { name: "Conectar" }));
     await click(within(dialog()).getByRole("button", { name: "Não deu certo" }));
     await settle(2);
     const form = screen().getByRole("dialog", { name: /^Conectar pelo endereço/ });
-    expect(form.textContent).toContain("só deixa entrar apps que aprovou");
-    // The server sent it through the computer by itself: no offer of the way that just failed.
+    // What happened, then the way that is left, and no offer of the one that just failed.
+    expect(form.textContent).toContain(
+      "Entrar pelo seu computador não funcionou. Um app seu em mcp.tickets.example.com consegue entrar.",
+    );
+    expect(form.textContent).toContain("Crie um app em mcp.tickets.example.com");
     expect(within(form).queryByRole("button", { name: "Conectar pelo computador" })).toBeNull();
   });
 });
 
-test("refused by a server's registration: 'Conectar pelo computador' asks again through the computer", async () => {
-  const state = seedState({ connections: [] });
-  const api = createFakeApi(state);
-  const asked: { viaComputer?: boolean }[] = [];
-  api.customConnectors.connect = async (_orgId, input) => {
-    asked.push(input);
-    return input.viaComputer
-      ? { status: "oauth", authorizeUrl: AUTHORIZE, via: "computer", pendingId: "pending-refused" }
-      : { status: "needs_key", reason: "not_approved" };
-  };
-  await renderApp(`/org/${ORG_ID}/settings/connectors`, { api });
-  await settle(8);
-  const store = await openStore();
-  await click(within(store).getByRole("button", { name: "Conectar pelo endereço" }));
-  await settle(2);
-  const form = screen().getByRole("dialog", { name: /^Conectar pelo endereço/ });
-  await type(within(form).getByLabelText("Endereço do servidor MCP"), "https://mcp.tickets.example.com/mcp");
-  await click(within(form).getByRole("button", { name: "Conectar" }));
-  await settle(4);
-  await click(within(form).getByRole("button", { name: "Conectar pelo computador" }));
-  await settle(4);
-  expect(asked.map((a) => a.viaComputer === true)).toEqual([false, true]);
-  expect(dialog()).toBeTruthy();
-});
-
 test("back from a server's page without connecting: one notice offers the computer's way, for the agents picked", async () => {
-  rememberSignIn({ serverUrl: "https://mcp.tickets.example.com/mcp", name: "Tickets", giveTo: [ADA_ID] });
+  rememberSignIn({
+    serverUrl: "https://mcp.tickets.example.com/mcp",
+    name: "Tickets",
+    giveTo: [ADA_ID],
+    ifRefused: "computer",
+  });
   const state = seedState({ connections: [] });
   const api = createFakeApi(state);
   const made = api.customConnectors.connect;

@@ -1,5 +1,5 @@
 import { createMemoryPubSub, holdEvents, type PubSub } from "@agenteschat/adapters";
-import { and, asc, type Database, desc, eq, gt, inArray, isNotNull, isNull, schema, sql } from "@agenteschat/db";
+import { and, asc, type Database, desc, eq, gt, inArray, isNotNull, isNull, like, schema, sql } from "@agenteschat/db";
 import { isKnownProvider, PROVIDERS } from "@agenteschat/providers";
 import {
   type ActionRecord,
@@ -45,10 +45,10 @@ import { continueRun } from "./continue-run";
 import { deleteCredential, listCredentials } from "./credentials";
 import { publishDelivery } from "./delivery";
 import { updateComputerDevice } from "./devices";
-import { personAgentDmKey } from "./dms";
+import { openPersonAgentDm, personAgentDmKey } from "./dms";
 import { queueInvitationEmail } from "./email";
 import { ConflictError, cardRefusal, ForbiddenError, NotFoundError, ValidationError } from "./errors";
-import { publishChannelEvent, publishMessageCreated } from "./events";
+import { publishChannelEvent } from "./events";
 import { approveJoinRequest, denyJoinRequest } from "./invite-requests";
 import { stopKpiAction, trackKpiAction } from "./kpis";
 import { CHANNEL_ACTIONS } from "./lodi-actions/channels";
@@ -78,10 +78,11 @@ import type { MailDeps } from "./mail/accounts";
 import { isEmailAddress } from "./mail/text";
 import { getOrgSettings, updateChannel, updateOrgSettings } from "./management";
 import { AVAILABILITIES, type Availability, setMyStatus } from "./member-status";
-import { getMessage, insertMessage, messageView } from "./messages";
+import { getMessage } from "./messages";
 import { NOTICE_CATEGORIES, type NoticeCategory, noticePrefsView, setNoticePref } from "./notice-prefs";
-import { notifyCardWaits } from "./notification-producers";
+import { ACTION_ASK_GROUP } from "./notification-producers";
 import { notify, resolveNotifications } from "./notifications";
+import { postOffer } from "./offer-cards";
 import {
   announceMembers,
   can,
@@ -107,6 +108,7 @@ import {
 } from "./permissions";
 import { place } from "./places";
 import { personBehindCall, relayedRefusal, relayedRequest } from "./requester";
+import { readsAlone } from "./right-hand";
 import { liveLodiSwitches } from "./right-hand-lane";
 import {
   createRole,
@@ -143,6 +145,7 @@ const {
   messages,
   organizationInvitations,
   organizationJoinRequests,
+  notifications,
   organizationMembers,
   organizationMemberRoles,
   orgRoles,
@@ -266,6 +269,11 @@ export interface WorkspaceAction {
    * one that doesn't know the action reads "a change in the workspace", so its click is refused (`knows`).
    */
   mustBeRead?: true;
+  /**
+   * The card of this resolved input says what only some of the workspace may read (an amount): it goes to the person's
+   * own DM with the agent, never where others read.
+   */
+  forThemAlone?(input: Input): boolean;
   /** Only a look: what it tells the model, as `person` sees it. Null: `input` asks for a change. */
   look?(ctx: ToolContext, person: string, input: Input): Promise<string | null>;
   /** Whether this workspace has what it changes; left out, it always does. Without it the action isn't offered. */
@@ -292,7 +300,7 @@ export interface WorkspaceAction {
 
 /** What each key lets a role's people do, for the model choosing them. */
 const KEY_WORDS =
-  "post: write in channels; create_channels; record_calls: record a call (everyone in it is told); bring_agents_out: send Lodi to a Google Meet or Teams meeting; mention_everyone; manage_channels: rename, archive and arrange channels; talk_to_agents: call agents by name in channels; dm_agents: write to agents in DMs (their right hand always); assign_work: give agents long work; manage_routines: the routines of agents they talk to; approve_actions: decide agents' approvals (merges, deploys, emails); create_agents; manage_agents: change the agents they talk to (owners and administrators: every agent); pair_computers; own_browsers, own_computers: their own agents' browser or computer; control_browsers, control_computers: every agent's; manage_connectors: connect apps; manage_credentials: AI keys; edit_wiki; upload_files; review_memory: agents' memory and instructions; invite_people; view_usage; view_audit; configure: the workspace's settings; manage_members: people's roles and removing people; manage_roles; manage_billing; administrator: all of them.";
+  "post: write in channels; create_channels; record_calls: record a call (everyone in it is told); bring_agents_out: send Lodi to a Google Meet or Teams meeting; mention_everyone; manage_channels: rename, archive and arrange channels; talk_to_agents: call agents by name in channels; dm_agents: write to agents in DMs (their right hand always); assign_work: delete tasks agents or apps created; manage_routines: the routines of agents they talk to; approve_actions: decide agents' approvals (merges, deploys, emails); create_agents; manage_agents: change the agents they talk to (owners and administrators: every agent); pair_computers; own_browsers, own_computers: their own agents' browser or computer; control_browsers, control_computers: every agent's; manage_connectors: connect apps; manage_credentials: AI keys; edit_wiki; upload_files; review_memory: agents' memory and instructions; invite_people; view_usage; view_audit; configure: the workspace's settings; manage_members: people's roles and removing people; manage_roles; manage_billing; administrator: all of them.";
 
 const KEYS = { type: "array", items: { enum: [...ROLE_PERMISSIONS] }, maxItems: ROLE_PERMISSIONS.length };
 
@@ -935,7 +943,7 @@ const notificationsAction: WorkspaceAction = {
       category: {
         enum: [...NOTICE_CATEGORIES],
         description:
-          "waiting: approvals and questions for them; waitingEmail: the email about approvals still waiting; replies: agents' answers; mentions: people's mentions and DMs; agentMentions: agents' mentions and DMs; agentCalls: whether agents may ring them, in a call, when something is urgent; threads: threads they follow; tasks; routines: routines and missions; computers; reactions.",
+          "waiting: approvals and questions for them; waitingEmail: the email about approvals still waiting; replies: agents' answers; mentions: people's mentions; directMessages: people's DMs; agentMentions: agents' mentions; agentMessages: agents' DMs; routineReports: what routines report; agentCalls: whether agents may ring them, in a call, when something is urgent; threads: threads they follow; tasks; routines: routines that stopped or failed; computers; reactions.",
       },
       on: { type: "boolean" },
     },
@@ -2092,7 +2100,7 @@ async function ownHelpComputers(db: Database, orgId: string, person: string) {
 
 const computerHelpAction: WorkspaceAction = {
   id: "set_computer_help",
-  does: "How one of their own computers helps their agents. first: their agents' asks, routines and long work start there whenever it is free (a reply to a person still starts on the agent's own computer, unless that one is full or away). help: only when the agent's own computer is full or away. off: never. Runs there use their own AI sign-in on that computer, and missions, code sessions and agents with repositories stay on the agent's own computer. Use it when work waits in line on the team's computer and they have a computer of their own.",
+  does: "How one of their own computers helps their agents. first: their agents' asks, routines and long work start there whenever it is free (a reply to a person still starts on the agent's own computer, unless that one is full or away). help: only when the agent's own computer is full or away. off: never. Runs there use their own AI sign-in on that computer, and code sessions and agents with repositories stay on the agent's own computer. Use it when work waits in line on the team's computer and they have a computer of their own.",
   input: {
     type: "object",
     properties: {
@@ -2681,10 +2689,48 @@ export async function actNow(
       (d) => recordOf(a, options.undo && a.revert ? { ...d, final: false } : d),
     );
     await events.flush();
+    await closeSameCards(deps, ctx, person, a, input).catch(() => {});
     return done;
   } catch (error) {
     if (error instanceof ForbiddenError) return { refused: error.message };
     throw error;
+  }
+}
+
+/**
+ * The agent's cards still waiting on `person` for this very change, now made another way (they said yes in words rather
+ * than tapping it): each ends as already so, and no line over the conversation asks for it any more.
+ */
+async function closeSameCards(
+  deps: { pubsub?: PubSub },
+  ctx: Pick<ToolContext, "db" | "orgId" | "agentId">,
+  person: string,
+  a: WorkspaceAction,
+  input: Input,
+) {
+  const { db, orgId } = ctx;
+  const open = await db
+    .select({ id: sql<string>`${notifications.source}->>'messageId'` })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.orgId, orgId),
+        eq(notifications.userId, person),
+        eq(notifications.kind, "change_request"),
+        isNull(notifications.doneAt),
+        like(notifications.groupKey, `${ACTION_ASK_GROUP}%`),
+        sql`${notifications.source}->>'action' = ${a.id}`,
+        sql`${notifications.source}->>'agentId' = ${ctx.agentId}`,
+      ),
+    );
+  for (const { id } of open) {
+    const message = await getMessage(db, orgId, id);
+    const card = message && cardOf(message.meta);
+    if (!card || !Bun.deepEquals(card.params.input, input)) continue;
+    const over = await endAsAlreadySo(db, orgId, id, card, person);
+    if (!over) continue;
+    await resolveNotifications({ db, pubsub: deps.pubsub }, orgId, { groupKey: `${ACTION_ASK_GROUP}${id}` });
+    await announceCard({ db, pubsub: deps.pubsub }, message, over);
   }
 }
 
@@ -2868,7 +2914,11 @@ export async function offerWorkspaceAction(
   const may = !refused && mayDo(await getMembership(ctx.db, person, ctx.orgId), a);
   const full = await deps.cardsLeft(ctx, a.id === INVITE_ACTION);
   if (full) return full;
-  const at = await cardPlace(ctx);
+  const moved =
+    a.forThemAlone?.(resolved.input) === true && !(await readsAlone(ctx.db, ctx.channelId, person, ctx.agentId));
+  const at = moved
+    ? { channelId: (await openPersonAgentDm(ctx.db, ctx.orgId, person, ctx.agentId)).id, threadId: null }
+    : await cardPlace(ctx);
   if (!at) return { content: NO_PERSON_READS, isError: true };
   const card: WorkspaceActionCard = {
     kind: "workspace_action",
@@ -2886,27 +2936,20 @@ export async function offerWorkspaceAction(
     decidedByUserId: null,
     decidedAt: null,
   };
-  const message = await postActionCard(deps, ctx, at, card, extra);
-  await notifyCardWaits(
-    { db: ctx.db, pubsub: deps.pubsub },
-    {
-      orgId: ctx.orgId,
-      messageId: message,
-      ...at,
-      agentId: ctx.agentId,
-      forUserId: person,
-      groupKey: `${ASK_GROUP}${message}`,
-      why,
-      of: { action: a.id },
-    },
-  ).catch(() => {});
+  const { messageId, where } = await postOffer(deps, ctx, at, {
+    body: `Proposed ${a.id} (${describe(resolved.words)})${why ? `: ${why}` : ""}`,
+    meta: { ...bodyCode(WORKSPACE_ACTION_CARD), actionCard: card, ...extra },
+    waits: { what: "action", forUserId: person, why, of: { action: a.id } },
+    apart: moved,
+  });
   return {
-    content: `Posted a card to ${a.id} (${describe(resolved.words)}). ${
-      may
-        ? "They apply it there."
-        : `They can't make this change${refused ? ` (the app says: ${refused})` : ""}: the card lets them send it to whoever may. Say so.`
-    } Nothing has changed yet.${a.makes?.(resolved.input) ? WOKEN_ONCE_MADE : ""}`,
-    data: { actionCard: { messageId: message } },
+    content:
+      `Posted a card to ${a.id} (${describe(resolved.words)})${moved ? " in their own conversation with you, since others who read this one may not see what it says: tell them it is there" : ""}. ${
+        may
+          ? "They apply it there."
+          : `They can't make this change${refused ? ` (the app says: ${refused})` : ""}: the card lets them send it to whoever may. Say so.`
+      } Nothing has changed yet.${a.makes?.(resolved.input) ? WOKEN_ONCE_MADE : ""} ${where}`.trim(),
+    data: { actionCard: { messageId } },
   };
 }
 
@@ -2916,32 +2959,12 @@ const describe = (words: Record<string, string>) =>
     .map(([k, v]) => `${k}: ${v}`)
     .join(", ");
 
-async function postActionCard(
-  deps: { pubsub?: PubSub } & CardTools,
-  ctx: ToolContext,
-  at: { channelId: string; threadId: string | null },
-  card: WorkspaceActionCard,
-  extra: Record<string, unknown> = {},
-) {
-  const message = await insertMessage(ctx.db, {
-    orgId: ctx.orgId,
-    ...at,
-    author: { type: "agent", agentId: ctx.agentId, runId: ctx.runId, hop: await deps.hopOf(ctx) },
-    body: `Proposed ${card.params.action} (${describe(card.params.words)})${card.params.why ? `: ${card.params.why}` : ""}`,
-    meta: { ...bodyCode(WORKSPACE_ACTION_CARD), actionCard: card, ...extra },
-  });
-  if (deps.pubsub) await publishMessageCreated(deps.pubsub, messageView(message));
-  return message.id;
-}
-
 // ── The card ─────────────────────────────────────────────────────────────────
 
 const cardOf = (meta: Record<string, unknown> | null | undefined) => {
   const c = meta?.actionCard as WorkspaceActionCard | undefined;
   return c?.kind === "workspace_action" && c.params && typeof c.params.action === "string" ? c : null;
 };
-
-const ASK_GROUP = "change_request:action:";
 
 /** The card behind `messageId` for someone who reads its conversation, or whom it was sent to (and may). */
 async function cardMessage(db: Database, userId: string, orgId: string, messageId: string) {
@@ -2974,6 +2997,35 @@ async function announceCard(
     messageId: message.id,
     card: card as unknown as Record<string, unknown>,
   });
+}
+
+/** Ends a card still open for a change that is already made, saying so. Null when someone decided it meanwhile. */
+async function endAsAlreadySo(
+  db: Database,
+  orgId: string,
+  messageId: string,
+  card: WorkspaceActionCard,
+  userId: string,
+): Promise<WorkspaceActionCard | null> {
+  const stale: WorkspaceActionCard = {
+    ...card,
+    params: { ...card.params, stale: true },
+    state: "dismissed",
+    decidedByUserId: userId,
+    decidedAt: new Date().toISOString(),
+  };
+  const [row] = await db
+    .update(messages)
+    .set({ meta: sql`jsonb_set(${messages.meta}, '{actionCard}', ${JSON.stringify(stale)}::jsonb)` })
+    .where(
+      and(
+        eq(messages.orgId, orgId),
+        eq(messages.id, messageId),
+        sql`${messages.meta}->'actionCard'->>'state' = 'pending'`,
+      ),
+    )
+    .returning({ id: messages.id });
+  return row ? stale : null;
 }
 
 /**
@@ -3068,25 +3120,8 @@ export async function decideWorkspaceAction(
   const next = await deciding.catch(async (error: unknown) => {
     // Already that way (done by hand, or by another card): the card ends there, saying so, with nothing done.
     if (error instanceof AlreadySoError && decision === "apply") {
-      const stale: WorkspaceActionCard = {
-        ...found.card,
-        params: { ...found.card.params, stale: true },
-        state: "dismissed",
-        decidedByUserId: userId,
-        decidedAt: new Date().toISOString(),
-      };
-      const [row] = await deps.db
-        .update(messages)
-        .set({ meta: sql`jsonb_set(${messages.meta}, '{actionCard}', ${JSON.stringify(stale)}::jsonb)` })
-        .where(
-          and(
-            eq(messages.orgId, orgId),
-            eq(messages.id, messageId),
-            sql`${messages.meta}->'actionCard'->>'state' = 'pending'`,
-          ),
-        )
-        .returning({ id: messages.id });
-      if (!row) throw decided();
+      const stale = await endAsAlreadySo(deps.db, orgId, messageId, found.card, userId);
+      if (!stale) throw decided();
       return stale;
     }
     // A hold on the workspace or the agent refuses everyone alike and lifts: no reason to send the card on.
@@ -3122,7 +3157,7 @@ export async function decideWorkspaceAction(
     throw cardRefusal(error);
   });
   await events.flush();
-  await resolveNotifications(deps, orgId, { groupKey: `${ASK_GROUP}${messageId}` }).catch(() => 0);
+  await resolveNotifications(deps, orgId, { groupKey: `${ACTION_ASK_GROUP}${messageId}` }).catch(() => 0);
   await announceCard(deps, { ...found.message }, next);
   if (decision === "apply") await publishMessageActions(deps, orgId, messageId);
   if (next.state === "applied")
@@ -3161,7 +3196,9 @@ export async function askWorkspaceAction(deps: ActionDeps, userId: string, orgId
     .returning({ id: messages.id });
   if (!row) throw new ConflictError("It was already sent", "action_card.asked");
   // It waits on whoever may now, no longer on who sent it.
-  await resolveNotifications(deps, orgId, { groupKey: `${ASK_GROUP}${messageId}`, userIds: [userId] }).catch(() => 0);
+  await resolveNotifications(deps, orgId, { groupKey: `${ACTION_ASK_GROUP}${messageId}`, userIds: [userId] }).catch(
+    () => 0,
+  );
   // A card that must be read says all of it in the inbox too (every address and role), in no language's own words.
   // By key: the stored card keeps no order, and this puts an invite's addresses before its roles.
   const all = a.mustBeRead
@@ -3184,7 +3221,7 @@ export async function askWorkspaceAction(deps: ActionDeps, userId: string, orgId
     orgId,
     userIds: deciders.map((d) => d.userId).filter((id) => id !== userId),
     kind: "change_request",
-    groupKey: `${ASK_GROUP}${message.id}`,
+    groupKey: `${ACTION_ASK_GROUP}${message.id}`,
     waiting: true,
     actor: { type: "user", id: userId },
     source: {

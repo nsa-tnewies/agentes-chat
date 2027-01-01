@@ -33,10 +33,12 @@ import {
   incomingFill,
   isPage,
   MSG_INSET,
+  namedLook,
   PAGE_MINE_LEFT,
   PAGE_X,
   quietInset,
   ROW_BODY_INSET,
+  refLook,
   rhythmOf,
   rowBodyInset,
   textOf,
@@ -272,8 +274,25 @@ export function useWordsCard(): { fill: string; edge: string } {
  */
 export const WordsSurfaceContext = createContext<string | null>(null);
 
-/** Whether what is drawn stands on my bubble of a light tint, where a gray plate would leave its words too faint. */
+/**
+ * Whether what is drawn stands on my bubble of a light tint, where a gray plate would leave its words too faint. The
+ * looks whose other messages stand on the page have that bubble too.
+ */
 export const MyTintContext = createContext(false);
+
+/** Whether the words here stand in a bubble: anyone's where every message has one, mine alone in the other looks. */
+export function useInBubble(): boolean {
+  const mine = useContext(MyTintContext);
+  return useRowLook().style === "bubbles" || mine;
+}
+
+/** A message's or a session's chip, or an id's while it loads, where it stands (`refLook`). */
+export function useRefLook(ink: string | undefined) {
+  return refLook(useTheme().colors, ink, useInBubble());
+}
+
+/** An address, a file's or a task's name among a message's words (`namedLook`). */
+export const useNamedLook = (ink: string | undefined) => namedLook(useTheme().colors, ink);
 
 /**
  * What a block lying flat on a message's words paints where it must hide what is under it (a chart's open points, a

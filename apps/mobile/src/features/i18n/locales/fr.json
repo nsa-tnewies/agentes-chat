@@ -194,8 +194,8 @@
     "refused": "Refusé",
     "refusedSubF": "{{name}} s'en souviendra la prochaine fois.",
     "refusedSubM": "{{name}} s'en souviendra la prochaine fois.",
-    "alwaysUndoF": "Pour annuler, ouvrez son profil, dans Toujours approuvé.",
-    "alwaysUndoM": "Pour annuler, ouvrez son profil, dans Toujours approuvé.",
+    "alwaysUndoF": "Pour annuler, ouvrez son profil, dans « Fait sans demander ».",
+    "alwaysUndoM": "Pour annuler, ouvrez son profil, dans « Fait sans demander ».",
     "via": "Via",
     "answers": "Répond à « {{subject}} »",
     "answersFrom": "Répond à « {{subject}} », de {{from}}",
@@ -359,13 +359,13 @@
     "to": "À qui",
     "line": "Ajoutez un mot, si vous voulez",
     "send": "Envoyer à {{name}}",
-    "pick": "Choisissez un agent",
+    "pick": "Choisissez une destination",
     "more": "+{{count}}",
     "firstTen": "Les {{count}} premiers partent dans ce message.",
     "waiting": "Réception…",
     "nothing": "Rien à partager",
     "nothingHint": "Ouvrez ce que vous voulez envoyer et touchez Partager.",
-    "noneTakes": "Aucun agent ici ne reçoit vos messages",
+    "noneTakes": "Personne ici ne reçoit vos messages",
     "noAgents": "Aucun agent pour l'instant",
     "noAgentsHint": "Créez-en un et il apparaît ici, prêt à recevoir.",
     "createAgent": "Créer un agent"
@@ -467,8 +467,6 @@
     "question": {
       "own": "Répondre avec mes mots",
       "placeholder": "Votre réponse",
-      "answered": "{{name}} a répondu : {{answer}}",
-      "answeredByYou": "Vous avez répondu : {{answer}}",
       "taken": "Cette question a déjà reçu une réponse ou a été fermée.",
       "closed": "Fermée sans réponse."
     },
@@ -1035,11 +1033,22 @@
       "run_failed_one": "N'a pas pu terminer",
       "run_failed_many": "N'ont pas pu terminer",
       "run_failed_other": "N'ont pas pu terminer",
-      "admin_ask_channel_agent": "{{names}} vous demande d'ajouter {{agent}} à #{{label}}",
+      "admin_ask_channel_agent_one": "{{names}} vous demande d'ajouter {{agent}} à #{{label}}",
+      "admin_ask_channel_agent_many": "{{names}} vous demandent d'ajouter {{agent}} à #{{label}}",
+      "admin_ask_channel_agent_other": "{{names}} vous demandent d'ajouter {{agent}} à #{{label}}",
       "admin_ask_create_agents": "{{names}} demande à pouvoir créer des agents",
-      "admin_ask_webhook": "{{names}} vous demande de configurer le webhook {{service}} pour les routines",
-      "admin_ask_voice": "{{names}} vous demande d'activer les messages vocaux",
-      "admin_ask_connector": "{{names}} te demande de connecter {{service}}",
+      "admin_ask_webhook_one": "{{names}} vous demande de configurer le webhook {{service}} pour les routines",
+      "admin_ask_webhook_many": "{{names}} vous demandent de configurer le webhook {{service}} pour les routines",
+      "admin_ask_webhook_other": "{{names}} vous demandent de configurer le webhook {{service}} pour les routines",
+      "admin_ask_voice_one": "{{names}} vous demande d'activer les messages vocaux",
+      "admin_ask_voice_many": "{{names}} vous demandent d'activer les messages vocaux",
+      "admin_ask_voice_other": "{{names}} vous demandent d'activer les messages vocaux",
+      "admin_ask_connector_one": "{{names}} te demande de connecter {{service}}",
+      "admin_ask_connector_many": "{{names}} te demandent de connecter {{service}}",
+      "admin_ask_connector_other": "{{names}} te demandent de connecter {{service}}",
+      "admin_ask_agent_ai_one": "{{names}} demande une IA pour {{agent}}, qui ne peut pas répondre pour l'instant",
+      "admin_ask_agent_ai_many": "{{names}} demandent une IA pour {{agent}}, qui ne peut pas répondre pour l'instant",
+      "admin_ask_agent_ai_other": "{{names}} demandent une IA pour {{agent}}, qui ne peut pas répondre pour l'instant",
       "routine_paused_one": "Routine en pause",
       "routine_paused_many": "Routines en pause",
       "routine_paused_other": "Routines en pause",
@@ -1237,6 +1246,7 @@
       "members": "membres, personnes, équipe",
       "invites": "inviter, invitation, lien",
       "roles": "autorisations, rôles",
+      "billing": "facture, carte, annuler, résilier, paiement, abonnement",
       "usage": "coûts, dépenses, forfait, tokens, budget, graphiques d’utilisation de l’IA, consommation, modèles",
       "connectors": "intégrations, MCP, services, connecteurs, boutique d'apps",
       "skills": "compétences",
@@ -1345,6 +1355,10 @@
     "accountNoWorkspace": "Pas encore d'espace de travail",
     "teamServerLeadShort": "La même que vous ouvrez dans le navigateur.",
     "teamServerQuestion": "Quelle est l'adresse du serveur ?",
+    "twoStep": {
+      "noApp": "Aucune application d'authentification trouvée. Copiez la clé dans la vôtre.",
+      "share": "Enregistrer ailleurs"
+    },
     "computerSignIn": {
       "title": "Se connecter sur un ordinateur",
       "stepOpen": "Sur l'ordinateur, ouvrez {{server}}.",
@@ -1425,8 +1439,6 @@
     "openImage": "Ouvrir l'image",
     "imageOf": "Image {{index}} sur {{count}}",
     "place": "{{index}} sur {{count}}",
-    "previous": "Image précédente",
-    "next": "Image suivante",
     "noPreviewTitle": "Aucun aperçu",
     "noPreview": "Ce fichier ne s'ouvre pas dans l'app. Envoyez-le vers une autre app pour l'ouvrir.",
     "album": {
@@ -1466,7 +1478,7 @@
         "pdf": "Maintenez le doigt sur la page pour marquer un point"
       },
       "pdfPage": "Page {{page}} sur {{count}}",
-      "pdfFailed": "Impossible d'afficher ce PDF."
+      "pdfFailed": "Impossible d'afficher ce PDF"
     }
   },
   "issues": {
@@ -2210,6 +2222,7 @@
       "appShows": "Il apparaît ici tout seul, pour vous seul jusqu'à ce que vous le partagiez.",
       "appWaiting": "En attente d'un de vos ordinateurs…",
       "appConnected": "Connecté : {{name}}",
+      "asServer": "{{name}} fonctionne comme serveur, et un téléphone a besoin d'un ordinateur connecté avec l'app.",
       "appLine": "Impossible d'y installer l'app ? Utilisez une ligne de terminal",
       "unix": "Linux et macOS",
       "windows": "Windows",
@@ -2263,6 +2276,7 @@
       "title": "Connecter cet iPhone",
       "with": "Avec {{host}}",
       "noHost": "Un iPhone se connecte via l'un de vos Mac. Connectez-en un d'abord.",
+      "connectMac": "Connecter un Mac",
       "step1": "Branchez-le sur {{host}}",
       "step2": "Touchez Se fier sur cet iPhone",
       "step2Text": "Puis saisissez votre code.",
@@ -2516,7 +2530,8 @@
     "another": "Une autre IA",
     "whoUses": "Qui utilise cette IA ?",
     "useOn": "Utiliser pour {{name}}",
-    "useOn_female": "Utiliser pour {{name}}"
+    "useOn_female": "Utiliser pour {{name}}",
+    "chatgptCode": "Dans <0>{{where}}</0>, activez <1>{{name}}</1>."
   },
   "crash": {
     "text": "Réessayez pour continuer.",
@@ -2908,7 +2923,7 @@
       "tooManyPeople": "Choisissez au plus 500 personnes.",
       "tooManyAgents": "Choisissez au plus 200 agents.",
       "sentence": {
-        "none": "Aucun agent ne l'utilise pour l'instant.",
+        "none": "Aucun agent n'est encore choisi.",
         "personalAll": "Vos agents l'utilisent quand vous le demandez.",
         "everyAgent": "Tous les agents",
         "personal_one": "{{agents}} l'utilise quand vous le demandez.",
@@ -2987,7 +3002,7 @@
       "screenIos": "Appuyez longuement sur une zone vide de l’écran d’accueil. Touchez Modifier puis Ajouter un widget, ou touchez +. Recherchez agentes et ajoutez le widget.",
       "screenChoose": "Pour choisir le contenu, appuyez longuement sur le widget et touchez Modifier le widget.",
       "screenLatest": "Cet iPhone affiche le dernier widget autorisé.",
-      "screenAndroid": "Appuyez longuement sur une zone vide de l’écran d’accueil. Touchez Widgets, recherchez agentes et choisissez votre widget."
+      "screenAndroid": "Appuyez longuement sur une zone vide de l’écran d’accueil. Touchez Widgets, recherchez agentes et ajoutez le widget. Pour choisir le contenu, appuyez longuement sur le widget et ouvrez ses paramètres."
     },
     "example": {
       "stats1": "Visiteurs",
@@ -3101,7 +3116,7 @@
     },
     "threads": {
       "title": "Chaque sujet dans sa propre discussion",
-      "text": "Maintenez un message pour répondre dans un fil ou en faire une mission.",
+      "text": "Suivez un fil ou soyez mentionné dans un fil, et il apparaît ici.",
       "action": "Aller aux discussions"
     },
     "chats": {
@@ -3435,7 +3450,7 @@
     "orderSub": "À la limite, les agents passent au compte suivant.",
     "orderGroup": "{{plan}} · {{computer}}",
     "keyFallback": "Continuer avec la clé d'API quand tous les abonnements sont à la limite",
-    "keyFallbackHint": "Après le dernier compte, les agents continuent avec la clé d'API du workspace, facturée à l'usage. Les missions ne passent jamais à la clé.",
+    "keyFallbackHint": "Après le dernier compte, les agents continuent avec la clé d'API du workspace, facturée à l'usage.",
     "keyFallbackLocked": "Seul un admin modifie ceci.",
     "limits": "Limites",
     "usage": "Utilisation par agent",
@@ -3545,6 +3560,10 @@
       "now": "maintenant"
     }
   },
+  "car": {
+    "unsentTitle": "Votre réponse à {{name}} n'est pas partie",
+    "unsentText": "Touchez pour ouvrir la conversation et l'envoyer."
+  },
   "phoneCall": {
     "call": "Appeler",
     "joinCall": "Rejoindre l'appel",
@@ -3631,13 +3650,10 @@
       "actionItems": "Prochaines étapes",
       "decisions": "Décisions",
       "summary": "Résumé",
-      "noOwner": "Sans responsable",
-      "due": "Pour le {{date}}",
+      "notStarted_one": "{{count}} tâche a été créée, mais son agent n’a pas commencé.",
+      "notStarted_many": "{{count}} tâches ont été créées, mais leurs agents n’ont pas commencé.",
+      "notStarted_other": "{{count}} tâches ont été créées, mais leurs agents n’ont pas commencé.",
       "task": "Tâche n° {{number}}",
-      "more_one": "{{count}} de plus dans le compte rendu",
-      "more_many": "{{count}} de plus dans le compte rendu",
-      "more_other": "{{count}} de plus dans le compte rendu",
-      "makeTasks": "Créer les tâches",
       "open": "Ouvrir le compte rendu",
       "tabRecap": "Compte rendu",
       "tabTranscript": "Transcription",

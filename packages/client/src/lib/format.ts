@@ -49,7 +49,7 @@ export const formatBudgetUsd = (locale: string, n: number) =>
   numberFormat(locale, {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Math.round(n * 100) % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(n);
 
@@ -110,14 +110,16 @@ export const clockAt = (locale: string, iso: string, now = new Date()) =>
 
 /**
  * "12 out", "Oct 12", "10月12日", with the year when asked ("12 out 2025", "Oct 12, 2025"): each language's own order,
- * the short month without its period and without the "de" Portuguese and Spanish put around it. Read from the whole
+ * the short month without its period, without the "de" Portuguese and Spanish put around it, and without the "г."
+ * Russian ends a year with, whose period would double a sentence's own. Read from the whole
  * date: Hermes on iOS cuts `formatToParts` at every space, which left "31 de dez." there.
  */
 export const formatShortDate = (locale: string, iso: string, year = false, timeZone?: string) =>
   dateFormat(locale, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), ...inZone(timeZone) })
     .format(new Date(iso))
     .replace(/([^\d\s]{2})\./, "$1")
-    .replace(/ de /g, " ");
+    .replace(/ de /g, " ")
+    .replace(/\sг\.$/, "");
 
 /**
  * When a conversation last moved, as a list of conversations says it (the phone's home and the web's sidebar): the
@@ -448,11 +450,18 @@ export const endOfDay = (ymd: string) => {
 export const toYmd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** Due date: "hoje", "amanhã", "24 out". */
+/** A `YYYY-MM-DD` day: "24 out", with the year when it isn't this one; what isn't a real day comes back as it is. */
+export function formatYmd(locale: string, ymd: string, now = new Date()) {
+  const day = dateOnly(ymd);
+  if (toYmd(day) !== ymd) return ymd;
+  return formatShortDate(locale, day.toISOString(), day.getFullYear() !== now.getFullYear());
+}
+
+/** Due date: "hoje", "amanhã", else as `formatYmd`. */
 export function dueLabel(_t: TFunction, locale: string, ymd: string, now = new Date()) {
-  const iso = dateOnly(ymd).toISOString();
-  const days = daysBetween(iso, now);
-  return days === 0 || days === -1 ? relativeDay(locale, days === 0 ? 0 : 1) : formatShortDate(locale, iso);
+  if (ymd === toYmd(now)) return relativeDay(locale, 0);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return ymd === toYmd(tomorrow) ? relativeDay(locale, 1) : formatYmd(locale, ymd, now);
 }
 
 /** How close a due date is: past (`late`), today or tomorrow (`soon`), else null (an open task's date in its tone). */

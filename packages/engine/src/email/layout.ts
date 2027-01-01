@@ -11,6 +11,7 @@ import {
 import { COMPUTER_ART, COMPUTER_ROWS } from "@agenteschat/ui/computer/portrait";
 import { initialsOf } from "@agenteschat/ui/names";
 import { mix, opaque } from "@agenteschat/ui/sky/math";
+import { widthOf } from "../format";
 import { BREAK } from "./inert";
 
 /** The recipient's language: every language of the app (`@agenteschat/i18n/locale`). */
@@ -20,9 +21,9 @@ export type EmailLocale = AppLocale;
  * Plain text; `{ b }` is bold. `{ mail }` is an address as a mailto link: already a link, no client links it on its
  * own, so it needs none of the hair spaces that break copying typed text (`inertText`). `{ nobr }` stays on one line,
  * moving to the next one whole (a host would break at its hyphens), and breaks inside only when it is longer than a
- * line, so it never widens the email. The layout escapes every string, so the words never hold HTML.
+ * line, so it never widens the email. `{ a }` is a link by its label, the address beside it in plain text. The layout escapes every string, so the words never hold HTML.
  */
-export type Inline = string | { b: string } | { mail: string } | { nobr: string };
+export type Inline = string | { b: string } | { mail: string } | { nobr: string } | { a: string; url: string };
 export type Text = Inline | Inline[];
 export type Block =
   | { p: Text }
@@ -173,21 +174,22 @@ function pictureOf({ color = "sky", eyes = "round", accessory = "none" }: Look) 
 }
 
 /** Classic Outlook has no rgba: hairlines are the solid color they show over their surface. */
-const palette = (t: ThemeColors) => ({
-  page: t.bg,
+const palette = (t: ThemeColors, well: string) => ({
+  page: t.pane,
   card: t.raised,
   border: opaque(t.line2, t.raised),
-  well: t.sunken,
-  wellHair: opaque(t.line, t.sunken),
+  well,
+  wellHair: opaque(t.line, well),
   ink: t.ink,
   text: t.ink2,
   muted: t.muted,
   faint: t.faint,
   action: t.action,
-  onAction: t.onAction,
+  onAction: t.pane,
 });
-const L = palette(light);
-const D = palette(dark);
+const L = palette(light, light.sunken);
+/** A well is the page's near-black: the app's own there is pure black, which no dark rule holds (`DARK`). */
+const D = palette(dark, dark.pane);
 /**
  * The primary button's face, top to foot (`--b1-face` in `packages/ui/src/styles/components.css`): lighter at the top
  * in both designs, the ink under 11% white in light, the bone over 90% of itself on the page in dark.
@@ -217,8 +219,9 @@ const FOOT_LEAD = 4;
 /**
  * The dark design, by class. The media query reaches Apple Mail, the Outlook apps, Samsung and Thunderbird;
  * the same rules under `[data-ogsc]`/`[data-ogsb]` reach Outlook.com and new Outlook, which stamp what
- * they recolour. No rule uses #ffffff: Apple Mail ignores it in dark rules. The Gmail apps read no media query and
- * darken the light design themselves, so nothing in it may depend on a colour they leave alone (`EMAIL_DARK_HEAD`).
+ * they recolour. No rule uses #ffffff, which Apple Mail ignores in dark rules, nor #000000, which mail clients are said
+ * to treat the same way. The Gmail apps read no media query and darken the light design themselves, so nothing in it may
+ * depend on a colour they leave alone (`EMAIL_DARK_HEAD`).
  */
 const DARK = [
   `.bg{background:${D.page}!important}`,
@@ -266,10 +269,6 @@ const LINK_MUTED = `color:${L.muted};text-decoration:underline;text-underline-of
 
 const inlines = (t: Text): Inline[] => (Array.isArray(t) ? t : [t]);
 const nobr = (inner: string) => `<span style="display:inline-block">${inner}</span>`;
-
-/** About how many Latin letters' room `text` takes: Chinese, Japanese and Korean letters take two. */
-const widthOf = (text: string) =>
-  text.length + (text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0);
 
 /**
  * How many letters a text's last two words may take and still move down together: half a phone's line of a heading,
@@ -343,13 +342,17 @@ const html = (t: Text, room: number, bold = `font-weight:600;color:${L.ink}`) =>
         ? `<b class="ink" style="${bold}">${shown(i.b, hold)}</b>`
         : "mail" in i
           ? `<a class="ln-m" href="mailto:${esc(i.mail)}" style="${LINK_MUTED}">${esc(i.mail)}</a>`
-          : nobr(esc(i.nobr));
+          : "a" in i
+            ? `<a class="ln" href="${esc(i.url)}" target="_blank" style="color:${L.ink};text-decoration:underline;text-underline-offset:3px">${esc(i.a)}</a>`
+            : nobr(esc(i.nobr));
   const [head, tail] = closing(inlines(t), room);
   return head.map(part(true)).join("") + (tail.length ? nobr(tail.map(part(false)).join("")) : "");
 };
 const plain = (t: Text) =>
   inlines(t)
-    .map((i) => (typeof i === "string" ? i : "b" in i ? i.b : "mail" in i ? i.mail : i.nobr))
+    .map((i) =>
+      typeof i === "string" ? i : "b" in i ? i.b : "mail" in i ? i.mail : "a" in i ? `${i.a} (${i.url})` : i.nobr,
+    )
     .join("");
 
 const T = (style: string) =>

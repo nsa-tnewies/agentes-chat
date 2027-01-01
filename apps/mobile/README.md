@@ -50,6 +50,12 @@ repository's: a `preview` or an emulator run reads none.
    an account that declared it for its app: Play Console → App content → Full-screen intent permission, for receiving
    calls. Until yours has, set the repository's variable `RINGS_FULL_SCREEN` to `0`: a call then rings on a locked phone
    as a notification alone.
+6. Android Auto reads the app's messages aloud and takes the answer by voice (ADR 0354). Nothing has to be asked for,
+   but Google Play reviews such a release as a car app too: not in internal testing, and before it goes out from open
+   testing on. The reviewer signs in, so give them an account in Play Console → App content → App access. Set the
+   repository's variable `ANDROID_AUTO` to `0` to leave the car out of a build. To try it with no car, use Google's
+   Desktop Head Unit on a computer; for an app that didn't come from the Play Store, also turn on **Unknown sources** in
+   Android Auto's developer settings.
 
 Every preview is signed with the same debug key, so one installs over another. Remove a copy of the app signed with
 another key first.
@@ -64,6 +70,8 @@ Firebase's push. Open it in the phone's browser, or `adb shell am start -a andro
   call going on, which Answer then joins and Decline refuses; made-up ones otherwise).
 - `agentesring://over?after=3`: that ring was answered elsewhere.
 - `agentesring://miss?after=3`: that ring was missed.
+- `agentesring://push?data=<...>`: any other push, a message's included: what the server sends Firebase for a phone
+  (`fcmMessage` in `packages/adapters/src/push-fcm.ts`), as JSON in base64url.
 
 **Android build** with `screens` (an emulator run's number) and `rings` in `tours` walks them on the emulator, the phone
 in use and locked, and keeps a picture of each moment (`.github/scripts/android-rings.sh`).
@@ -174,6 +182,7 @@ Set in the build's environment (the Android and iOS workflows):
 | `APP_VARIANT` | `development` / `preview` / `production`: name and bundle id suffix, so all three install side by side. | `production` |
 | `APP_ID` | Bundle id (iOS) and package (Android), for a build signed under another Apple team or Play account. The share extension, the widget and the app group follow it; the server lists it in `APPLE_APP_BUNDLE_ID`, `ANDROID_APP_PACKAGE` and `APNS_APP_IDS`. Both workflows read it from the repository variable `APP_ID`: the Firebase check, the Play Store upload and the TestFlight status follow it. | `chat.agentes.app` |
 | `RINGS_FULL_SCREEN` | `0` builds an Android app that doesn't ask to show a call over the lock screen (step 5 of "Android on GitHub Actions"). The Android workflow reads it from the repository variable of the same name. | asks |
+| `ANDROID_AUTO` | `0` builds an Android app that Android Auto ignores (step 6 of "Android on GitHub Actions"). The Android workflow reads it from the repository variable of the same name. | in the car |
 
 Why the API URL must equal the public URL: React Native's WebSocket adds an `Origin` derived from the URL
 (`wss://host` → `https://host`). The server accepts a request without `Origin` that carries
@@ -199,13 +208,20 @@ token whose audience is the bundle id `chat.agentes.app` (the server's Apple pro
 
 ## Home Screen widgets
 
-Open a widget on My Home or a shared dashboard, tap **Add to Home Screen**, then **Allow this widget**. Anyone
-looking at the phone's Home Screen can read its data. Read access to the dashboard is enough.
+Placed on its own, the widget shows the person's agents: who is at work, on what, and who waits on them. It reads that
+from the server by itself, with the app closed, with a key the app gives it that opens nothing else and ends as the
+person signs out.
 
-- **Android** asks the launcher to place the widget. Confirm the request, or open **Widgets** on the Home Screen,
-  find **agentes** and choose a card. You can resize the widget and add more than one.
+To show a dashboard widget in its place, open one on My Home or a shared dashboard, tap **Add to Home Screen**, then
+**Allow this widget**. Anyone looking at the phone's Home Screen can read its data. Read access to the dashboard is
+enough.
+
+- **Android** asks the launcher to place the widget. Confirm the request, or open **Widgets** on the Home Screen and
+  find **agentes**. Touch and hold a placement to pick its card, or your team. You can resize the widget and add more
+  than one.
 - **iPhone** users add **agentes** from the widget gallery. On iOS 17 and later, touch and hold a placement and
-  choose **Edit Widget** to pick its card. On iOS 16, all placements show the most recently allowed widget.
+  choose **Edit Widget** to pick its card, or your team. Left on **Automatic**, it shows the most recently allowed
+  widget or, with none, your team, as every placement does on iOS 16.
 
 On Android, the widgets follow the system theme even when the app is closed. These emulator screenshots use
 a sample dashboard.
@@ -217,9 +233,10 @@ choice from the gallery and clears its data. Remove the placement on the Home Sc
 placement alone leaves the card available in the gallery.
 
 The time on the card belongs to the last reading. The app follows dashboard updates, checks again when opened
-and asks for background time while this workspace has enabled widgets. The OS may defer background work. These
-reads never run an agent or change a refresh schedule. Switching workspaces or accounts hides the previous
-workspace's cards. A configured placement that loses its card stays empty.
+and asks for background time while a widget is allowed. The OS may defer background work. These reads never run
+an agent or change a refresh schedule. A card stays whichever workspace or account the app has open, until its
+account signs out. A placement whose card is gone shows the person's agents, and the card again once its widget is
+allowed once more.
 
 Use a native build to test placement. The iOS app and its existing WidgetKit extension must share their app
 group. Use a physical iPhone for background refresh. [ADR 0307](../../docs/adr/0307-home-screen-widgets.md)

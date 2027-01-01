@@ -5,9 +5,9 @@ import {
   MailAuthError,
   MailError,
   type PubSub,
-  urlsIn,
 } from "@agenteschat/adapters";
 import { and, desc, type Executor, eq, gte, ne, or, type SQL, schema, sql } from "@agenteschat/db";
+import { getAgent } from "../agents";
 import type { ArtifactDeps } from "../artifacts";
 import {
   fedByInbound,
@@ -23,10 +23,16 @@ import { sha256 } from "../crypto";
 import { plainLines, stripInvisible } from "../email/inert";
 import { publishListChanged } from "../events";
 import { saveMailAttachment } from "../mail/attachment";
-import { cardFiles, fileIdsArg, fileIdsOf, filesToAttach, withFilesWords } from "../mail/files";
+import { cardFiles, cardMail, fileIdsArg, fileIdsOf, filesToAttach, withFilesWords } from "../mail/files";
+import { mailedLinks } from "../mail/mailed-links";
 import { type MailPreviewFile, mailDetail, withoutReplyPrefix } from "../mail/preview";
-import { isEmailAddress, oneLine } from "../mail/text";
+import { isEmailAddress, oneLine, withoutHalfLink } from "../mail/text";
+import { getMembership } from "../organizations";
 import { runReadOutsideById } from "../outside";
+import { workspaceLocale } from "../requester";
+import { isRightHandId } from "../right-hand";
+import { lodiReach } from "../right-hand-reach";
+import { holderIdOf } from "../runs";
 import { approvalsLevelOf } from "../tools/run-policy";
 import type { CallCheck, ToolContext, ToolDefinition, ToolOutput, ToolSource } from "../tools/types";
 import { untrustedBlock } from "../untrusted";
@@ -35,7 +41,7 @@ import { isGoneThread } from "./domains";
 import { type AgentMailItem, distinctAddresses, forWriterOf, mailLines, mailPart, teammatesAt } from "./ingest";
 import { answersTooFast, emailHealth, OUTGOING, recipientsSql, sendLimitReached } from "./limits";
 import { checksForYou } from "./prompt";
-import { ASIDE_UNTOLD, checksLine, ownMailNow, setAside } from "./self";
+import { ASIDE_UNTOLD, checksLine, ONLY_THEIRS, ownMailNow, setAside } from "./self";
 import {
   answeredSince,
   everyone,
@@ -48,8 +54,18 @@ import {
   sendStopped,
   signed,
 } from "./send";
+import {
+  type AgentSignature,
+  carriedPicture,
+  ownLines,
+  pictureFor,
+  type Signer,
+  signatureSettings,
+  signaturesOn,
+} from "./signature";
+import { readsEmail } from "./views";
 
-const { agentAddresses, agentMailItems, agentMailThreads, agents, organizations } = schema;
+const { agentAddresses, agentMailItems, agentMailThreads, agents, organizationSettings, organizations, users } = schema;
 
 const RECIPIENTS_MAX = 10;
 const THREAD_EMAILS = 30;
@@ -78,34 +94,69 @@ const ANSWERED_SINCE =
 const TOO_FAST =
   "Too many answers in this conversation in a short time. End your turn: the next email may be answered later.";
 
-/** An email as a call would send it, and the address it leaves from. */
+/** An email as a call would send it, and the address it leaves from. Its picture left out: not settled yet. */
 type Planned = OwnEmail & { from: string };
 
-/** The run a call belongs to, as the email tools read it. */
-interface Reader {
+/** The run a call belongs to, as the email tools read it. Made anew for each call, so its reach is as of now. */
+interface Reader extends Reach {
   ctx: ToolContext;
   authority: RunAuthority | null;
-  /** The email behind an outsider's run: all that run reads is its conversation. */
-  outsideItem: string | null;
+  /** Somebody outside is behind it. */
+  stranger: boolean;
 }
 
-/** The agent's emails this run may read. Never a held one; in an outsider's run, only what its writer may get. */
-function readable({ ctx, outsideItem }: Reader): SQL {
-  const its = and(eq(agentMailItems.agentId, ctx.agentId), ne(agentMailItems.state, "held")) as SQL;
-  if (!outsideItem) return its;
-  return and(
-    its,
-    sql`${agentMailItems.threadId} = (select i.thread_id from ${agentMailItems} i where i.id = ${outsideItem}::uuid)`,
-    or(forWriterOf(outsideItem), eq(agentMailItems.runId, ctx.runId), sql`${agentMailItems.id} = ${outsideItem}::uuid`),
-  ) as SQL;
+/**
+ * Which of the agent's emails a run may read. `theirs`: those the person it works for wrote or got. `thread`: the
+ * conversation of the email that started it.
+ */
+interface Reach {
+  reads: "all" | "theirs" | "thread" | "nothing";
+  which: SQL;
 }
+
+/**
+ * Never a held email. An outsider's run reads what its writer may get. The right hand's own mailbox is one for the whole
+ * workspace, so it reads there for the person it works for, where they alone get the answer: what its Email page shows
+ * them, or the emails they are in. A run an email started reads that conversation, a colleague's too.
+ */
+async function reachOf(ctx: ToolContext, authority: RunAuthority | null): Promise<Reach> {
+  const its = and(eq(agentMailItems.agentId, ctx.agentId), ne(agentMailItems.state, "held")) as SQL;
+  const rightHand = await isRightHandId(ctx.db, ctx.orgId, ctx.agentId);
+  if (mailFed(authority) && (rightHand || strangerMail(authority))) {
+    const { itemId } = authority.mail;
+    const thread = and(
+      its,
+      sql`${agentMailItems.threadId} = (select i.thread_id from ${agentMailItems} i where i.id = ${itemId}::uuid)`,
+      or(forWriterOf(itemId), eq(agentMailItems.runId, ctx.runId), sql`${agentMailItems.id} = ${itemId}::uuid`),
+    ) as SQL;
+    return { reads: "thread", which: thread };
+  }
+  if (!rightHand) return { reads: "all", which: its };
+  const reach = await lodiReach(ctx);
+  const [agent, membership] = reach?.alone
+    ? await Promise.all([getAgent(ctx.db, ctx.orgId, ctx.agentId), getMembership(ctx.db, reach.personId, ctx.orgId)])
+    : [];
+  if (!reach || !agent || !membership) return { reads: "nothing", which: sql`false` };
+  if (readsEmail(agent, reach.personId, membership)) return { reads: "all", which: its };
+  return { reads: "theirs", which: and(its, withPerson(reach.personId)) as SQL };
+}
+
+/** Whether a run finds whatever is sent to the agent's address, a sign-up's code included: only then it signs up with it. */
+export const readsAllOwnMail = async (ctx: ToolContext, authority: RunAuthority | null): Promise<boolean> =>
+  (await reachOf(ctx, authority)).reads === "all";
+
+/** The emails a person wrote from, or got at, their account's address: a confirmed one, or it is only a claim. */
+const withPerson = (userId: string): SQL => sql`exists (select 1 from ${users} u
+  where u.id = ${userId} and u.email_verified
+    and ((${agentMailItems.verified} and ${agentMailItems.memberId} = u.id and ${agentMailItems.fromAddress} = lower(u.email))
+      or (${agentMailItems.state} <> 'failed' and ${recipientsSql} @> array[lower(u.email)])))`;
 
 async function emailOf(reader: Reader, id: string): Promise<AgentMailItem | null> {
   if (!UUID.test(id)) return null;
   const [item] = await reader.ctx.db
     .select()
     .from(agentMailItems)
-    .where(and(readable(reader), eq(agentMailItems.id, id)));
+    .where(and(reader.which, eq(agentMailItems.id, id)));
   return item ?? null;
 }
 
@@ -163,10 +214,18 @@ export function createAgentMailToolSource({
     async tools(ctx, run) {
       if (!agentMailFor(ctx.orgId)) return [];
       const [own] = await ctx.db
-        .select({ address: agentAddresses, agent: agents.name, workspace: organizations.name })
+        .select({
+          address: agentAddresses,
+          agent: agents.name,
+          look: agents.appearance,
+          workspace: organizations.name,
+          accent: organizations.accent,
+          everyone: { signature: organizationSettings.mailSignature, own: organizationSettings.mailSignatureOwn },
+        })
         .from(agentAddresses)
         .innerJoin(agents, eq(agents.id, agentAddresses.agentId))
         .innerJoin(organizations, eq(organizations.id, agentAddresses.orgId))
+        .leftJoin(organizationSettings, eq(organizationSettings.orgId, agentAddresses.orgId))
         .where(and(eq(agentAddresses.agentId, ctx.agentId), agentAddresses.isCurrent));
       // One whose inbox is being made has them too: an email it may send now leaves once the inbox is there.
       if (!own?.address.enabled || own.address.state === "failed") return [];
@@ -176,12 +235,12 @@ export function createAgentMailToolSource({
       if (authority?.kind === "unattended" && authority.reason === "app" && !mailFed(authority)) return [];
       if (authority?.kind === "routine" && authority.brief?.widget) return [];
       if (!mailFed(authority) && (await run?.mission?.())) return [];
-      const outsideItem = stranger && mailFed(authority) ? authority.mail.itemId : null;
       const paused = mailFed(authority) ? await emailHealth(ctx.db, ctx.orgId) : null;
       return ownMailTools({
-        reader: { ctx, authority, outsideItem },
+        reader: { ctx, authority, stranger, ...(await reachOf(ctx, authority)) },
         address: own.address,
-        names: own,
+        signer: { ...own, orgId: ctx.orgId, locale: await workspaceLocale(ctx.db, ctx.orgId) },
+        signature: signaturesOn(ctx.orgId) ? signatureSettings(own.address.signature, own.everyone).used : null,
         artifacts,
         pubsub,
         closed: paused?.status === "paused" ? ` You can't send now: ${pausedWhy(paused)}` : "",
@@ -193,17 +252,32 @@ export function createAgentMailToolSource({
 function ownMailTools(o: {
   reader: Reader;
   address: AgentAddress;
-  names: { agent: string; workspace: string };
+  signer: Signer;
+  /** What it signs with; null: its name and the workspace's alone. */
+  signature: AgentSignature | null;
   artifacts?: ArtifactDeps;
   pubsub?: PubSub;
   /** Added to what the senders say of themselves: why they can't send now. */
   closed: string;
 }): ToolDefinition[] {
-  const { reader, address, names } = o;
-  const { authority } = reader;
-  const stranger = reader.outsideItem !== null;
+  const { reader, address, signer, signature } = o;
+  const { authority, stranger, reads } = reader;
   // Who was set aside is the workspace's to know: never in a run somebody outside feeds.
-  const tellsAside = !stranger && authority !== null && !fedByWebhook(authority) && !fedByInbound(authority);
+  const tellsAside = reads === "all" && authority !== null && !fedByWebhook(authority) && !fedByInbound(authority);
+
+  /**
+   * Which address is a colleague's is from inside, and what these tools answer a stranger's run may be passed on with
+   * nobody asked (`NOTHING_INSIDE`). Such a run has no tool to write to them in the chat either.
+   */
+  const tellsTeam = !stranger;
+
+  /** What the outbound check is told of the links in these emails, as shown. */
+  const linksIn = (emails: { item: AgentMailItem; text: string }[]) =>
+    mailedLinks(
+      reader.ctx,
+      [address.address],
+      emails.map(({ item, text }) => ({ at: item.storedAt, text })),
+    );
 
   const make = (
     name: string,
@@ -221,7 +295,7 @@ function ownMailTools(o: {
 
   const search = make(
     "search",
-    "Search the emails of your own address, newest first: also a sign-up or sign-in code or link sent to it. The answer starts with the address you have now.",
+    `Search the emails of your own address, newest first: ${reads === "all" ? "also a sign-up or sign-in code or link sent to it" : "here only those the person you work for wrote or got"}. The answer starts with the address you have now.`,
     {
       query: { type: "string", maxLength: 200, description: "Words in the subject or the text." },
       from: { type: "string", maxLength: 320, description: "An address, or part of one." },
@@ -243,7 +317,7 @@ function ownMailTools(o: {
           .from(agentMailItems)
           .where(
             and(
-              readable(reader),
+              reader.which,
               has(input.query, sql`${agentMailItems.subject}, ${agentMailItems.text}`),
               has(input.from, sql`${agentMailItems.fromAddress}, ${agentMailItems.fromName}`),
               since ? gte(agentMailItems.at, since) : undefined,
@@ -251,7 +325,7 @@ function ownMailTools(o: {
           )
           .orderBy(desc(agentMailItems.at))
           .limit(typeof input.limit === "number" ? input.limit : 10);
-        const own = await ownMailNow(db, { id: agentId, orgId });
+        const own = await ownMailNow(db, { id: agentId, orgId }, reads === "all");
         // Whatever words it looked for: a match would tell something of what they say.
         const aside = tellsAside
           ? await setAside(
@@ -260,11 +334,16 @@ function ownMailTools(o: {
               gte(agentMailItems.at, since ?? new Date(Date.now() - ASIDE_MS)),
               str(input.from).trim(),
             )
-          : ASIDE_UNTOLD;
-        const found = items.map((item) => `Thread id: ${item.threadId ?? "none yet"}\n${checked(item, snippet(item))}`);
+          : reads === "theirs"
+            ? ONLY_THEIRS
+            : ASIDE_UNTOLD;
+        const found = items.map((item) => ({ item, text: snippet(item) }));
+        const lines = found.map(
+          ({ item, text }) => `Thread id: ${item.threadId ?? "none yet"}\n${checked(item, text)}`,
+        );
         return {
-          content: [own, ...(found.length > 0 ? found : ["No emails found."]), aside].filter(Boolean).join("\n\n"),
-          ...sentLinks(items),
+          content: [own, ...(lines.length > 0 ? lines : ["No emails found."]), aside].filter(Boolean).join("\n\n"),
+          data: await linksIn(found),
         };
       },
     },
@@ -291,22 +370,23 @@ function ownMailTools(o: {
           if (item?.threadId !== threadId) return { content: NO_EMAIL, isError: true };
           if (start > 0 && start >= (item.text ?? "").length)
             return { content: "This email's text ends before that.", isError: true };
-          return { content: checked(item, shown(item, EMAIL_CHARS, start), stranger), ...sentLinks([item]) };
+          const text = shown(item, EMAIL_CHARS, start);
+          return { content: checked(item, text, stranger), data: await linksIn([{ item, text }]) };
         }
         const newest = !UUID.test(threadId)
           ? []
           : await db
               .select()
               .from(agentMailItems)
-              .where(and(readable(reader), eq(agentMailItems.threadId, threadId)))
+              .where(and(reader.which, eq(agentMailItems.threadId, threadId)))
               .orderBy(desc(agentMailItems.at), desc(agentMailItems.id))
               .limit(THREAD_EMAILS);
         if (newest.length === 0) return { content: "There is no such thread here.", isError: true };
         const max = Math.max(1000, Math.min(EMAIL_CHARS, Math.floor(THREAD_CHARS / newest.length)));
-        const links = sentLinks(newest);
-        const emails = newest.reverse().map((item) => checked(item, shown(item, max), stranger));
+        const thread = newest.reverse().map((item) => ({ item, text: shown(item, max) }));
+        const emails = thread.map(({ item, text }) => checked(item, text, stranger));
         const aside = tellsAside ? await setAside(db, agentId, eq(agentMailItems.threadId, threadId)) : null;
-        return { content: [...emails, ...(aside ? [aside] : [])].join("\n\n"), ...links };
+        return { content: [...emails, ...(aside ? [aside] : [])].join("\n\n"), data: await linksIn(thread) };
       },
     },
   );
@@ -354,15 +434,26 @@ function ownMailTools(o: {
   const planned = new Map<string, Planned & { files: MailPreviewFile[] }>();
   const callOf = ({ email_id, to, cc, bcc, subject, body, file_ids }: Record<string, unknown>) =>
     JSON.stringify([email_id, to, cc, bcc, subject, body, file_ids]);
-  /** What it attaches; a string: why it can't. Whoever is outside hears nothing of a file they name. */
-  const toAttach = (input: Record<string, unknown>, ctx: ToolContext) =>
-    files ? filesToAttach(files, ctx, input, AGENT_MAIL_FILES_MAX_BYTES, stranger) : [];
+  /**
+   * What it attaches beside a picture of `taken` bytes; a string: why it can't. Whoever is outside hears nothing of a
+   * file they name.
+   */
+  const toAttach = (input: Record<string, unknown>, ctx: ToolContext, taken = 0) =>
+    files ? filesToAttach(files, ctx, input, AGENT_MAIL_FILES_MAX_BYTES - taken, stranger) : [];
+  const words = (input: Record<string, unknown>) => signed(str(input.body), signer, ownLines(signature));
 
-  const plan = async (verb: "send" | "reply", input: Record<string, unknown>): Promise<Planned | string> => {
+  /** `ctx`: the call's own, whose card says word for word what leaves, whatever the names and the settings are by now. */
+  const plan = async (
+    verb: "send" | "reply",
+    input: Record<string, unknown>,
+    ctx?: ToolContext,
+  ): Promise<Planned | string> => {
+    const card = ctx && (await cardMail(ctx));
     const rest = {
       cc: list(input.cc),
       bcc: list(input.bcc),
-      text: signed(str(input.body), names.agent, names.workspace),
+      text: card?.body ?? words(input),
+      ...(card && { signature: card.signature ?? null }),
     };
     if (verb === "send")
       return {
@@ -391,23 +482,36 @@ function ownMailTools(o: {
     };
   };
 
+  /**
+   * The picture an email carries and its bytes: its card's, or one drawn now for the first email of a conversation that
+   * has one.
+   */
+  const pictureOf = async (db: ToolContext["db"], email: Planned) => {
+    if (email.signature !== undefined) return { picture: email.signature, size: 0 };
+    const { answers } = email;
+    const later = answers?.threadId ? await carriedPicture(db, answers.threadId) : false;
+    // Its words say all that the picture does: an email never fails for the want of one.
+    const drawn = signature && !later ? await pictureFor(db, signer, signature).catch(() => null) : null;
+    return drawn ?? { picture: null, size: 0 };
+  };
+
   const checkCall =
     (verb: "send" | "reply") =>
     async (input: Record<string, unknown>, ctx: ToolContext): Promise<CallCheck> => {
       const now = new Date();
-      const email = await plan(verb, input);
+      const email = await plan(verb, input, ctx);
       if (typeof email === "string") return refuse(email);
       const recipients = everyone(email);
       if (!plainLines(str(input.body)).trim()) return refuse("Write the email in body.");
       if (email.to.length === 0) return refuse("Give at least one address in to.");
-      const invalid = recipients.find((a) => !isEmailAddress(a) || stripInvisible(a) !== a);
+      const invalid = recipients.find((a) => !isEmailAddress(a) || plainLines(stripInvisible(a)) !== a);
       if (invalid) return refuse(`"${oneLine(invalid, 80)}" is not an email address.`);
       if (recipients.length > RECIPIENTS_MAX) return refuse(`An email goes to at most ${RECIPIENTS_MAX} people.`);
       // It may have joined the run of somebody who is still here, which `senderLeft` says nothing of.
       const { answers } = email;
       const memberId = mailFed(authority) && !ctx.approved && answers?.internal ? answers.memberId : null;
       if (memberId && (await mailWriterLeft(ctx.db, ctx.orgId, { memberId }))) return refuse(WRITER_LEFT);
-      const stopped = await sendStopped(ctx.db, email.addressId, now);
+      const stopped = await sendStopped(ctx.db, { addressId: email.addressId, recipients, tellsTeam }, now);
       if (stopped) return refuse(stopped.message);
       const limit = await sendLimitReached(ctx.db, ctx, recipients, now);
       if (limit) return refuse(limit);
@@ -422,10 +526,11 @@ function ownMailTools(o: {
         if (alone && (await answersTooFast(ctx.db, threadId, now)) && (await level(ctx)) === "never")
           return refuse(TOO_FAST);
       }
+      const { picture, size } = await pictureOf(ctx.db, email);
       // Once approved, `execute` holds them to what the card named.
-      const attached = ctx.approved ? [] : await toAttach(input, ctx);
+      const attached = ctx.approved ? [] : await toAttach(input, ctx, size);
       if (typeof attached === "string") return refuse(attached);
-      planned.set(callOf(input), { ...email, files: cardFiles(attached) });
+      planned.set(callOf(input), { ...email, signature: picture, files: cardFiles(attached) });
       return { ok: true };
     };
 
@@ -471,16 +576,21 @@ function ownMailTools(o: {
         cc: email?.cc ?? list(input.cc),
         bcc: email?.bcc ?? list(input.bcc),
         subject,
-        body: email?.text ?? signed(str(input.body), names.agent, names.workspace),
+        body: email?.text ?? words(input),
         original: original ? { subject: original.subject ?? "", from: original.fromAddress } : null,
         files: email?.files ?? [],
+        signature: email?.signature ?? undefined,
       }),
     };
   };
 
   const execute = (verb: "send" | "reply") => async (input: Record<string, unknown>, ctx: ToolContext) => {
-    const email = await plan(verb, input);
+    const email = await plan(verb, input, ctx);
     if (typeof email === "string") return { content: email, isError: true };
+    const { picture, size } = await pictureOf(ctx.db, {
+      signature: planned.get(callOf(input))?.signature,
+      ...email,
+    });
     const result = await sendOwnEmail(
       ctx.db,
       {
@@ -488,11 +598,12 @@ function ownMailTools(o: {
         agentId: ctx.agentId,
         runId: ctx.runId,
         // What it sends too: a model server that names calls by their place gives two emails of a run one id.
-        key: sha256(JSON.stringify([ctx.runId, ctx.toolUseId ?? crypto.randomUUID(), verb, callOf(input)])),
+        key: sha256(JSON.stringify([holderIdOf(ctx), ctx.toolUseId ?? crypto.randomUUID(), verb, callOf(input)])),
         approvalId: ctx.approvalId,
+        tellsTeam,
       },
-      email,
-      () => toAttach(input, ctx),
+      { ...email, signature: picture },
+      () => toAttach(input, ctx, size),
     );
     // Refused too: one the provider turned down is in Sent.
     await publishListChanged(o.pubsub, ctx.orgId, "email");
@@ -530,7 +641,8 @@ function ownMailTools(o: {
     sender("send"),
   );
 
-  return [...(stranger ? [] : [search]), read, ...(attachment ? [attachment] : []), reply, send];
+  if (reads === "nothing") return [send];
+  return [...(reads === "thread" ? [] : [search]), read, ...(attachment ? [attachment] : []), reply, send];
 }
 
 const level = (ctx: ToolContext) => approvalsLevelOf(ctx.db, ctx.orgId, ctx.agentId);
@@ -539,23 +651,13 @@ const level = (ctx: ToolContext) => approvalsLevelOf(ctx.db, ctx.orgId, ctx.agen
 const checked = (item: AgentMailItem, text: string, stranger = false) =>
   item.direction === "in" ? `${stranger ? checksForYou(checksLine(item)) : checksLine(item)}\n${text}` : text;
 
-const SENT_LINKS = 20;
-
-/**
- * The links people outside wrote in these emails, for the outbound check (`addResult`): their sender knows all they
- * carry. Never those of an email from inside, which an agent may have written.
- */
-function sentLinks(items: AgentMailItem[]): Pick<ToolOutput, "data"> {
-  const theirs = items.filter((item) => item.direction === "in" && !item.internal);
-  const links = [...new Set(theirs.flatMap((item) => urlsIn(item.text ?? "")))].filter((u) => u.includes("?"));
-  return links.length > 0 ? { data: { sentLinks: links.slice(0, SENT_LINKS) } } : {};
-}
-
 /** A search result: enough of the text to hold a code. */
-const snippet = (item: AgentMailItem) =>
-  item.direction === "in"
-    ? untrustedBlock("email", mailLines({ ...item, text: oneLine(item.text ?? "", SNIPPET_CHARS) }))
-    : shown({ ...item, text: oneLine(item.text ?? "", SNIPPET_CHARS) }, SNIPPET_CHARS);
+const snippet = (item: AgentMailItem) => {
+  const text = withoutHalfLink(oneLine(item.text ?? "", SNIPPET_CHARS));
+  return item.direction === "in"
+    ? untrustedBlock("email", mailLines({ ...item, text }))
+    : shown({ ...item, text }, SNIPPET_CHARS);
+};
 
 function said(result: SendResult, email: OwnEmail): ToolOutput {
   const to = everyone(email).join(", ");

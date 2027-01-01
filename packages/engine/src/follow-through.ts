@@ -24,6 +24,7 @@ import { mailFed, mailWriterLeft, messageRoot, runAuthority, samePrincipal } fro
 import { askStillOpen, unrequested } from "./brakes";
 import { caches } from "./cache";
 import { requireChannelAccess } from "./channels";
+import { POST_MESSAGE_TOOL, SEND_DM_TOOL } from "./chat-tool-names";
 import { confidentialThreadSql } from "./confidential";
 import { handOffsFrom, sentOpen } from "./consultations";
 import { getChannelCached } from "./context";
@@ -34,6 +35,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { publishMessageCreated } from "./events";
 import { cutText, cutTextEnd, numberRefs } from "./format";
 import type { Judge } from "./judge";
+import { liveTaskWhere } from "./live-tasks";
 import { getMessage, insertMessage, type Message, messageView } from "./messages";
 import { isWithdrawnHandoff } from "./open-requests";
 import { can } from "./organizations";
@@ -44,8 +46,10 @@ import { deliverNoticeToRun, lateNoticeSent } from "./run-resume";
 import { runColumns } from "./run-state";
 import { type AgentRun, replyThreadOf } from "./runs";
 import { runStretchOf } from "./stretch";
+import { ownChatOffered, returnsToOwnChat, stopOwnChatTool } from "./surfaces/told-there";
 import { channelReaderSql } from "./task-access";
 import type { ToolContext, ToolDefinition, ToolOutput, ToolSource } from "./tools/types";
+import { quotedUntrusted } from "./untrusted";
 import { handedHome, STEER_WORK_TOOL } from "./works";
 
 /**
@@ -57,7 +61,8 @@ import { handedHome, STEER_WORK_TOOL } from "./works";
  * that conversation (`wakeFollowUp`).
  */
 
-const { agentRuns, agentRunSteps, agents, agentWorks, channels, messages, outbox, routines, users } = schema;
+const { agentRuns, agentRunSteps, agents, agentWorks, channels, machineTasks, messages, outbox, routines, users } =
+  schema;
 
 export const FOLLOW_UP_TOOL = "follow_up";
 export const CANCEL_FOLLOW_UP_TOOL = "cancel_follow_up";
@@ -311,6 +316,46 @@ export async function comesBackHere(db: Executor, run: AgentRun) {
           .limit(1),
   ]);
   return followUps.length > 0 || reminders.length > 0 || works.length > 0;
+}
+
+/** Whether a task this run started (`start_task`) is still running or in line: its end brings the agent back. */
+export async function taskStillRuns(db: Executor, run: Pick<AgentRun, "id" | "orgId" | "agentId">) {
+  const [task] = await db
+    .select({ id: machineTasks.id })
+    .from(machineTasks)
+    .where(
+      and(
+        eq(machineTasks.orgId, run.orgId),
+        eq(machineTasks.agentId, run.agentId),
+        eq(machineTasks.runId, run.id),
+        liveTaskWhere(),
+      ),
+    )
+    .limit(1);
+  return Boolean(task);
+}
+
+/**
+ * Whether the run, since its last message here, put something where people see it without its words: a message in
+ * another conversation, a DM, or a reminder (its own line and time).
+ */
+export async function shownSinceLastMessage(db: Executor, run: Pick<AgentRun, "id" | "orgId">) {
+  const [shown] = await db
+    .select({ id: agentRunSteps.id })
+    .from(agentRunSteps)
+    .where(
+      and(
+        eq(agentRunSteps.orgId, run.orgId),
+        eq(agentRunSteps.runId, run.id),
+        eq(agentRunSteps.kind, "tool_result"),
+        inArray(sql`${agentRunSteps.data}->>'name'`, [POST_MESSAGE_TOOL, SEND_DM_TOOL, "schedule_reminder"]),
+        sql`${agentRunSteps.data}->>'isError' is distinct from 'true'`,
+        sql`${agentRunSteps.seq} > coalesce((select max(m.seq) from ${agentRunSteps} m
+          where m.run_id = ${run.id} and m.kind = 'message'), 0)`,
+      ),
+    )
+    .limit(1);
+  return Boolean(shown);
 }
 
 /**
@@ -605,11 +650,13 @@ export function createFollowUpToolSource(deps: { pubsub?: PubSub }): ToolSource 
             const before = noteOf(twin);
             if (here && !before.includes(note)) {
               const text = cutText(`${before}\n\n${note}`, MERGED_NOTE_MAX);
+              const alsoRunIds = [refsOf(twin).alsoRunIds, run.id].filter(Boolean).join(",");
               await tx
                 .update(messages)
                 .set({
                   body: text,
-                  meta: sql`jsonb_set(${messages.meta}, '{notice,text}', ${JSON.stringify(text)}::jsonb)`,
+                  meta: sql`jsonb_set(jsonb_set(${messages.meta}, '{notice,text}', ${JSON.stringify(text)}::jsonb),
+                    '{notice,refs,alsoRunIds}', ${JSON.stringify(alsoRunIds)}::jsonb)`,
                 })
                 .where(and(eq(messages.orgId, run.orgId), eq(messages.id, twin.id)));
             }
@@ -729,7 +776,18 @@ export function createFollowUpToolSource(deps: { pubsub?: PubSub }): ToolSource 
       },
     },
   ];
-  return { name: "follow-ups", tools: async () => tools };
+  return {
+    name: "follow-ups",
+    serves: tools.map((t) => t.name),
+    tools: async (ctx) => {
+      const surface = await ownChatOffered(ctx);
+      if (!surface) return tools;
+      return [
+        ...tools.map((t) => (t.name === FOLLOW_UP_TOOL ? returnsToOwnChat(t, surface) : t)),
+        stopOwnChatTool(surface),
+      ];
+    },
+  };
 }
 
 /**
@@ -806,6 +864,8 @@ export async function wakeFollowUp(deps: { db: Database; pubsub?: PubSub }, orgI
           at: refs.at ?? "",
           about: refs.about ?? "",
           wake: "1",
+          // The runs whose notes it took too: what it brings back is theirs as well.
+          ...(refs.alsoRunIds ? { alsoRunIds: refs.alsoRunIds } : {}),
           ...(asker ? { askerRunId: asker.runId } : {}),
         },
       },
@@ -1088,7 +1148,7 @@ export async function returnsBrief(db: Executor, run: AgentRun) {
     .slice(0, BRIEF_RETURNS)
     .map(({ r, refs }) => {
       const here = r.channel_id === run.channelId && r.thread_id === thread;
-      return `- id ${r.id}: "${refs.about ?? ""}", due ${refs.at ?? ""}, ${here ? "here" : returnPlace(r)}`;
+      return `- id ${r.id}: ${quotedUntrusted(refs.about ?? "", 80)}, due ${refs.at ?? ""}, ${here ? "here" : returnPlace(r)}`;
     });
   if (lines.length === 0) return null;
   return [

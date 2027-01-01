@@ -29,7 +29,7 @@ import type { NoAiCardReason } from "./no-ai";
 import { personBehindCall } from "./requester";
 import type { RoutineBrief } from "./routine-brief";
 import { runnerUpdateWay } from "./runner-update";
-import { type AgentRun, isCliFailure } from "./runs";
+import { type AgentRun, askedByRunOf, isCliFailure } from "./runs";
 import { SANDBOX_FILES_SCOPE, SANDBOX_SCOPE } from "./sandbox-scope";
 import { scrubSignIns } from "./tool-detail";
 import { outsideFed } from "./tools/run-policy";
@@ -233,6 +233,13 @@ export const rightHandPermanent = (what: string) =>
 export const rightHandNameFixed = () =>
   new ForbiddenError("The team's right hand keeps the same name and handle", "agent.right_hand_name");
 
+/** 403 `agent.right_hand_text`: what everyone's right hand obeys is an administrator's to write (`writesAgent`). */
+export const rightHandText = () =>
+  new ForbiddenError(
+    "Only an administrator changes the instructions and the team skills of the team's right hand",
+    "agent.right_hand_text",
+  );
+
 /**
  * What may change on it, as on any agent and by whoever may (ADR 0137, addendum of 2026-12-02): its instructions, AI
  * and model, budget, how much it asks. Look and audience have their own calls. Its name and handle are fixed
@@ -315,12 +322,15 @@ export async function scrubRightHandReply(
  * a channel, and for any other agent.
  */
 export async function rightHandReader(
-  ctx: Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "triggerMessageId"> & { db: Executor },
+  ctx: Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "bridge" | "triggerMessageId"> & {
+    db: Executor;
+  },
 ): Promise<string | null> {
   if (!(await isRightHandId(ctx.db, ctx.orgId, ctx.agentId))) return null;
   const behind = await personBehindCall(ctx);
   if (behind) return (await readsAlone(ctx.db, ctx.channelId, behind, ctx.agentId)) ? behind : null;
-  const authority = ctx.runId ? await runAuthorityById(ctx.db, ctx.orgId, ctx.runId) : null;
+  const runId = askedByRunOf(ctx);
+  const authority = runId ? await runAuthorityById(ctx.db, ctx.orgId, runId) : null;
   const creator = authority && !actsForNobody(authority) ? accountablePerson(authority) : null;
   if (!creator) return null;
   if (await readsAlone(ctx.db, ctx.channelId, creator, ctx.agentId)) return creator;
@@ -384,7 +394,9 @@ export const seesSharedSeat = async (db: Executor, orgId: string, channelId: str
 
 /** The right hand anywhere but a person's own DM with it: what only reads or writes for that person stays out. */
 export async function rightHandAway(
-  ctx: Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "triggerMessageId"> & { db: Executor },
+  ctx: Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "bridge" | "triggerMessageId"> & {
+    db: Executor;
+  },
 ) {
   return (await isRightHandId(ctx.db, ctx.orgId, ctx.agentId)) && !(await rightHandReader(ctx));
 }

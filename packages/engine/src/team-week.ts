@@ -40,6 +40,7 @@ import { cutText, stringsOf } from "./format";
 import { commentIssue } from "./issues";
 import { hasKpis, type KpiReading, kpiBetter, kpiSourcesExist, readKpis, sharpKpi, stopKpi } from "./kpis";
 import { getMessage, postPersonMessage } from "./messages";
+import { adminReadsSql, inTheApp, withOwnReach } from "./own-reach";
 import { maySql } from "./permissions";
 import { pushStrings } from "./push-messages";
 import { personLocale } from "./requester";
@@ -578,7 +579,7 @@ export async function buildTeamWeek(db: Database, w: Window): Promise<BuiltCard 
 /** A channel this person reads: public, theirs, or any channel for an administrator. Over `channels c`. */
 const visibleSql = (w: Window) => sql`(c.visibility = 'public' or exists (select 1 from channel_members vm
     where vm.channel_id = c.id and vm.user_id = ${w.userId})
-    or (c.kind = 'channel' and ${maySql(w.orgId, sql`${w.userId}::text`, "administrator")}))`;
+    or (c.kind = 'channel' and ${adminReadsSql(w.orgId, sql`${w.userId}::text`)}))`;
 
 /** The team's runs (no built-in agent's) that began between two moments. Over `agent_runs r`. */
 const teamRunsSql = (w: Window, start: Date, end: Date) => sql`r.org_id = ${w.orgId}
@@ -893,13 +894,13 @@ export async function buildTeamDay(
     }));
 
   // What waits on them is their inbox's own list. Approvals keep their rows, for the agents that list says ask.
-  const waiting = await listWaiting({ db }, w.userId, w.orgId);
+  const waiting = await inTheApp(() => listWaiting({ db }, w.userId, w.orgId));
   const asked = waiting.items.filter((i) => i.kind !== "approval");
   const asking = new Set(
     waiting.items.flatMap((i) => (i.kind === "approval" && i.asker?.type === "agent" ? [i.asker.id] : [])),
   );
   const approvals = asking.size
-    ? (await listApprovals(db, w.userId, w.orgId, { status: "pending", limit: 200 })).filter(
+    ? (await inTheApp(() => listApprovals(db, w.userId, w.orgId, { status: "pending", limit: 200 }))).filter(
         (a) => a.canDecide && asking.has(a.agentId),
       )
     : [];
@@ -926,7 +927,7 @@ export async function buildTeamDay(
   const digested =
     w.digest === true &&
     approvals.length >= DIGEST_FROM &&
-    (await digestWaitingOn(db, w.orgId, w.userId, new Date())).length >= DIGEST_FROM;
+    (await inTheApp(() => digestWaitingOn(db, w.orgId, w.userId, new Date()))).length >= DIGEST_FROM;
   const newWaiting = waiting.items.some(
     (i) => !seen.has(i.id) && (i.kind === "approval" ? !digested && wanted("approvals") : wanted("waiting")),
   );
@@ -1361,15 +1362,11 @@ export async function postTeamWeek(
       before && before.getTime() < slot.getTime() ? new Date(Math.max(before.getTime(), slot.getTime() - reach)) : span;
     // Not this card's day at their pace: only what waits on them or stops their agents posts it.
     const quiet = days === null || (!!before && slot.getTime() - before.getTime() < days * DAY_MS - POST_WINDOW_MS);
-    built = await buildTeamDay(db, {
-      ...w,
-      start,
-      seen: stringsOf(last?.card?.seen),
-      digest: !prefs.digestOff,
-      quiet,
-    });
+    built = await withOwnReach(() =>
+      buildTeamDay(db, { ...w, start, seen: stringsOf(last?.card?.seen), digest: !prefs.digestOff, quiet }),
+    );
   } else {
-    const week = await buildTeamWeek(db, w);
+    const week = await withOwnReach(() => buildTeamWeek(db, w));
     if (week && deps.writeLead) week.lead = (await weekLead(deps, w, week)) ?? undefined;
     built = week && { card: week, push: true };
   }

@@ -143,8 +143,8 @@ The same for Claude Code, Codex, Cursor, OpenCode, Grok Build and the Antigravit
   the pinned build itself, checks the hash (a mismatch is never used), unpacks it aside and moves it in whole under its
   own home, and every call of that CLI's command runs it (Codex on Windows starts through `codexLaunch`, which takes the
   same copy). The person's install is never touched. One fetch per CLI at
-  a time; a failure waits 30 minutes unless someone asks again. Every process the runner starts runs with each CLI's
-  self-update switched off (`CLI_NO_SELF_UPDATE`), so the version checked is the one that runs.
+  a time; a failure waits 30 minutes unless someone asks again or the pin moves. Every process the runner starts runs
+  with each CLI's self-update switched off (`CLI_NO_SELF_UPDATE`), so the version checked is the one that runs.
 - **System mode** (amended, protocol 88). Each agent is its own OS user, so a CLI is the computer's only when every
   agent's user can start it: root's look is run again as a stand-in agent (no groups, the PATH all agents share) and,
   where that misses, as each agent through its launcher (its groups, its own `~/.local/bin`). One only root starts
@@ -175,7 +175,7 @@ Every one of the six vendors makes a Windows build (x64 and arm64), so all six t
 the pin list (a system is refused only where its vendor makes no build). A Windows runner older than each CLI needs
 there is too old for it (`runner_old`, `WINDOWS_FROM` and the specs' `windowsProtocol`): Grok Build from
 `GROK_WINDOWS_PROTOCOL` (ADR 0142), the Antigravity CLI from `ANTIGRAVITY_WINDOWS_PROTOCOL` (ADR 0143), Cursor from
-`CLI_COPIES_PROTOCOL`, its sign-in too. Each account's sign-in stays in its own folder where the CLI allows it:
+`CURSOR_WINDOWS_PROTOCOL` (ADR 0114 §4; its sign-in from `CLI_COPIES_PROTOCOL`). Each account's sign-in stays in its own folder where the CLI allows it:
 
 - **Cursor** keeps it in the Windows Credential Manager unless told to use a file, then in `%APPDATA%\Cursor\auth.json`
   (its CLI's own credentials module, read in its 2026.11.22 Windows package): the account's env has

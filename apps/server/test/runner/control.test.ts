@@ -371,7 +371,11 @@ test("hello never waits on the CLIs' looks; what a look finds later reaches the 
   await waitFor(() => s.of("executors.changed").length === 1);
   expect(s.of("executors.changed")[0]).toEqual({
     type: "executors.changed",
-    executors: { claude: { version: "2.1.300 (Claude Code)", loggedIn: true, authMethod: "claude.ai" } },
+    executors: {
+      claude: { version: "2.1.300 (Claude Code)", loggedIn: true, authMethod: "claude.ai" },
+      // Not found this once: it stays until a later look says so too.
+      codex: { version: "codex-cli 0.80.0" },
+    },
   });
   // The next start's hello has it at once.
   expect(JSON.parse(readFileSync(path.join(home, "executors.json"), "utf8"))).toMatchObject({
@@ -1877,11 +1881,12 @@ test.if(process.platform !== "win32")(
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "signed-in"), "");
     // The CLIs answer once `gate` exists: the first look is still going when hello goes out.
+    // At most a minute: a run killed midway leaves nobody to make it.
     const gate = path.join(home, "gate");
     const fakeCli = [
       "/bin/sh",
       "-c",
-      'while [ ! -e "$0" ]; do sleep 0.01; done; exec "$@"',
+      'n=0; while [ ! -e "$0" ]; do [ $n -lt 6000 ] || exit 1; sleep 0.01; n=$((n+1)); done; exec "$@"',
       gate,
       process.execPath,
       path.join(import.meta.dir, "fake-account-cli.mjs"),

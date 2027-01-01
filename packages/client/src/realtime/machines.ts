@@ -570,6 +570,9 @@ export function applyWorkspaceEvent(qc: QueryClient, orgId: string, event: { typ
       keys.agents(orgId),
       keys.routines(orgId),
       keys.channels(orgId),
+      // Amounts go only to who sees money: a role taken away takes them off a page that is open.
+      keys.agentGroups(orgId),
+      keys.planUsage(orgId),
       // Under `invitations`: the ones sent (one accepted leaves them) and the requests to join.
       keys.invitations(orgId),
     ])
@@ -624,6 +627,8 @@ export function applyWorkspaceEvent(qc: QueryClient, orgId: string, event: { typ
       me ? { ...me, organizations: me.organizations.map((o) => (o.id === target ? { ...o, standing } : o)) } : me,
     );
     void qc.invalidateQueries({ queryKey: keys.computerSetup(target) });
+    // What the billing service said before it (`useBillingAnswer`) is of the plan as it was: asked again from nothing.
+    void qc.resetQueries({ queryKey: [...keys.limits(target), "billing"] });
     return true;
   }
   if (event.type === "org.mode") {

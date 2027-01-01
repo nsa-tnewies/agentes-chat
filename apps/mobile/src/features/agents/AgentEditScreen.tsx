@@ -1,4 +1,5 @@
 import { useUpdateAgent } from "@agenteschat/client";
+import { amountProblem, amountText } from "@agenteschat/client/lib/amounts";
 import { actsAloneLine, approvalsLevelOf, sensitiveAsks } from "@agenteschat/client/lib/approvals-level";
 import {
   agentsReach,
@@ -22,6 +23,7 @@ import {
   takenHandles,
 } from "@agenteschat/client/lib/new-agent";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
+import { modeKey } from "@agenteschat/client/lib/workspace-mode";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, TextInput, View } from "react-native";
@@ -80,7 +82,7 @@ export function AgentEditScreen({ id }: { id: string }) {
 }
 
 function EditForm({ id }: { id: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const c = useColors();
   const toast = useToast();
   const failed = useFailed();
@@ -96,7 +98,7 @@ function EditForm({ id }: { id: string }) {
   const owns = useOwnsAgent();
   const owner = owns(agent);
   // The right hand's name and @ are read where their fields would be.
-  const fields = editableFields({ admin, editor: editsAgent(agent), owner, rightHand });
+  const fields = editableFields({ admin, editor: editsAgent(agent), owner, rightHand, writes: agent?.canWrite });
   const onPlan = engineOfBrain(agent?.brain?.kind) !== "agent";
   const { personal, others } = usePersonalView();
   const saved = useMemo<AgentDraft | null>(
@@ -118,8 +120,9 @@ function EditForm({ id }: { id: string }) {
   const draft = saved
     ? { ...saved, ...edits, handle: handleAfterRename(saved, edits.name ?? saved.name, edits.handle) }
     : null;
-  const budgetText = typedBudget ?? (agent?.monthlyBudgetUsd == null ? "" : String(agent.monthlyBudgetUsd));
-  const budget = readBudget(budgetText);
+  const budgetText =
+    typedBudget ?? (agent?.monthlyBudgetUsd == null ? "" : amountText(i18n.language, agent.monthlyBudgetUsd));
+  const budget = readBudget(budgetText, i18n.language);
   const budgetMoved =
     typedBudget !== null && (budget.invalid || budget.amount !== (agent?.monthlyBudgetUsd ?? null)) && admin;
   const edited = saved && draft ? agentChanges(saved, draft, fields) : null;
@@ -173,7 +176,13 @@ function EditForm({ id }: { id: string }) {
           </Text>
         )}
       </GroupedList>
-      {!fields.has("instructions") ? <GroupedFooter>{t("mobile.agentEdit.adminsOnly")}</GroupedFooter> : null}
+      {!fields.has("instructions") ? (
+        <GroupedFooter>
+          {rightHand
+            ? t(modeKey(org, "agentPage.lock.rightHand"), { name: agent.name })
+            : t("mobile.agentEdit.adminsOnly")}
+        </GroupedFooter>
+      ) : null}
     </>
   );
 
@@ -361,7 +370,9 @@ function EditForm({ id }: { id: string }) {
           {admin ? (
             <>
               <BudgetSection agent={agent} value={budgetText} onChangeText={setBudget} />
-              {budget.invalid ? <GroupedFooter wrong>{t("agent.budgetInvalid")}</GroupedFooter> : null}
+              {budget.invalid ? (
+                <GroupedFooter wrong>{amountProblem(t, i18n.language, budgetText)}</GroupedFooter>
+              ) : null}
             </>
           ) : null}
           {instructions}

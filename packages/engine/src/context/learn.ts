@@ -3,6 +3,7 @@ import { and, type Database, desc, type Executor, eq, inArray, isNull, lt, ne, o
 import { modelInfo } from "@agenteschat/providers";
 import { recordAgentActions } from "../agent-actions";
 import { handleOf } from "../agents";
+import { openedByRuns, tellOpened } from "../asked-for";
 import { othersEditAgent } from "../audience";
 import { mailFed, runAuthorityById, steeredByOthers } from "../authority";
 import { cliWorkCall, runCliWork } from "../cli-work";
@@ -19,6 +20,7 @@ import { askedFromOutside } from "../outsider";
 import { lineLocale, personBehindCall, typedPersonBehindCall } from "../requester";
 import { isRightHand } from "../right-hand";
 import { lodiPrefsOf } from "../right-hand-prefs";
+import { othersWordsBehind } from "../right-hand-reach";
 import { answerOnPlan } from "../router-plan";
 import { addRunStep } from "../runs";
 import type { ToolContext } from "../tools/types";
@@ -145,20 +147,22 @@ export const readsOutside = (c: RunCall) =>
  * How far what a run learns is trusted (ADR 0120): high only with a person behind it whose request they typed in our
  * apps (`typedPersonBehindCall`, ADR 0250: not one posted with a token or bridged in) and no outside content read so far (the web, a page, mail, a connected app, a computer brain's own fetches, a screen, or
  * a conversation relaying any of these: `runReadOutside`, ADR 0117). Everything else stays low: data, never shared,
- * never promoted.
+ * never promoted. `others`: somebody else's words are behind the run (`othersWordsBehind`: a message passed on, or
+ * anything that keeps the right hand from its person's reach), which count as read outside.
  */
 export async function learnTrust(
-  ctx: Pick<ToolContext, "orgId" | "runId" | "triggerMessageId"> & { db: Database },
+  ctx: Pick<ToolContext, "orgId" | "agentId" | "runId" | "triggerMessageId"> & { db: Database },
   conversation = true,
 ) {
   const readOutside = conversation ? runReadOutsideById : runItselfReadOutside;
-  const [person, calls, relayed] = await Promise.all([
+  const [person, others, calls, relayed] = await Promise.all([
     typedPersonBehindCall(ctx),
+    ctx.runId ? othersWordsBehind(ctx.db, ctx) : false,
     ctx.runId ? runCalls(ctx.db, { id: ctx.runId, orgId: ctx.orgId }) : Promise.resolve([] as RunCall[]),
     ctx.runId ? readOutside(ctx.db, ctx.orgId, ctx.runId) : Promise.resolve(false),
   ]);
-  const outside = relayed || calls.some(readsOutside);
-  return { trust: person && !outside ? ("high" as const) : ("low" as const), person, outside };
+  const outside = relayed || others || calls.some(readsOutside);
+  return { trust: person && !outside ? ("high" as const) : ("low" as const), person, outside, others };
 }
 
 /**
@@ -261,7 +265,7 @@ export async function ownWords(
  * not typed by them, someone else's words in the run) is no such promise.
  */
 export async function ownReadsBlockOwnWords(
-  ctx: Pick<ToolContext, "orgId" | "runId" | "triggerMessageId"> & { db: Database },
+  ctx: Pick<ToolContext, "orgId" | "agentId" | "runId" | "triggerMessageId"> & { db: Database },
 ): Promise<boolean> {
   if (!ctx.runId) return false;
   if ((await learnTrust(ctx, false)).outside) return true;
@@ -507,7 +511,8 @@ export interface LearnResult {
     | "model_failed"
     | "right_hand"
     | "learning_off"
-    | "confidential";
+    | "confidential"
+    | "asked_for";
   saved: { id: string; action: string; trust: string; scopeType: string }[];
   rejected: { content: string; reason: "no_sources" | "secret" | "refused" }[];
   skills: { slug: string; action: string }[];
@@ -561,6 +566,9 @@ export async function learnRun(
   if (busy) return { ...out, skipped: "busy" };
   // Queued by a turn that ended before the thread turned confidential (ADR 0190): the job reads the whole run.
   if (await threadIsConfidential(db, run.orgId, run.threadRootId)) return { ...out, skipped: "confidential" };
+  // It read what its person takes no part in because they asked for it by name (`asked-for.ts`): a memory would bring
+  // it up unasked.
+  if ((await openedByRuns(db, run.orgId, [run.id])).size > 0) return { ...out, skipped: "asked_for" };
   const [agent] = await db.select().from(agents).where(eq(agents.id, run.agentId));
   if (!agent || agent.archivedAt) return { ...out, skipped: "missing" };
   // The right hand learns like every agent, but answers everyone: what it learns stays where it was said, and a person
@@ -879,11 +887,11 @@ export async function learnRun(
     if (!loaded.includes(slug)) continue;
     try {
       const change = await changeSkillAsAgent(
-        { db, pubsub: deps.pubsub, judge: judgeOf(deps) },
+        { db, pubsub: deps.pubsub, judge: judgeOf(deps), context: deps },
         ctx,
         slug,
         fix.body,
-        runTrust.trust,
+        runTrust,
       );
       out.skills.push({ slug, action: change.action });
     } catch {
@@ -937,7 +945,12 @@ async function conversationOf(db: Database, run: typeof agentRuns.$inferSelect) 
     )
     .orderBy(desc(messages.createdAt))
     .limit(LEARN_MESSAGES + 6);
-  const list = rows.reverse();
+  // An earlier answer with what was asked for by name (`asked-for.ts`) is no more to learn from than its own run.
+  const told = await tellOpened(
+    { db, orgId: run.orgId, agentId: run.agentId },
+    rows.map((m) => m.id),
+  );
+  const list = rows.filter((m) => !told.has(m.id)).reverse();
   const people = [...new Set(list.flatMap((m) => (m.authorUserId ? [m.authorUserId] : [])))];
   const team = [...new Set(list.flatMap((m) => (m.authorAgentId ? [m.authorAgentId] : [])))];
   const [names, handles] = await Promise.all([

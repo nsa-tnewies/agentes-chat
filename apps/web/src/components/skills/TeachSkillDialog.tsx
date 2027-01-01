@@ -3,7 +3,7 @@ import { useDraftSkill, useSaveDraftedSkill } from "@agenteschat/client";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { joinNames } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
-import { RIGHT_HAND_DEFAULT, rightHandOf } from "@agenteschat/client/lib/right-hand";
+import { agentsToTeach, RIGHT_HAND_DEFAULT, rightHandOf } from "@agenteschat/client/lib/right-hand";
 import {
   Alert,
   Button,
@@ -21,7 +21,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AgentAvatar } from "@/components/AgentAvatar";
+import { AgentAvatar, withAgentFaces } from "@/components/AgentAvatar";
 import { useConnectAi } from "@/components/connect-ai-context";
 import { ForWhom } from "@/components/OwnerScope";
 import { useOrg } from "@/components/org-context";
@@ -69,7 +69,7 @@ export function TeachSkillDialog({
   const rightHand = rightHandOf(dir.agents);
   const writer = rightHand?.name ?? RIGHT_HAND_DEFAULT.name;
   const [words, setWords] = useState("");
-  const [who, setWho] = useState<string[]>(agentIds);
+  const [chosen, setWho] = useState<string[]>(agentIds);
   const [personal, setPersonal] = useState(personalOnly);
   const [draft, setDraft] = useState<SkillDraft | null>(null);
   const [change, setChange] = useState("");
@@ -105,6 +105,8 @@ export function TeachSkillDialog({
     setNoAi(false);
   }, [open]);
 
+  const learners = agentsToTeach(dir.agents, personal);
+  const who = chosen.filter((id) => learners.some((a) => a.id === id));
   const nameOf = (id: string) => dir.agentById.get(id)?.name ?? t("channel.unknownAgent");
   const whoNames = joinNames(who.map(nameOf), t);
   const busy = write.isPending || save.isPending;
@@ -185,7 +187,7 @@ export function TeachSkillDialog({
         </div>
       }
     >
-      {dir.agents.map((a) => (
+      {learners.map((a) => (
         <MenuCheckboxItem
           key={a.id}
           leading={<AgentAvatar agentId={a.id} name={a.name} size="xs" />}
@@ -365,7 +367,13 @@ export function TeachSkillDialog({
             </span>
           ) : undefined
         }
-        busyNote={write.isPending ? t("skills.teach.writing", agentGrammar(writer)) : undefined}
+        busyNote={
+          write.isPending
+            ? withAgentFaces(t("skills.teach.writing", agentGrammar(writer)), [
+                { name: writer, agentId: rightHand?.id, working: true },
+              ])
+            : undefined
+        }
       >
         {draft ? (
           <>

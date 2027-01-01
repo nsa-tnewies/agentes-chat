@@ -56,9 +56,14 @@ function parseRequest(value: string | undefined): RequestRecord | null {
 }
 
 /**
- * `handoffMaxAgeMs`: how old the browser's sign-in may be for the hand-over (`DESKTOP_HANDOFF_MAX_AGE_MINUTES`).
- * The window's session keeps the browser's sign-in time, so an old one still proves no fresh sign-in.
+ * What a session handed over by another one keeps of it: it signed in when that one did, so it proves no fresher
+ * sign-in (`signedInLately`). `signedInAt` is when this device did, for the person's recent sign-ins (ADR 0353).
  */
+export const handedOverFrom = (session: { createdAt: Date }) => ({
+  createdAt: session.createdAt,
+  signedInAt: new Date(),
+});
+
 export function desktopSignIn(options: { handoffMaxAgeMs?: number } = {}) {
   const handoffMaxAgeMs = options.handoffMaxAgeMs ?? FRESH_SIGN_IN_MS;
   return {
@@ -121,11 +126,10 @@ export function desktopSignIn(options: { handoffMaxAgeMs?: number } = {}) {
           const source = await ctx.context.internalAdapter.findSession(found.value);
           if (!source || source.session.expiresAt <= new Date()) return ctx.json({ signedIn: false });
           const { user } = source;
-          // It signed in when the browser's session did: it proves no fresher sign-in (`signedInLately`).
           const session = await ctx.context.internalAdapter.createSession(
             user.id,
             undefined,
-            { createdAt: source.session.createdAt },
+            handedOverFrom(source.session),
             true,
           );
           await setSessionCookie(ctx, { session, user });

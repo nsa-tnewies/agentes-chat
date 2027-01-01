@@ -479,7 +479,7 @@ export const helpPtBR: Record<HelpSlug, HelpDocument> = {
         heading: "Uma vez, ou sempre",
         blocks: [
           "Aprovar vale para uma ação exata, com os valores dela. Se o agente mudar qualquer coisa, ele pede de novo.",
-          "**Aprovar sempre** deixa o agente fazer esse tipo de ação daqui em diante, com quaisquer valores, sem pedir. No pedido de uma rotina, **Sempre nesta rotina** faz o mesmo só para ela. **Aprovar sempre** fica no menu **⋯** do pedido, e não no próprio cartão. Aparece só enquanto o agente estiver em **Só o arriscado**, para merge e deploy também, mas nunca em envios de uma caixa de e-mail (quem decide é o dono dela), em pedidos que o próprio agente escolheu fazer a alguém, nem quando algo de fora iniciou a execução, como o webhook de uma rotina. **Sempre nesta rotina** não aparece para merge, deploy, rollback e afins. Para desfazer, vá em **Aplicativos** na página do agente, ou nos ajustes da rotina.",
+          "**Aprovar sempre** deixa o agente fazer esse tipo de ação daqui em diante, com quaisquer valores, sem pedir. No pedido de uma rotina, **Sempre nesta rotina** faz o mesmo só para ela. **Aprovar sempre** fica no menu **⋯** do pedido, e não no próprio cartão. Aparece só enquanto o agente estiver em **Só o arriscado**, para merge e deploy também, mas nunca em envios de uma caixa de e-mail (quem decide é o dono dela), em pedidos que o próprio agente escolheu fazer a alguém, nem quando algo de fora iniciou a execução, como o webhook de uma rotina. **Sempre nesta rotina** não aparece para merge, deploy, rollback e afins. Para desfazer, vá em **Aplicativos** na página do agente, em **Faz sem perguntar**, ou nos ajustes da rotina.",
         ],
       },
       {
@@ -662,7 +662,7 @@ export const helpPtBR: Record<HelpSlug, HelpDocument> = {
               "Os nomes e funções dos agentes, o começo das instruções deles e as ferramentas que eles podem usar",
               "Os itens de memória que ele compara",
               "A tarefa de um agente e o começo dos resultados das ferramentas",
-              "O objetivo de uma missão e os comandos que um agente quer rodar nela",
+              "Os comandos que um agente quer rodar",
               "As ferramentas que um app conectado oferece",
               "A página ou a tela que um agente está usando, inclusive capturas",
             ],
@@ -1055,7 +1055,7 @@ export const helpPtBR: Record<HelpSlug, HelpDocument> = {
               "**Caixa de entrada**: Tudo o que espera uma resposta sua. Use o filtro **Melhorias dos agentes** para ver o que mudou e por quê.",
               "**Início**: O seu dia: o que espera você e o que os seus agentes estão fazendo",
               "**Aprovações**: O que os agentes pedem para você liberar",
-              "**Threads**: Conversas que seguem à parte, e as missões",
+              "**Threads**: As threads que você segue ou em que foi mencionado",
               "**Tarefas**: O trabalho da equipe, de pessoas e agentes",
               "**Wiki**: O que a equipe sabe, escrito para todos",
               "**Drive**: Arquivos, relatórios e tabelas",
@@ -1107,7 +1107,6 @@ export const helpPtBR: Record<HelpSlug, HelpDocument> = {
               "**Configurações\u00a0›\u00a0Notificações**: O que chega como aviso neste workspace. A caixa guarda tudo.",
               "**Configurações\u00a0›\u00a0Apps do agentes.chat**: O mesmo workspace no computador e no celular, com a sua conta.",
               "**Configurações\u00a0›\u00a0Geral**: Nome, fuso e o que todo agente sabe do workspace.",
-              "**Configurações\u00a0›\u00a0Braço direito**: O assistente que monta o time com cada pessoa, na DM dela.",
               "**Configurações\u00a0›\u00a0Membros**: Quem está no workspace.",
               "**Configurações\u00a0›\u00a0Convites**: Quem pode entrar e o que recebe.",
               "**Configurações\u00a0›\u00a0Cargos**: Cada cargo soma permissões, canais e agentes.",
@@ -1170,7 +1169,7 @@ export const helpPtBR: Record<HelpSlug, HelpDocument> = {
             list: [
               "**Perguntas de fora**: o agente responde por conta própria quando a pergunta é simples. Quando a resposta usa algo de dentro do workspace, uma pessoa lê o e-mail inteiro antes, e ele só sai com a aprovação dela. Isso vale também para um agente em **Nunca perguntar**. Em **Sempre perguntar**, todo e-mail espera aprovação.",
               "**Um agente privado** só responde a quem é de fora em conversas que ele mesmo começou. Os outros e-mails ficam sem resposta em **E-mail**, e uma linha na caixa de entrada de quem decide pelo agente avisa disso, sem alerta no celular.",
-              "**Para desligar**: **Configurações de e-mail** nessa página, ou **Configurações\u00a0›\u00a0E-mail dos agentes** para vários agentes de uma vez. Quem escreve não é avisado, e o que chega enquanto está desligado não é guardado. Para continuar lendo sem que o agente responda a quem é de fora, deixe o e-mail ligado e mude **Quem pode escrever**.",
+              "**Para desligar**: **Configurações de e-mail** nessa página, ou **Configurações\u00a0›\u00a0E-mail dos agentes** para vários agentes de uma vez. O que for enviado enquanto está desligado é recusado, e quem escreveu recebe do próprio serviço de e-mail o aviso de que a mensagem não foi entregue. Para continuar lendo sem que o agente responda a quem é de fora, deixe o e-mail ligado e mude **Quem pode escrever**.",
               "**O endereço continua o mesmo** quando o agente ou o workspace muda de nome. Só um domínio próprio dá endereços novos aos agentes (**Configurações\u00a0›\u00a0E-mail dos agentes**, para administradores), e os antigos continuam recebendo.",
             ],
           },
@@ -1181,8 +1180,22 @@ export const helpPtBR: Record<HelpSlug, HelpDocument> = {
         heading: "Apagar um workspace",
         blocks: [
           "Só um dono pode apagar um workspace: **Configurações\u00a0›\u00a0Geral**, em **Recomeçar ou apagar**. Ele pede o nome do workspace e uma prova de que é você, como um código enviado para o seu e-mail.",
-          "A partir daí todos só podem ler, e os agentes e as rotinas param. 7 dias depois ele é apagado de vez: as conversas, os arquivos, os agentes e a memória deles, com os apps e as caixas de e-mail desconectados. Arquivos no seu próprio armazenamento ficam lá. Se ele tem um plano do agentes.chat, o plano para de renovar e nada é reembolsado.",
+          "A partir daí todos só podem ler, e os agentes e as rotinas param. 7 dias depois ele é apagado de vez: as conversas, os arquivos, os agentes e a memória deles, com os apps e as caixas de e-mail desconectados. Arquivos no seu próprio armazenamento ficam lá. Se ele tem um plano do agentes.chat, apagar não cancela o plano: ele continua com quem paga e renova até essa pessoa cancelar. Só um plano cujo último pagamento não passou termina com o workspace. Nada é reembolsado.",
           "Até esse dia, qualquer dono pode trazê-lo de volta com **Restaurar workspace**, no topo do app. Depois, não dá para desfazer. Para guardar os agentes, [exporte o workspace](/help/import#export) antes. A exportação não leva conversas, nem páginas e arquivos que só algumas pessoas veem.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Usar ou cancelar um plano do agentes.chat",
+        blocks: [
+          {
+            list: [
+              "**Usar um plano que você já pagou**: quando um workspace seu que tinha plano foi apagado, crie outro, ou abra um que você administra e que não tenha plano. Onde ele pede um plano, na web, aparece o que você já pagou: escolha **Usar aqui**. Nada é cobrado nessa hora, e o plano mantém a data paga e a renovação.",
+              "**Cancelar um plano**: quem paga abre a página de cobrança em **Configurações\u00a0›\u00a0Plano e cobrança** e cancela por lá. O plano funciona até o fim do período já pago.",
+              "**Ver seus pagamentos, ou cancelar sem nenhum workspace**: abra https://billing.agentes.chat/reembolso, digite o e-mail com que você pagou e o código enviado para ele. A página mostra seus planos, inclusive o de um workspace apagado, com **Cancelar a renovação** em cada um que renova, e suas compras dos últimos 60 dias.",
+              "**Reembolso, ou seu dinheiro de volta**: as compras são definitivas, exceto onde a lei do país em que você mora dá ao consumidor o direito de desistir. A mesma página diz de qual compra você pode desistir, até quando, e o que isso muda no seu plano.",
+            ],
+          },
         ],
       },
       {

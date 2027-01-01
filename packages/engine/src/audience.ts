@@ -10,6 +10,7 @@ import { publishUserEvent } from "./events";
 import { can, getMembership, type Membership, requirePermission } from "./organizations";
 import { enqueue } from "./outbox";
 import { channelMaySql, maySql } from "./permissions";
+import { isRightHand } from "./right-hand";
 import { dropForeignMailGrants, type ForeignMailbox, foreignMailboxes } from "./tools/scopes";
 
 const { agents, users, organizationMembers, organizationMemberRoles, orgRoles } = schema;
@@ -17,6 +18,9 @@ const { agents, users, organizationMembers, organizationMemberRoles, orgRoles } 
 /** Who can talk to an agent. */
 export type AudienceMode = "everyone" | "people" | "owner";
 export const AUDIENCE_MODES: readonly AudienceMode[] = ["everyone", "people", "owner"];
+
+/** The most people one agent's audience names. */
+export const AUDIENCE_PEOPLE_MAX = 500;
 
 export interface AgentAudience {
   mode: AudienceMode;
@@ -372,6 +376,14 @@ export const editsAgent = (a: AgentAccessFields, userId: string, membership: Vie
     namedEditor(a, userId, membership));
 
 /**
+ * Who writes what the agent obeys: its instructions and which of the team's skills it has. Who edits it, but only an
+ * administrator for the right hand: its text is read in everyone's own conversation with it, where it acts with all
+ * the rights of whoever is talking (ADR 0137, addendum of 2026-12-29).
+ */
+export const writesAgent = (a: AgentAccessFields & Pick<Agent, "builtin">, userId: string, membership: Viewer) =>
+  isRightHand(a) ? can(membership ?? null, "administrator") : editsAgent(a, userId, membership);
+
+/**
  * Whether someone besides `userId` and who manages agents may have written the agent's instructions: another owner
  * or a "Quem pode editar" entry. Such text read into a run is others' words, never a reason to act at once.
  */
@@ -397,10 +409,11 @@ export const seesAgentDetails = (a: AgentAccessFields, userId: string, membershi
   editsAgent(a, userId, membership) || canTalkTo(a, userId, speakerOf(membership ?? null));
 
 /** What a person may do with an agent, as the apps read it beside `canTalk`. */
-export const agentRights = (a: AgentAccessFields, userId: string, membership: Viewer) => ({
+export const agentRights = (a: AgentAccessFields & Pick<Agent, "builtin">, userId: string, membership: Viewer) => ({
   owns: ownsAgent(a, userId, membership?.roleIds ?? []),
   canManage: managesAgent(a, userId, membership),
   canEdit: editsAgent(a, userId, membership),
+  canWrite: writesAgent(a, userId, membership),
   canManageRoutines: managesRoutinesOf(a, userId, membership),
 });
 
@@ -661,6 +674,15 @@ export async function agentEditorIds(db: Executor, orgId: string, agentId: strin
   return rows.map((r) => r.userId);
 }
 
+/** The workspace's administrators and owners, as member ids: who writes the right hand's text (`writesAgent`). */
+export async function administratorIds(db: Executor, orgId: string): Promise<string[]> {
+  const rows = await db
+    .select({ userId: organizationMembers.userId })
+    .from(organizationMembers)
+    .where(and(eq(organizationMembers.orgId, orgId), maySql(orgId, organizationMembers.userId, "administrator")));
+  return rows.map((r) => r.userId);
+}
+
 /**
  * Who looks after the agent, as member ids: its owner (`ownsAgent`) and the people its "Quem pode editar" names
  * (`namedEditor`), never who merely manages agents. They talk to it and know what it was told, so a change to its
@@ -903,7 +925,7 @@ export async function setAgentAudience(
   const agent = await audienceEditable(db, actorId, orgId, agentId, options.checked);
   if (!AUDIENCE_MODES.includes(audience.mode)) throw new ValidationError("Unknown audience mode");
   const requested = audience.mode === "people" ? [...new Set(audience.userIds)] : [];
-  if (requested.length > 500) throw new ValidationError("At most 500 people");
+  if (requested.length > AUDIENCE_PEOPLE_MAX) throw new ValidationError(`At most ${AUDIENCE_PEOPLE_MAX} people`);
   // Older apps don't send roles: adding a person there keeps the roles picked.
   const requestedRoles = audience.mode === "people" ? [...new Set(audience.roleIds ?? agent.audienceRoleIds)] : [];
   if (requestedRoles.length > 100) throw new ValidationError("At most 100 roles");

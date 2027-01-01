@@ -35,6 +35,7 @@ const GONE = new Set([
  */
 export function ViaComputer({
   name,
+  hostOnly,
   look,
   start,
   onRestart,
@@ -43,6 +44,8 @@ export function ViaComputer({
   onClose,
 }: {
   name: string;
+  /** `name` is the server's host, which can be longer than a button. */
+  hostOnly: boolean;
   look: BrandLook;
   start: { authorizeUrl: string; pendingId: string };
   /** A new sign-in, the same way. */
@@ -214,6 +217,7 @@ export function ViaComputer({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
+          data-private=""
         />
       </Field>
       <Button type="submit" disabled={!pasted.trim()} loading={complete.isPending}>
@@ -290,7 +294,9 @@ export function ViaComputer({
             <Button variant={!inApp && ready.length > 0 ? undefined : "primary"} onClick={continueThere}>
               {!inApp && ready.length > 0
                 ? t("connectFlow.computer.continueHere")
-                : t("connectFlow.computer.continue", { name })}
+                : hostOnly
+                  ? t("connectors.connect")
+                  : t("connectFlow.computer.continue", { name })}
             </Button>
           </>
         )}

@@ -47,12 +47,14 @@ import {
   setAgentAudience,
   setAgentEditors,
   speakerFor,
+  writesAgent,
 } from "./audience";
 import { recordAudit } from "./audit";
 import { type AutonomySettings, autonomySettings, chosenAutonomy } from "./autonomy-settings";
 import { isComputerBrain } from "./brains/types";
 import { resolveBudgetPaused } from "./budget-paused-rows";
 import { caches } from "./cache";
+import { isForSql } from "./connectors/audience";
 import { activeService } from "./connectors/transport";
 import { hasLearnedSection, moveLearnedSections } from "./context/learned-sections";
 import { modelInfoFor, usableCredentialRow } from "./credentials";
@@ -69,6 +71,7 @@ import {
   refuseRightHand,
   rightHandNameFixed,
   rightHandPermanent,
+  rightHandText,
 } from "./right-hand";
 import { newSetup, type SetupExtras, setupOf } from "./setup-checklist";
 import { APPROVALS_LEVELS, type ApprovalsLevel } from "./tools/run-policy";
@@ -502,7 +505,7 @@ export async function createAgent(
         const apps = await tx
           .select({ id: connectorConnections.id })
           .from(connectorConnections)
-          .where(and(activeService(orgId), isNull(connectorConnections.ownerUserId)));
+          .where(and(activeService(orgId), isNull(connectorConnections.ownerUserId), isForSql(actorId)));
         await grantScopes(
           tx,
           orgId,
@@ -669,7 +672,13 @@ const EDITOR_FIELDS: ReadonlySet<string> = new Set([
  * (`OWNER_MODEL_FIELDS`), as they choose its plan's model. Connecting keys, budgets and what it may use stay who
  * manages it, and so does a change of nothing.
  */
-function mayUpdateFields(a: AgentAccessFields, userId: string, membership: Membership, patch: Partial<AgentInput>) {
+function mayUpdateFields(
+  a: AgentAccessFields & Pick<Agent, "builtin">,
+  userId: string,
+  membership: Membership,
+  patch: Partial<AgentInput>,
+) {
+  if (patch.instructions !== undefined && isRightHand(a) && !writesAgent(a, userId, membership)) throw rightHandText();
   if (managesAgent(a, userId, membership)) return true;
   const fields = Object.keys(patch).filter((k) => patch[k as keyof AgentInput] !== undefined);
   const allowed = (k: string) =>
@@ -928,7 +937,7 @@ export async function editAgent(
   const fields = edit.fields ?? (theirs ? undefined : {});
   const membership = await requireActiveMembership(db, actorId, orgId);
   const [agent] = await db
-    .select({ archivedAt: agents.archivedAt, ...ACCESS_COLUMNS })
+    .select({ archivedAt: agents.archivedAt, builtin: agents.builtin, ...ACCESS_COLUMNS })
     .from(agents)
     .where(and(eq(agents.id, agentId), eq(agents.orgId, orgId), isNull(agents.deletedAt)));
   if (!agent) throw new NotFoundError("Agent not found");

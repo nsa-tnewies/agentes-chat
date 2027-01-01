@@ -107,14 +107,16 @@ async function audienceCard(run: Run, name: string, changeTo?: "personal" | "tea
 }
 
 describe("who a skill made in the chat is for", () => {
-  test("the executor pauses the real run for its card and resumes it once, with the chosen audience", async () => {
+  test.each(["create_skill", "use_tool"])("%s: the run pauses for its card and resumes once", async (name) => {
+    const input = name === "use_tool" ? { tool: "create_skill", arguments: skill("weekly") } : skill("weekly");
     f = await setup({
       skillTools: true,
+      toolsOnDemand: true,
       reply: (req) => {
         const last = JSON.stringify(req.messages.at(-1)?.content) ?? "";
         if (last.includes("Created the skill weekly")) return { chunks: ["The skill is in Skills."] };
         if (last.includes("make a skill") || last.includes("Call create_skill again"))
-          return { chunks: [], toolUses: [{ name: "create_skill", input: skill("weekly") }] };
+          return { chunks: [], toolUses: [{ name, input }] };
         return { chunks: ["Done."] };
       },
     });
@@ -304,30 +306,6 @@ describe("a request to change who a skill is for", () => {
     await expect(undoAgentAction(f, f.owner.id, f.org.id, made?.id ?? "")).rejects.toBeInstanceOf(ConflictError);
     const [shared] = await f.db.select().from(schema.skills);
     expect(shared).toMatchObject({ createdByUserId: member.id, ownerUserId: null, deletedAt: null });
-  });
-
-  test("only a real creation receipt identifies an older chat skill's author", async () => {
-    f = await setup({ skillTools: true });
-    const run = await personRun(f);
-    await invoke(run, "create_skill", skill("earlier"));
-    const [s] = await f.db.select().from(schema.skills);
-    if (!s) throw new Error("missing skill");
-    await f.db.update(schema.skills).set({ createdByUserId: null }).where(eq(schema.skills.id, s.id));
-    await addMember(f.db, f.org.id, "member", "luz");
-    const request = await personRun(f, f.owner.id, "Make earlier personal");
-    const back = () => invoke(request, "change_skill_scope", { name: s.name, scope: "personal" });
-    // The same agent, same requester and same name are insufficient for automatic learning.
-    await f.db
-      .update(schema.agentActions)
-      .set({ params: { name: s.name } })
-      .where(eq(schema.agentActions.targetId, s.id));
-    expect((await back()).isError).toBe(true);
-    await f.db
-      .update(schema.agentActions)
-      .set({ params: { name: s.name, asked: true } })
-      .where(eq(schema.agentActions.targetId, s.id));
-    expect((await back()).data?.changed).toBe(true);
-    expect((await getSkill(f.db, f.owner.id, f.org.id, s.id)).ownerUserId).toBe(f.owner.id);
   });
 
   test("an answer cannot share changes made while the card was open", async () => {

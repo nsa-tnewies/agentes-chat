@@ -5,10 +5,12 @@ import { actsForNobody, fromApp, runAuthorityById, UUID } from "./authority";
 import { BROWSER_SCOPE, DESKTOP_SCOPE } from "./browser/types";
 import { ForbiddenError, NotFoundError } from "./errors";
 import type { MachineCaller } from "./machine-hub";
+import type { MachineRow } from "./machines";
 import { can, getMembership } from "./organizations";
 import { place } from "./places";
 import { personBehindCall } from "./requester";
 import { isRightHand, isRightHandId, RIGHT_HAND, rightHandReader, soleReader } from "./right-hand";
+import { askedByRunOf } from "./runs";
 import { SANDBOX_SCOPE } from "./sandbox-scope";
 import { grantedScopeKeys, grantKey } from "./tools/scopes";
 import type { ToolContext } from "./tools/types";
@@ -338,6 +340,44 @@ export async function setSeatPlace(
   await told?.(orgId);
 }
 
+/** The tool servers a person turned off or added for their own right hand (`right_hand_seats.tool_servers`), by name. */
+export async function seatToolServers(db: Executor, orgId: string, userId: string): Promise<Record<string, boolean>> {
+  const [seat] = await db
+    .select({ toolServers: rightHandSeats.toolServers })
+    .from(rightHandSeats)
+    .where(and(eq(rightHandSeats.orgId, orgId), eq(rightHandSeats.userId, userId), isNull(rightHandSeats.removedAt)));
+  return seat?.toolServers ?? {};
+}
+
+/**
+ * Keeps that choice for one server on the person's seat, made now where its first use would put it (`seatPlaceOf`), or
+ * on a computer they connected when that one is only away: a seat made with none would stay on the workspace's.
+ */
+export async function setSeatToolServer(
+  db: Executor,
+  orgId: string,
+  userId: string,
+  server: string,
+  on: boolean,
+  told?: (orgId: string) => Promise<void>,
+) {
+  const place = await seatPlaceOf(db, orgId, userId);
+  const machineId = place.own
+    ? place.machineId
+    : place.machineId
+      ? null
+      : ((await ownPlaceComputers(db, orgId, userId))[0]?.id ?? null);
+  const seat = await seatOf(db, orgId, userId, true, machineId);
+  if (!seat) throw new ForbiddenError("You are not a member of this workspace");
+  await db
+    .update(rightHandSeats)
+    .set({
+      toolServers: sql`coalesce(${rightHandSeats.toolServers}, '{}'::jsonb) || ${JSON.stringify({ [server]: on })}::jsonb`,
+    })
+    .where(eq(rightHandSeats.id, seat.id));
+  if (seat.made) await told?.(orgId);
+}
+
 /**
  * Every live seat (`liveSeats`) with the computer it sits on now (`place`, `seatPlaceOf`'s rule): the shared one and a
  * person's with no computer of their own on the workspace's, a person's on the computer they picked while it is still
@@ -399,7 +439,9 @@ async function seatOn(
 }
 
 /** A run of the right hand as its seat is chosen from it. */
-type SeatRun = Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "triggerMessageId"> & { db: Executor };
+type SeatRun = Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "bridge" | "triggerMessageId"> & {
+  db: Executor;
+};
 
 /**
  * Whose seat a run of the right hand works in: a person's user id, or `SHARED_SEAT`. The one place it is decided, from
@@ -418,9 +460,10 @@ type SeatRun = Pick<ToolContext, "orgId" | "agentId" | "channelId" | "runId" | "
 export async function runSeat(ctx: SeatRun): Promise<string> {
   // Ids the database would refuse are no run's: nobody is behind them, and a failed read fails the call instead of
   // choosing a seat.
+  const runId = askedByRunOf(ctx);
   const run = {
     ...ctx,
-    runId: UUID.test(ctx.runId ?? "") ? ctx.runId : "",
+    runId: UUID.test(runId) ? runId : "",
     triggerMessageId: UUID.test(ctx.triggerMessageId ?? "") ? ctx.triggerMessageId : "",
   };
   const reader = await soleReader(ctx.db, ctx.channelId, ctx.agentId);
@@ -543,9 +586,13 @@ type SeatRunRow = { orgId: string; agentId: string; channelId: string; id: strin
  * What a run of the right hand has of a computer, for what its prompt says: its `state`, and `oneUser` when the
  * workspace's computer runs every agent as one OS user, so a seat there is a folder the other agents' commands can
  * read. It makes no seat: the first request does. `none` too while every tool of a computer is off for it (its
- * grants, the workspace's switch for commands): a prompt never names a computer the run can't use.
+ * grants, the workspace's switch for commands): a prompt never names a computer the run can't use. `machine`: its row,
+ * for its disk (`rightHandDiskNote`), when it may run commands there; `asks` when each waits for a person.
  */
-export async function seatPlace(db: Database, run: SeatRunRow): Promise<{ state: SeatState; oneUser: boolean }> {
+export async function seatPlace(
+  db: Database,
+  run: SeatRunRow,
+): Promise<{ state: SeatState; oneUser: boolean; machine?: MachineRow; asks?: boolean }> {
   const owner = await runSeat({ db, ...run, runId: run.id });
   const place = await seatPlaceOf(db, run.orgId, owner);
   const machine = place.machineId ? await (await machines()).getMachine(db, run.orgId, place.machineId) : null;
@@ -553,10 +600,15 @@ export async function seatPlace(db: Database, run: SeatRunRow): Promise<{ state:
   const oneUser = oneUserComputer(machine);
   const keys = await grantedScopeKeys(db, run.orgId, run.agentId);
   const has = (scope: string) => keys.has(grantKey(null, scope));
-  const commands = has(SANDBOX_SCOPE) && (await (await sandbox()).getSandboxSettings(db, run.orgId)).enabled;
+  const settings = has(SANDBOX_SCOPE) ? await (await sandbox()).getSandboxSettings(db, run.orgId) : null;
+  const commands = settings?.enabled === true;
   if (!commands && !has(BROWSER_SCOPE) && !has(DESKTOP_SCOPE)) return { state: "none", oneUser };
-  if (place.own) return { state: "own", oneUser };
-  return { state: owner === SHARED_SEAT ? "shared" : "seat", oneUser };
+  return {
+    state: place.own ? "own" : owner === SHARED_SEAT ? "shared" : "seat",
+    oneUser,
+    ...(commands ? { machine } : {}),
+    asks: settings?.requireApproval === true,
+  };
 }
 
 /** `seatPlace`'s state alone. */
@@ -569,7 +621,8 @@ export const seatState = async (db: Database, run: SeatRunRow): Promise<SeatStat
  */
 export async function screenPersonOf(
   db: Executor,
-  ctx: Pick<ToolContext, "orgId" | "agentId"> & Partial<Pick<ToolContext, "channelId" | "runId" | "triggerMessageId">>,
+  ctx: Pick<ToolContext, "orgId" | "agentId"> &
+    Partial<Pick<ToolContext, "channelId" | "runId" | "bridge" | "triggerMessageId">>,
 ): Promise<string | null | false> {
   if (!(await isRightHandId(db, ctx.orgId, ctx.agentId))) return null;
   if (!ctx.channelId) return false;
@@ -579,15 +632,16 @@ export async function screenPersonOf(
     agentId: ctx.agentId,
     channelId: ctx.channelId,
     runId: ctx.runId ?? "",
+    bridge: ctx.bridge,
     triggerMessageId: ctx.triggerMessageId ?? "",
   });
 }
 
 export type ScopeContext = Pick<ToolContext, "orgId" | "agentId"> &
-  Partial<Pick<ToolContext, "channelId" | "runId" | "triggerMessageId">> & { db: Database };
+  Partial<Pick<ToolContext, "channelId" | "runId" | "bridge" | "triggerMessageId">> & { db: Database };
 
 /** The conversation, run and message behind a tool's call, from which the right hand's seat is chosen (`runSeat`). */
-export type RunRef = Partial<Pick<ToolContext, "channelId" | "runId" | "triggerMessageId">> & {
+export type RunRef = Partial<Pick<ToolContext, "channelId" | "runId" | "bridge" | "triggerMessageId">> & {
   /** This run's `toolMachineId`, shared by the sources of one listing (`ListedFor.computer`). */
   computer?: () => Promise<string | null>;
   /** This run's `runBrowserMachine`, shared the same way (`ListedFor.browserMachine`). */
@@ -614,6 +668,7 @@ export async function toolMachineId(
     agentId: agent.id,
     channelId: run.channelId,
     runId: run.runId ?? "",
+    bridge: run.bridge,
     triggerMessageId: run.triggerMessageId ?? "",
   });
   return (await seatPlaceOf(db, agent.orgId, owner)).machineId;
@@ -674,7 +729,7 @@ export async function machineScope(
  * run works in too, since each seat is another screen and one must never be compared with another's.
  */
 export async function screenKey(
-  ctx: Pick<ToolContext, "db" | "orgId" | "agentId" | "channelId" | "runId" | "triggerMessageId">,
+  ctx: Pick<ToolContext, "db" | "orgId" | "agentId" | "channelId" | "runId" | "bridge" | "triggerMessageId">,
 ) {
   const key = `${ctx.orgId}:${ctx.agentId}`;
   return isRightHand(await getAgentCached(ctx.db, ctx.orgId, ctx.agentId)) ? `${key}:${await runSeat(ctx)}` : key;

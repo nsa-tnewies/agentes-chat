@@ -12,6 +12,21 @@ import {
   taskLines,
 } from "../src/lib/markdown";
 
+describe("bare links beside Chinese, Japanese and Korean", () => {
+  const link = (text: string) => text.match(INLINE)?.[5];
+
+  test.each([
+    ["请看https://example.com/a，然后告诉我。", "https://example.com/a"],
+    ["说明（https://example.com/a）在这里", "https://example.com/a"],
+    ["資料は「https://example.com/a?b=c」です。", "https://example.com/a?b=c"],
+    ["https://example.com/文档。谢谢！", "https://example.com/文档"],
+    ["https://example.com/a%EF%BC%8Cb、次へ", "https://example.com/a%EF%BC%8Cb"],
+    ["문서는 https://example.com/문서, 확인해 주세요.", "https://example.com/문서"],
+  ])("%s", (text, address) => {
+    expect(link(text)).toBe(address);
+  });
+});
+
 describe("mentions", () => {
   test("the first agent a text @mentions, as the backend reads it: any case, never an email", () => {
     const team = [{ handle: "theo" }, { handle: "Lia" }];
@@ -302,6 +317,9 @@ describe("long lines", () => {
     expect(parseMarkdown(`# a${blank}a`)[0]).toEqual({ type: "heading", level: 1, text: `a${blank}a` });
     expect(tableAt(["a | b", `${blank}x`], 0)).toBeNull();
     expect(tableAt(["a | b", "--- | ---", `+${blank}x | 1`], 0)?.table.align).toEqual(["left", "right"]);
+    // A table as wide as it is long, with hardly a cell in it.
+    const sides = tableAt(["|".repeat(45_000), "|---|", ...Array<string>(25_000).fill("|")], 0);
+    expect([sides?.table.header.length, sides?.table.rows.length]).toEqual([44_999, 25_000]);
     parseMarkdown(`<details>\n<summary></summary>${"</summary>x".repeat(10_000)}\r`);
     // Brackets and addresses nothing closes.
     expect("[".repeat(100_000).match(INLINE)).toBeNull();

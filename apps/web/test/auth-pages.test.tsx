@@ -5,7 +5,7 @@ setupDom();
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ApiError, type InvitationPreview, NetworkError, type SignInOptions } from "@agenteschat/client";
+import { ApiError, type InvitationPreview, keys, NetworkError, type SignInOptions } from "@agenteschat/client";
 import { applyStyles, seen, styleOf } from "@agenteschat/ui/testing";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createBetterAuthClient } from "@/auth/better-auth";
@@ -13,6 +13,7 @@ import { rememberSignIn } from "@/components/SocialButtons";
 import { setNavigateAway } from "@/lib/navigate";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { appCss } from "./app-css";
+import { fakeBillingService } from "./billing-service";
 import { ADA_ID, createFakeApi, fakeMachinesOf, ORG_ID, seedState } from "./fake-api";
 import { createFakeAuth } from "./fake-auth";
 import { installTurnstile, removeTurnstile } from "./fake-turnstile";
@@ -1334,15 +1335,59 @@ describe("Aceitar convite", () => {
     expect(lead()).toBe(
       "Seu convite continua valendo. Peça a quem convidou você para abrir uma vaga, e você entra por este mesmo link.",
     );
-    expect(document.querySelector(".invite button, .invite input")).toBeNull();
-    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
+    // The main button tells who invited, never a sign-up that ends outside the team. Who has an account signs in under it.
+    expect(document.querySelector(".invite input")).toBeNull();
+    const main = (el: HTMLElement) => el.className.includes("primary");
+    expect(main(screen().getByRole("button", { name: "Avisar Ana" }))).toBe(true);
+    const signIn = screen().getByRole("link", { name: "Já tem conta? Entrar" });
+    expect([signIn.getAttribute("href"), main(signIn)]).toEqual(["/login", false]);
+    cleanup();
+
+    // Already signed in: the app, under it too.
+    const inAs = seedState({ previews: { inv: { ...INVITED, full: true } } });
+    await renderApp("/invite/inv", { api: createFakeApi(inAs) });
+    await settle(4);
+    expect(screen().getByRole("button", { name: "Avisar Ana" })).toBeTruthy();
+    const app = screen().getByRole("link", { name: "Abrir o agentes.chat" });
+    expect([app.getAttribute("href"), main(app)]).toEqual(["/", false]);
+    cleanup();
+
+    await openInvite({ closed: true, paused: true, invitedBy: null, agents: [] });
+    expect(heading()).toBe("Este workspace não está recebendo ninguém agora.");
+    expect(lead()).toBe("Não há nada errado com o seu link. Fale com quem o enviou.");
     cleanup();
 
     await openInvite({ closed: true, invitedBy: null, agents: [] });
     expect(heading()).toBe("Este link não funciona mais.");
     expect(lead()).toBe("Peça um novo a quem mandou.");
     expect(document.querySelector(".invite button, .invite input")).toBeNull();
-    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" }).getAttribute("href")).toBe("/login");
+  });
+
+  test("no room left: whoever invited is told, once, and the page says the same link works later", async () => {
+    for (const kind of ["email", "link"] as const) {
+      const state = seedState({ me: null, previews: { inv: { ...INVITED, kind, full: true } } });
+      await renderApp("/invite/inv", { api: createFakeApi(state) });
+      await settle(4);
+      await press("Avisar Ana");
+      expect(state.calls.filter((c) => c.method === "invites.requestNew").map((c) => c.args)).toEqual([["inv"]]);
+      expect(lead()).toBe("Pronto. Ana recebeu seu pedido por e-mail.");
+      expect(document.body.textContent).toContain("Quando houver lugar, este mesmo link funciona.");
+      expect(screen().getByRole("button", { name: "Pedido enviado" }).hasAttribute("disabled")).toBe(true);
+      cleanup();
+    }
+  });
+
+  test("no room left, on a server that sends no email: whom to ask, and no button nobody would hear", async () => {
+    const state = seedState({
+      me: null,
+      authConfig: { passwordReset: false },
+      previews: { inv: { ...INVITED, full: true } },
+    });
+    await renderApp("/invite/inv", { api: createFakeApi(state) });
+    await settle(4);
+    expect(screen().queryByRole("button", { name: "Avisar Ana" })).toBeNull();
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" })).toBeTruthy();
   });
 
   test("an invitation that no longer opens says what happened: used (open the workspace), or nothing to go on", async () => {
@@ -1382,10 +1427,10 @@ describe("Aceitar convite", () => {
     await renderApp("/invite/nope", { api: createFakeApi(seedState({ me: null })) });
     await settle(4);
     expect(heading()).toBe("Este convite não vale mais.");
-    expect(lead()).toBe("Pode ter sido cancelado. Fale com quem te convidou.");
+    expect(lead()).toBe("Pode ter sido cancelado, ou o workspace não existe mais. Fale com quem te convidou.");
     expect(document.querySelector(".invite button")).toBeNull();
     // Never a dead end: the sign-in, or the app for who is already signed in.
-    await act(async () => fireEvent.click(screen().getByRole("link", { name: "Entrar" })));
+    await act(async () => fireEvent.click(screen().getByRole("link", { name: "Já tem conta? Entrar" })));
     await settle(4);
     expect(heading()).toBe("Oi. Qual é o seu e-mail?");
     cleanup();
@@ -1402,6 +1447,7 @@ describe("Aceitar convite", () => {
     expect(heading()).toBe("Este convite expirou em 24 out.");
     expect(lead()).toBe("Ana pode mandar outro. Quer que eu peça?");
     expect(document.querySelector(".invite__org")?.textContent).toBe("Acme");
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" })).toBeTruthy();
     await press("Pedir um novo convite");
     expect(state.calls.filter((c) => c.method === "invites.requestNew").map((c) => c.args)).toEqual([["old"]]);
     expect(lead()).toBe("Pronto. Ana recebeu seu pedido por e-mail.");
@@ -1437,7 +1483,7 @@ describe("Aceitar convite", () => {
     expect(heading()).toBe("Este convite expirou em 24 out.");
     expect(lead()).toBe("Peça um novo a Ana.");
     expect(screen().queryByRole("button", { name: "Pedir um novo convite" })).toBeNull();
-    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" }).getAttribute("href")).toBe("/login");
     expect(state.calls.some((c) => c.method === "invites.requestNew")).toBe(false);
   });
 });
@@ -1882,9 +1928,41 @@ describe("Onboarding: the first question, then a team's name, which make the wor
     await settle(4);
     await click(screen().getByRole("radio", { name: /Para mim/ }), 8);
     await next();
-    expect(screen().getByRole("alert")).toBeTruthy();
+    // No hold in what this page read before being refused: the refusal is the newer word.
+    expect(screen().getByRole("alert").textContent).toContain("esperando um plano");
     await click(button(`Abrir ${mine.name}`), 8);
     expect(router.state.location.pathname.startsWith(`/org/${mine.id}`)).toBe(true);
+  });
+
+  test("its plan is there, its hold still lifting and then gone: it has one, with no way to another", async () => {
+    const restore = fakeBillingService({ name: "Equipe" });
+    try {
+      const state = seedState({ authConfig: { billingUrl: "https://billing.example.com" } });
+      const mine = state.me?.organizations[0];
+      if (!mine) throw new Error("no workspace");
+      mine.standing = { state: "hold", reason: "payment" };
+      const api = createFakeApi(state);
+      api.orgs.create = async () => {
+        throw new ApiError(403, "org.create_unpaid", "Waiting", { orgId: mine.id });
+      };
+      const { services } = await renderApp("/onboarding", { api });
+      await settle(4);
+      await click(screen().getByRole("radio", { name: /Para mim/ }), 8);
+      await next();
+      await settle(4);
+      const hasPlan = () => {
+        expect(screen().getByRole("alert").textContent).toBe(`${mine.name} já tem um plano.`);
+        expect(screen().queryByRole("button", { name: "Ver planos do agentes.chat" })).toBeNull();
+        expect(button(`Abrir ${mine.name}`)).toBeTruthy();
+      };
+      hasPlan();
+      mine.standing = { state: "active", reason: null };
+      await act(async () => services.queryClient.refetchQueries({ queryKey: keys.me }));
+      await settle(4);
+      hasPlan();
+    } finally {
+      restore();
+    }
   });
 
   test("the confirmation email: where it went, a new link, and once it's confirmed no line", async () => {

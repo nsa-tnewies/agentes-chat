@@ -250,7 +250,7 @@ test("its prompt says what the person may do, and shows only the agents they may
   const prompt = (personId: string) =>
     rightHandPrompt({ db: f.db }, { orgId: f.org.id, agent: lodi, personId, inDm: true });
   const owner = await prompt(f.owner.id);
-  expect(owner).toContain("You are Lodi (@lodi)");
+  expect(owner).toContain('You are "Lodi" (@lodi)');
   expect(owner).toContain("an owner of this workspace");
   // "Edit agents" and "Create routines" reach the agents a person talks to (ADR 0085 addendum of 2026-11-17).
   expect(owner).toContain(
@@ -265,8 +265,8 @@ test("its prompt says what the person may do, and shows only the agents they may
   // The facts on plans and sign-ins live on the help page, never copied here.
   expect(AI_PLAN_ANSWER).toContain("`product_help` (page `ai-plans`)");
   expect(AI_PLAN_ANSWER).not.toContain("never say each agent needs a plan");
-  expect(owner).toContain("- @cofre (Cofre)");
-  expect(owner).toContain("- @dev (Dev), Developer");
+  expect(owner).toContain('- @cofre ("Cofre")');
+  expect(owner).toContain('- @dev ("Dev"), "Developer"');
   const member = await prompt(nina.id);
   expect(member).toContain("They can't: ");
   expect(member).toMatch(/They can't: [^\n]*change the settings \(model, [^\n]*\) of the agents they talk to/);
@@ -282,8 +282,8 @@ test("its prompt says what the person may do, and shows only the agents they may
   expect(member).toContain("never write out tokens, keys, passwords or sign-in data");
   expect(member).not.toContain("No hands-on work");
   // Money only for who may see usage (ADR 0063).
-  expect(owner).toMatch(/@dev \(Dev\)[^\n]*budget US\$/);
-  expect(member).toMatch(/@dev \(Dev\)[^\n]*% of its monthly budget used/);
+  expect(owner).toMatch(/@dev \("Dev"\)[^\n]*budget US\$/);
+  expect(member).toMatch(/@dev \("Dev"\)[^\n]*% of its monthly budget used/);
   expect(member).not.toContain("US$");
 });
 
@@ -324,13 +324,13 @@ test("called in a channel, its prompt holds no private channel, money or app: ot
     rightHandPrompt({ db: f.db }, { orgId: f.org.id, agent: lodi, personId: f.owner.id, inDm });
   const dm = await prompt(true);
   expect(dm).toContain("#diretoria");
-  expect(dm).toMatch(/@dev \(Dev\)[^\n]*budget US\$/);
-  expect(dm).toContain("Apps connected: Linear.");
+  expect(dm).toMatch(/@dev \("Dev"\)[^\n]*budget US\$/);
+  expect(dm).toContain('Apps connected: "Linear".');
   const channel = await prompt(false);
   expect(channel).not.toContain("diretoria");
   expect(channel).not.toContain("US$");
   expect(channel).not.toContain("Linear");
-  expect(channel).toMatch(/@dev \(Dev\)[^\n]*in #general;[^\n]*% of its monthly budget used/);
+  expect(channel).toMatch(/@dev \("Dev"\)[^\n]*in #general;[^\n]*% of its monthly budget used/);
   expect(channel).not.toContain("An agent is in no channel");
 });
 
@@ -356,7 +356,7 @@ test("its apps are named in the order they were connected, so the session's syst
   await connect("Sentry", "a_sentry", new Date(Date.now() - 1000));
   await connect("Linear", "b_linear", new Date(Date.now() - 2000));
   const dm = await rightHandPrompt({ db: f.db }, { orgId: f.org.id, agent: lodi, personId: f.owner.id, inDm: true });
-  expect(dm).toContain("Apps connected: Linear, Sentry.");
+  expect(dm).toContain('Apps connected: "Linear", "Sentry".');
 });
 
 test("its setup checklist names the workspace's context and a computer until they are there", async () => {
@@ -497,7 +497,7 @@ test("what it and the agents advise about computers follows where the server get
     expect(cloud).toContain(
       "People may connect their own devices (computers, phones, a server or a VPS) under Settings › Devices; suggest it when a task needs a phone, a Mac or more power.",
     );
-    expect(cloud).toContain("a bigger plan may bring a bigger one (Settings › AI and usage › Plan and billing)");
+    expect(cloud).toContain("a bigger plan may bring a bigger one (Settings › Plan and billing)");
     expect(cloud).toContain("another workspace, on its own plan, has its own");
     // A server of the customer's own is work an agent may still reach: only computers for the agents are ruled out.
     expect(cloud).not.toMatch(/never suggest (it|SSH)|no (pairing|SSH)/);
@@ -520,7 +520,7 @@ test("what it and the agents advise about computers follows where the server get
   expect(await text(lodi, lodiRun, { billing: false })).toContain("it is on its way");
   await setBillingHold({ db: f.db }, f.org.id, "payment");
   expect(await text(lodi, lodiRun, { billing: true })).toContain(
-    "Nobody sets it up: it comes by itself once the plan is paid (Settings › AI and usage › Plan and billing).",
+    "Nobody sets it up: it comes by itself once the plan is paid (Settings › Plan and billing).",
   );
   const own = await text(lodi, lodiRun);
   expect(own).toContain("No computer is ready for the agents yet");

@@ -479,7 +479,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         heading: "Once, or always",
         blocks: [
           "Approving covers one exact action, with its values. If the agent changes anything, they ask again.",
-          "**Always approve** lets the agent do that kind of action from now on, with any values, without asking. On a routine's request, **Always in this routine** does the same for that routine only. **Always approve** is in the request's **⋯** menu, not on the card itself. It is there only while the agent is at **Only what is risky**, for merge and deploy too, but never for a mailbox's sends (its owner decides those), for requests the agent chose to make of someone, or when something from outside started the run, like a routine's webhook. **Always in this routine** is not offered for merge, deploy, roll back and the like. To undo it, go to **Apps** on the agent's page, or to the routine's settings.",
+          "**Always approve** lets the agent do that kind of action from now on, with any values, without asking. On a routine's request, **Always in this routine** does the same for that routine only. **Always approve** is in the request's **⋯** menu, not on the card itself. It is there only while the agent is at **Only what is risky**, for merge and deploy too, but never for a mailbox's sends (its owner decides those), for requests the agent chose to make of someone, or when something from outside started the run, like a routine's webhook. **Always in this routine** is not offered for merge, deploy, roll back and the like. To undo it, go to **Apps** on the agent's page, under **Does without asking**, or to the routine's settings.",
         ],
       },
       {
@@ -660,7 +660,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
               "Your agents' names and roles, the start of their instructions and the tools they can use",
               "The memory items it compares",
               "An agent's task and the start of their tool results",
-              "A mission's goal and the commands an agent wants to run for it",
+              "The commands an agent wants to run",
               "The tools a connected app offers",
               "The page or screen an agent is using, screenshots included",
             ],
@@ -1053,7 +1053,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
               "**Inbox**: Everything waiting for your answer. Use the **Agent improvements** filter to see what changed and why.",
               "**Home**: Your day: what waits for you and what your agents are doing",
               "**Approvals**: What agents ask you to allow",
-              "**Threads**: Conversations that branch off, and missions",
+              "**Threads**: The threads you follow or were mentioned in",
               "**Tasks**: The team's work, for people and agents",
               "**Wiki**: What the team knows, written for everyone",
               "**Drive**: Files, reports and tables",
@@ -1105,7 +1105,6 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
               "**Settings\u00a0›\u00a0Notifications**: What reaches you as an alert here. The inbox keeps everything.",
               "**Settings\u00a0›\u00a0agentes.chat apps**: The same workspace on your computer and your phone, with your account.",
               "**Settings\u00a0›\u00a0General**: Name, time zone and what every agent knows about the workspace.",
-              "**Settings\u00a0›\u00a0Right hand**: The assistant that builds the team with each person, in their DM.",
               "**Settings\u00a0›\u00a0Members**: Who is in the workspace.",
               "**Settings\u00a0›\u00a0Invitations**: Who can come in and what they get.",
               "**Settings\u00a0›\u00a0Roles**: Each role adds permissions, channels and agents.",
@@ -1168,7 +1167,7 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
             list: [
               "**Questions from outside**: the agent answers a simple one on their own. When an answer uses something from inside the workspace, a person reads the whole email first, and it leaves only with that person's approval. That holds for an agent set to **Never ask** too. With **Always ask**, every email waits for approval.",
               "**A private agent** answers people outside only in conversations the agent started. Other email waits unanswered under **Email**, and a line in the inbox of whoever decides for the agent says so, with no alert on their phone.",
-              "**Turning it off**: **Email settings** on that page, or **Settings\u00a0›\u00a0Agents' email** for several agents at once. Whoever writes isn't told, and what arrives while it's off isn't kept. To go on reading it without the agent answering people outside, leave the email on and change **Who can write to the agent**.",
+              "**Turning it off**: **Email settings** on that page, or **Settings\u00a0›\u00a0Agents' email** for several agents at once. Email sent while it's off is refused, and whoever wrote is told by their own email service that it wasn't delivered. To go on reading it without the agent answering people outside, leave the email on and change **Who can write to the agent**.",
               "**The address stays the same** when the agent or the workspace gets a new name. Only your own domain gives the agents new addresses (**Settings\u00a0›\u00a0Agents' email**, for admins), and the old ones go on receiving.",
             ],
           },
@@ -1179,8 +1178,22 @@ export const helpEn: Record<HelpSlug, HelpDocument> = {
         heading: "Deleting a workspace",
         blocks: [
           "Only an owner can delete a workspace: **Settings\u00a0›\u00a0General**, under **Reset or delete**. It asks for the workspace's name and for proof that it's you, such as a code sent to your email.",
-          "From then on everyone can only read it, and its agents and routines stop. 7 days later it's deleted for good: its conversations, files, agents and their memory, with its apps and mailboxes disconnected. Files in your own storage stay there. If it has an agentes.chat plan, the plan stops renewing and nothing is refunded.",
+          "From then on everyone can only read it, and its agents and routines stop. 7 days later it's deleted for good: its conversations, files, agents and their memory, with its apps and mailboxes disconnected. Files in your own storage stay there. If it has an agentes.chat plan, deleting it doesn't cancel the plan: it stays with whoever pays for it and goes on renewing until they cancel it. Only a plan whose last payment failed ends with the workspace. Nothing is refunded.",
           "Until that day, any owner can bring it back with **Restore workspace**, at the top of the app. After it, there's no undo. To keep its agents, [export the workspace](/help/import#export) first. The export has no conversations, and no pages or files only some people see.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Using or canceling an agentes.chat plan",
+        blocks: [
+          {
+            list: [
+              "**Use a plan you already paid for**: when a workspace of yours that had a plan was deleted, create another, or open one you run that has no plan. Where it asks for a plan, on the web, it says what you already paid for: choose **Use it here**. Nothing is charged at that moment, and the plan keeps its paid date and its renewal.",
+              "**Cancel a plan**: whoever pays for it opens the billing page from **Settings\u00a0›\u00a0Plan and billing** and cancels there. The plan works until the end of the period already paid.",
+              "**See your payments, or cancel with no workspace left**: open https://billing.agentes.chat/refund, type the email you paid with and the code sent to it. The page lists your plans, a deleted workspace's too, with **Cancel the renewal** on each one that renews, and your purchases from the last 60 days.",
+              "**Refunds, or getting your money back**: purchases are final, except where the law of the country you live in gives consumers the right to withdraw. The same page says which purchase you can withdraw, until when, and what that does to your plan.",
+            ],
+          },
         ],
       },
       {

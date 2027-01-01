@@ -1,5 +1,6 @@
 import { EVERYONE_WORDS } from "@agenteschat/i18n/everyone";
 import { HANDLE_END } from "@agenteschat/tokens/handle-end";
+import { LINK_END } from "@agenteschat/tokens/link-end";
 
 /**
  * The parsing half of a small, safe Markdown renderer for chat messages and
@@ -76,13 +77,19 @@ export function tableAt(
   let j = i + 2;
   while (j < lines.length && (lines[j] as string).includes("|") && (lines[j] as string).trim())
     rows.push(splitRow(lines[j++] as string));
+  // Cell by cell, never every row for every column: a table can be wide and long with hardly a cell in it.
+  const numbers: (boolean | undefined)[] = [];
+  for (const row of rows)
+    row.forEach((cell, c) => {
+      const text = cell.replace(/[*_`]/g, "").trim();
+      if (text) numbers[c] = numbers[c] !== false && NUMERIC.test(text);
+    });
   const align = header.map((_, c): TableAlign => {
     const m = marks[c] ?? "";
     if (m.startsWith(":") && m.endsWith(":")) return "center";
     if (m.endsWith(":")) return "right";
     if (m.startsWith(":")) return "left";
-    const cells = rows.map((r) => (r[c] ?? "").replace(/[*_`]/g, "").trim()).filter(Boolean);
-    return cells.length > 0 && cells.every((v) => NUMERIC.test(v)) ? "right" : "left";
+    return numbers[c] ? "right" : "left";
   });
   return { table: { type: "table", header, rows, align }, next: j };
 }
@@ -129,7 +136,7 @@ export function calloutOf(line: string): Callout | null {
   const mark = /^\[!([\w-]+)\][+-]?/.exec(line);
   if (!mark) return null;
   const kind = (mark[1] ?? "").toLowerCase();
-  const look = /^(warning|caution|attention|danger|error|bug|failure|fail|missing|important)$/.test(kind)
+  const look = /^(warning|caution|attention|danger|error|bug|failure|fail|missing|important|replaced)$/.test(kind)
     ? "warning"
     : /^(tip|hint|success|check|done)$/.test(kind)
       ? "tip"
@@ -352,8 +359,14 @@ export function taskLines(source: string): number[] {
 // Code, bold, italic (not inside words, so `snake_case` and URLs stay as typed), links, bare URLs,
 // wiki links, ~~strikethrough~~. A link's words and address are bounded so that a run of "[" nothing closes doesn't
 // read the rest of the text from each one; an embedded picture's address has none, since nothing in it starts another.
-export const INLINE =
-  /(`[^`]+`)|(\*\*[^*]+?\*\*|__[^_]+?__)|((?<![\w*])\*[^*\s][^*]*?\*(?![\w*])|(?<![\w_])_[^_\s][^_]*?_(?![\w_]))|(\[[^\]]{1,1000}\]\([^)\s]{1,4000}\)|\[[^[\]]{1,1000}\]\(data:image\/[\w.+-]{1,40};base64,[\w+/=]+\))|(https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])|(\[\[[^[\]\n]+\]\])|(~~[^~\s](?:[^~]*?[^~\s])?~~)/;
+export const INLINE = new RegExp(
+  [
+    /(`[^`]+`)|(\*\*[^*]+?\*\*|__[^_]+?__)|((?<![\w*])\*[^*\s][^*]*?\*(?![\w*])|(?<![\w_])_[^_\s][^_]*?_(?![\w_]))|(\[[^\]]{1,1000}\]\([^)\s]{1,4000}\)|\[[^[\]]{1,1000}\]\(data:image\/[\w.+-]{1,40};base64,[\w+/=]+\))/
+      .source,
+    `(https?:\\/\\/[^\\s<>()${LINK_END}]*[^\\s<>().,;:!?'"${LINK_END}])`,
+    /(\[\[[^[\]\n]+\]\])|(~~[^~\s](?:[^~]*?[^~\s])?~~)/.source,
+  ].join("|"),
+);
 export const SAFE_URL = /^(https?:|mailto:)/i;
 
 /**
@@ -510,9 +523,10 @@ const INLINE_ALL = new RegExp(INLINE.source, "g");
 
 /**
  * A line's words without its inline marks: links and wiki links as their labels, an image as its alt text. Nor an id
- * of ours an agent wrote, which no person reads (`withoutMarkedIds`).
+ * of ours an agent wrote, which no person reads (`withoutMarkedIds`). `linked`: what a link reads as, from its label
+ * and its address, where the label alone would hide where it leads.
  */
-export const plainInline = (text: string): string =>
+export const plainInline = (text: string, linked?: (label: string, href: string) => string): string =>
   withoutMarkedIds(
     text
       .replace(/!(?=\[)/g, "")
@@ -520,16 +534,22 @@ export const plainInline = (text: string): string =>
         code
           ? tok.slice(1, -1)
           : bold || strike
-            ? plainInline(tok.slice(2, -2))
+            ? plainInline(tok.slice(2, -2), linked)
             : em
-              ? plainInline(tok.slice(1, -1))
+              ? plainInline(tok.slice(1, -1), linked)
               : link
-                ? plainInline(tok.slice(1, tok.indexOf("](")))
+                ? linkWords(tok, linked)
                 : wiki
                   ? parseWikiToken(tok).label
                   : tok,
       ),
   );
+
+function linkWords(token: string, linked?: (label: string, href: string) => string): string {
+  const at = token.indexOf("](");
+  const label = plainInline(token.slice(1, at));
+  return linked ? linked(label, token.slice(at + 2, -1)) : label;
+}
 
 /**
  * A Markdown text's prose as plain lines, the way a person reads it: each line of its paragraphs, list items
@@ -556,13 +576,14 @@ const rowCells = (line: string) => splitRow(line).filter((cell) => cell && !/^:?
 const looseMarks = (text: string) =>
   text.replace(/(?<=\S)(?:\*\*|~~)|(?:\*\*|~~)(?=\S)|`|<\/?(?:details|summary)>|<\/?external_data\b[^>]*>?/gi, "");
 
-const plainProse = (text: string) =>
+const plainProse = (text: string, linked?: Parameters<typeof plainInline>[1]) =>
   looseMarks(
     plainInline(
       text
         .split("\n")
         .map((line) => (/^\s*\|/.test(line) ? rowCells(line).join(" · ") : line))
         .join("\n"),
+      linked,
     ),
   );
 
@@ -570,10 +591,14 @@ const plainProse = (text: string) =>
  * A Markdown text on one line, as whatever shows it outside the message reads it: previews, quotes, the inbox, push,
  * search. Every word stays, those of code blocks and tables too (it may be what was searched for), and no mark does.
  * `shown`: the most that will show, so a list of previews on the server's hot path never parses whole 40,000-character
- * bodies (marks and addresses take room, hence the margin).
+ * bodies (marks and addresses take room, hence the margin). `linked`: as `plainInline` takes it.
  */
-export function plainLine(source: string, shown = Number.POSITIVE_INFINITY): string {
-  return lineOf(parseMarkdown(source.slice(0, shown * 8), { breaks: true }));
+export function plainLine(
+  source: string,
+  shown = Number.POSITIVE_INFINITY,
+  linked?: Parameters<typeof plainInline>[1],
+): string {
+  return lineOf(parseMarkdown(source.slice(0, shown * 8), { breaks: true }), linked);
 }
 
 /**
@@ -586,14 +611,15 @@ export function ownLine(source: string): string {
   return lineOf(blocks.filter((b) => b.type !== "quote")) || lineOf(blocks);
 }
 
-function lineOf(blocks: MdBlock[]): string {
+function lineOf(blocks: MdBlock[], linked?: Parameters<typeof plainInline>[1]): string {
+  const prose = (text: string) => plainProse(text, linked);
   return blocks
     .flatMap((b) => {
       if (b.type === "code") return [b.text];
-      if (b.type === "paragraph" || b.type === "heading") return [plainProse(b.text)];
-      if (b.type === "list") return b.items.map((item) => plainProse(item.replace(/^\[[ xX]\]\s+/, "")));
-      if (b.type === "quote") return b.lines.map(plainProse);
-      if (b.type === "table") return [...b.header, ...b.rows.flat()].map(plainProse);
+      if (b.type === "paragraph" || b.type === "heading") return [prose(b.text)];
+      if (b.type === "list") return b.items.map((item) => prose(item.replace(/^\[[ xX]\]\s+/, "")));
+      if (b.type === "quote") return b.lines.map(prose);
+      if (b.type === "table") return [...b.header, ...b.rows.flat()].map(prose);
       return b.type === "embed" ? [b.target] : [];
     })
     .join(" ")

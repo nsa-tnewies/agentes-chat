@@ -44,6 +44,7 @@ import {
   MCP_ALWAYS_LOAD,
   MCP_ARGS_MAX_CHARS,
   MCP_LIVE,
+  MCP_READ_ONLY,
   type McpToolInfo,
   MISSION_MCP_TOOLS,
   PERMISSION_POLL_MS,
@@ -1250,9 +1251,11 @@ export const MCP_PROTOCOL_VERSION = "2025-06-18";
 /**
  * Our tools that only read (MCP `readOnlyHint`). Claude Code and Codex run the calls of one step at the same time only
  * for tools marked so; any other waits for the one before it, so ten pages would be read one by one (ADR 0109,
- * addendum of 2026-12-24).
+ * addendum of 2026-12-24). The server marks the rest of them in the list it sends (`MCP_READ_ONLY`); these are what an
+ * older server's list, and a mission's fixed one, hold.
  */
 const READ_ONLY_TOOLS = new Set(["get_context", "web_search", "web_fetch", "image_search"]);
+const readsOnly = (tool: McpToolInfo) => READ_ONLY_TOOLS.has(tool.name) || tool._meta?.[MCP_READ_ONLY] === true;
 
 /**
  * Our tools Claude Code always lists (`_meta` "anthropic/alwaysLoad"); the rest wait behind its ToolSearch, named in
@@ -1487,7 +1490,7 @@ export async function handleMcpMessage(
             ...own.map((tool) => ({
               ...tool,
               ...(names ? { name: names.shown(tool.name) } : {}),
-              ...(READ_ONLY_TOOLS.has(tool.name) ? { annotations: { readOnlyHint: true } } : {}),
+              ...(readsOnly(tool) ? { annotations: { readOnlyHint: true } } : {}),
               _meta: {
                 ...tool._meta,
                 ...(ALWAYS_LOADED.has(tool.name) ? { [MCP_ALWAYS_LOAD]: true } : {}),
@@ -2369,6 +2372,33 @@ export function claudePermissionSettings(
  */
 export function codexWritableRoots(dirs: string[]) {
   return `sandbox_workspace_write.writable_roots=${JSON.stringify(dirs)}`;
+}
+
+/**
+ * Codex's `-c` override for a session that reads only our own settings: every folder of its project, the one it works
+ * in and those above it, is named untrusted, and Codex reads a `.codex/` only in a project it trusts. It holds over
+ * what the Codex home says, and Codex then adds none itself. Codex reads no AGENTS.md of such a project either: a new
+ * thread gets it from us (`codexRepoInstructions`). Each folder goes by its name and its real path, as Codex looks up
+ * both, and on Windows in lower case too, as Codex writes it.
+ */
+export function codexOwnSettings(cwd: string, platform: NodeJS.Platform = process.platform) {
+  const real = () => {
+    try {
+      return realpathSync.native(cwd);
+    } catch {
+      return cwd;
+    }
+  };
+  const p = platform === "win32" ? path.win32 : path.posix;
+  const folders = new Set<string>();
+  for (const from of [p.resolve(cwd), real()]) {
+    for (let dir = from; ; dir = p.dirname(dir)) {
+      folders.add(dir);
+      if (platform === "win32") folders.add(dir.toLowerCase());
+      if (p.dirname(dir) === dir) break;
+    }
+  }
+  return `projects={${[...folders].map((dir) => `${JSON.stringify(dir)}={trust_level="untrusted"}`).join(",")}}`;
 }
 
 /**

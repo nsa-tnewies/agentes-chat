@@ -15,10 +15,13 @@ import {
   emailLine,
   emailWho,
   firstShown,
+  hasHeldText,
   heldLine,
   unansweredLine,
   waitsLine,
+  withoutSignature,
 } from "@agenteschat/client/lib/agent-email";
+import { isGone } from "@agenteschat/client/lib/errors";
 import { formatBytes } from "@agenteschat/client/lib/files";
 import { clockAt, formatShortDate, formatTime } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
@@ -34,7 +37,8 @@ import { saveBlob } from "@/components/artifacts/fileSaver";
 import { MenuEntries } from "@/components/DesktopMenus";
 import { DetailsLink } from "@/components/details-link";
 import { useOpenEmailFile } from "@/components/EmailFiles";
-import { ErrorState, LoadingList } from "@/components/Loading";
+import { EmailSignature } from "@/components/EmailSignature";
+import { ErrorState, LoadingLine, LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useEmailNames } from "@/hooks/useEmailNames";
@@ -109,7 +113,7 @@ export function AsksLine({ ask, children }: { ask: EmailAsk; children: ReactNode
 
 /**
  * One conversation, the oldest email first. Opened, it is read. Every name, subject and text in it was typed by a
- * stranger: shown as text, its links as they are written, no picture loaded, and with the characters that turn its
+ * stranger: shown as text, its links as they are written, no picture of theirs loaded, and with the characters that turn its
  * direction written out (`sentText`), or a file's name could pass for another. An address has every unseen character
  * written out (`visibleText`): it is what tells who really wrote. `row`: its line in the list, shown until the
  * conversation comes.
@@ -119,6 +123,7 @@ export function EmailThread({
   row,
   writers,
   folder,
+  fromSpam,
   onBack,
 }: {
   id: string;
@@ -126,6 +131,8 @@ export function EmailThread({
   writers: AgentEmailWriters | undefined;
   /** Where it was opened from, and goes back to; null: where it belongs. */
   folder: EmailFolder | null;
+  /** Its row in Spam was just pressed. */
+  fromSpam: boolean;
   onBack: (folder: EmailFolder) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -166,6 +173,15 @@ export function EmailThread({
   // Settled as it opens: an email that comes in meanwhile is added under what is being read, and hides none of it.
   const [firstId, setFirstId] = useState<string>();
   if (firstId === undefined && items.length > 0) setFirstId(items[firstShown(items, from)]?.id);
+  // Pressed in Spam, one alone in its conversation opens by itself: that press was for it. Once, and settled by the first
+  // read since: nothing that comes in later opens, nor what is held only then. What is kept from an earlier opening may
+  // lack an email or a virus found since: it is never opened by, and one alone in it isn't drawn until that read ends.
+  const [opens, setOpens] = useState(fromSpam);
+  const lone = items.length === 1 && !thread.data?.more && items[0]?.state === "held";
+  // Marking it read writes what is kept, which alone counts as fetched: only an ended read says what is there now.
+  const fresh = thread.isFetchedAfterMount && thread.fetchStatus === "idle" && thread.failureCount === 0;
+  const settling = opens && !fresh && thread.isFetching && thread.failureCount === 0;
+  if (opens && !settling && items.length > 0 && !(lone && fresh)) setOpens(false);
   const older = whole
     ? 0
     : Math.max(
@@ -176,6 +192,7 @@ export function EmailThread({
   // The agent never reads one held back.
   const last = items.findLast((item) => item.state !== "held");
   const names = useEmailNames();
+  const mixed = items.some((item) => item.state !== "held");
   const nameOf = (address: string) => {
     const by = items.find((item) => item.direction === "in" && item.fromAddress === address);
     return emailWho(by?.fromName ?? null, address, names);
@@ -210,8 +227,8 @@ export function EmailThread({
       },
     });
   return (
-    <Card as="section" className="agp-card" aria-labelledby="agent-mail-subject">
-      <div className="agp-mail__bar" ref={bar}>
+    <Card as="section" className="agp-card agp-mailbox" aria-labelledby="agent-mail-subject">
+      <div className="ac-acts agp-mail__bar" ref={bar}>
         <Button ref={back} size="sm" variant="ghost" icon="chevronLeft" onClick={goBack}>
           {t(`agentEmail.folder.${from}`)}
         </Button>
@@ -245,12 +262,12 @@ export function EmailThread({
                 {now.mine ? t("agentEmail.waitingYou") : t("agentEmail.waitsOther", g)}
               </FactLine>
             ))}
-          {thread.isPending ? (
+          {thread.isPending || (settling && lone) ? (
             <LoadingList count={2} />
           ) : (
             <ol className="agp-list agp-mail__thread" ref={emails} tabIndex={-1}>
               {older > 0 ? (
-                <li className="agp-mail__bar">
+                <li className="ac-acts">
                   <Button size="sm" variant="ghost" icon="chevronDown" onClick={() => setWhole(true)}>
                     {t("agentEmail.showEarlier", { count: older })}
                   </Button>
@@ -271,6 +288,8 @@ export function EmailThread({
                     answers={thread.data?.more || items.slice(0, i).some((before) => before.direction === "in")}
                     nameOf={nameOf}
                     names={names}
+                    mixed={mixed}
+                    onOpened={opens && lone ? () => setOpens(false) : undefined}
                   />
                 ),
               )}
@@ -336,6 +355,8 @@ function EmailItem({
   answers,
   nameOf,
   names,
+  mixed,
+  onOpened,
 }: {
   threadId: string;
   item: AgentEmailItem;
@@ -346,6 +367,10 @@ function EmailItem({
   /** Who an address is, as this conversation calls it. */
   nameOf: (address: string) => string;
   names: EmailNames;
+  /** The conversation has emails that aren't in Spam: one that is says so. */
+  mixed: boolean;
+  /** Given, one in Spam opens by itself, and says so once it has. */
+  onOpened: (() => void) | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
@@ -355,6 +380,14 @@ function EmailItem({
   const sender = useRef<HTMLButtonElement>(null);
   const ours = item.direction === "out";
   const held = item.state === "held";
+  // Let out by the person, the line they pressed is gone: the keyboard goes on from the sender's name.
+  const [released, setReleased] = useState(false);
+  useEffect(() => {
+    if (released && !held) sender.current?.focus();
+  }, [released, held]);
+  // The server's own picture of the agent's, never one that came in.
+  const signature = ours && item.signature?.picture ? item.signature : null;
+  const text = signature && item.text ? withoutSignature(item.text, signature) : item.text;
   const who = ours ? agent.name : emailWho(item.fromName, item.fromAddress, names);
   const [to, more] = [item.to[0], item.to.length + item.cc.length - 1];
   const line = emailLine(
@@ -369,8 +402,20 @@ function EmailItem({
     [t("approval.email.cc"), item.cc.map(visibleText).join(", ")],
     [t("agentEmail.date"), `${formatShortDate(i18n.language, item.at, true)} ${formatTime(i18n.language, item.at)}`],
   ];
+  if (held)
+    return (
+      <HeldEmail
+        threadId={threadId}
+        item={item}
+        agent={agent}
+        who={who}
+        mixed={mixed}
+        onOpened={onOpened}
+        onReleased={() => setReleased(true)}
+      />
+    );
   return (
-    <li className="ac-mediarow ac-mediarow--row ac-mediarow--dense">
+    <li className="ac-mediarow ac-mediarow--row ac-mediarow--dense agp-mail__email">
       <span className="ac-mediarow__face">
         {ours ? (
           <AgentAvatar agentId={agent.id} name={agent.name} size="sm" />
@@ -416,15 +461,12 @@ function EmailItem({
               ),
           )}
         </dl>
-        {held ? (
-          <HeldEmail threadId={threadId} item={item} agent={agent} onReleased={() => sender.current?.focus()} />
-        ) : (
-          item.text && (
-            <p className="agp-mail__text" dir="auto">
-              {sentText(item.text)}
-            </p>
-          )
+        {text && (
+          <p className="agp-mail__text" dir="auto">
+            {sentText(text)}
+          </p>
         )}
+        {signature && <EmailSignature shown={signature} name={agent.name} />}
         <EmailFiles email={{ threadId, itemId: item.id }} files={item.attachments} agentId={agent.id} />
         {line && <FactLine icon={line.sign}>{line.text}</FactLine>}
       </div>
@@ -507,76 +549,133 @@ function ReceivedFile({
   );
 }
 
-/** An email in Spam: why, its text only when the person asks, then the way out, which lets the agent at it. */
+/**
+ * An email in Spam: one line of a list. Pressed, it says why it is there and what it says, and "Not spam", which lets the
+ * agent at it, stands under both. That press is what asks for its text, never the opening of the conversation, but for one
+ * alone in it, pressed in Spam (`onOpened`): each reading of it is on record. It is asked for once, and goes with the
+ * screen.
+ */
 function HeldEmail({
   threadId,
   item,
   agent,
+  who,
+  mixed,
+  onOpened,
   onReleased,
 }: {
   threadId: string;
   item: AgentEmailItem;
   agent: Agent;
+  who: string;
+  mixed: boolean;
+  onOpened: (() => void) | undefined;
   onReleased: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const toast = useToast();
   const { release, heldText } = useAgentEmailActions(org.id, agent.id);
-  const g = agentGrammar(agent.name);
-  const text = useRef<HTMLElement>(null);
-  const words = heldText.data?.text;
-  // Its button is gone: the keyboard goes on from the text.
-  useEffect(() => {
-    if (words !== undefined) text.current?.focus({ preventScroll: true });
-  }, [words]);
+  const [open, setOpen] = useState(Boolean(onOpened));
+  const insideId = useId();
   const email = { threadId, itemId: item.id };
+  const address = visibleText(item.fromAddress);
+  const words = heldText.data?.text;
+  const gone = isGone(heldText.error);
+  const read = () => heldText.mutate(email);
+  // About to be asked for counts too: open from its first draw, nothing under it moves, and nobody lets it out unread.
+  const coming = heldText.isPending || (open && heldText.isIdle && hasHeldText(item));
+  // A second run of the effect finds it done.
+  const opening = useRef(Boolean(onOpened));
+  const opened = useEffectEvent(() => {
+    if (!opening.current) return;
+    opening.current = false;
+    onOpened?.();
+    if (hasHeldText(item)) read();
+  });
+  useEffect(() => opened(), []);
+  const more = <Icon name="chevronDown" size={14} inline className="agp-mail__more" />;
+  const spam = mixed && <span className="agp-mail__to">{t("agentEmail.folder.spam")}</span>;
   return (
-    <>
-      <p className="agp-mail__why ac-iconline">
-        <Icon name="shield" size={16} />
-        <span>{heldLine(t, item.reason, agent.name)}</span>
-      </p>
-      {words !== undefined && (
-        <section ref={text} tabIndex={-1} className="agp-mail__held" aria-label={t("agentEmail.spam.textLabel")}>
-          <p className="agp-mail__text" dir="auto">
-            {sentText(words) || t("agentEmail.spam.noText")}
-          </p>
-        </section>
-      )}
-      {/* Neither on a server older than both, which doesn't say whether it can be let out. */}
-      {(item.releasable || (item.releasable === false && words === undefined)) && (
-        <span className="ac-acts agp-mail__acts">
-          {words === undefined && (
+    <li className="agp-mail__spam">
+      <Button
+        variant="bare"
+        className="ac-mediarow ac-mediarow--row agp-mail__press"
+        aria-expanded={open}
+        aria-controls={insideId}
+        onClick={() => {
+          setOpen(!open);
+          if (!open && hasHeldText(item) && (heldText.isIdle || (heldText.isError && !gone))) read();
+        }}
+      >
+        <span className="ac-mediarow__face">
+          <Avatar kind="person" name={who} size="sm" />
+        </span>
+        <span className="ac-mediarow__head">
+          <span className="agp-mail__line">
+            {/* Closed, cut at its own end, also where that is on the left. Open, whole: it may be the address. */}
+            {open ? (
+              <>
+                <AddressWithIcon text={who}>{more}</AddressWithIcon>
+                {spam}
+              </>
+            ) : (
+              <>
+                <span className="agp-mail__name" dir="auto">
+                  {softBreaks(who, "@.")}
+                </span>
+                <span className="agp-mail__last">
+                  {more}
+                  {spam}
+                </span>
+              </>
+            )}
+          </span>
+        </span>
+        <time className="ac-mediarow__end agp-mail__when" dateTime={item.at}>
+          {clockAt(i18n.language, item.at)}
+        </time>
+      </Button>
+      <div id={insideId} className="agp-mail__inside" hidden={!open}>
+        <FactLine icon="shield">{heldLine(t, item.reason, agent.name)}</FactLine>
+        {who !== address && <FactLine icon="mail">{softBreaks(address, "@.")}</FactLine>}
+        {heldText.isError && !gone ? (
+          <ErrorState error={heldText.error} onRetry={read} />
+        ) : (
+          (coming || words !== undefined) && (
+            <section className="agp-mail__held" aria-label={t("agentEmail.spam.textLabel")}>
+              {words === undefined ? (
+                <LoadingLine />
+              ) : (
+                <p className="agp-mail__text" dir="auto">
+                  {sentText(words) || t("agentEmail.spam.noText")}
+                </p>
+              )}
+            </section>
+          )
+        )}
+        {item.releasable && (
+          <span className="ac-acts agp-mail__acts">
             <Button
               size="sm"
-              loading={heldText.isPending}
-              disabled={release.isPending}
-              onClick={() => heldText.mutate(email)}
-            >
-              {t("agentEmail.spam.show")}
-            </Button>
-          )}
-          {item.releasable && (
-            <Button
-              size="sm"
-              variant={words === undefined ? "ghost" : undefined}
-              wrap
               loading={release.isPending}
-              onClick={() =>
+              disabled={coming}
+              onClick={(event) => {
+                // The second press of a double one on the row that led here, now under the pointer.
+                if (event.detail > 1) return;
                 release.mutate(email, {
                   onSuccess: () => {
                     onReleased();
-                    toast.show(t("agentEmail.spam.moved", g));
+                    toast.show(t("agentEmail.spam.moved", agentGrammar(agent.name)));
                   },
-                })
-              }
+                });
+              }}
             >
-              {t("agentEmail.spam.not", g)}
+              {t("agentEmail.spam.notSpam")}
             </Button>
-          )}
-        </span>
-      )}
-    </>
+          </span>
+        )}
+      </div>
+    </li>
   );
 }

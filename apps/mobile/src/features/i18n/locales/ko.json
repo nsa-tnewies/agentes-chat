@@ -180,8 +180,8 @@
     "refused": "거절됨",
     "refusedSubF": "{{name}}이(가) 다음에 기억할 거예요.",
     "refusedSubM": "{{name}}이(가) 다음에 기억할 거예요.",
-    "alwaysUndoF": "되돌리려면 프로필의 항상 승인됨에서 해제하세요.",
-    "alwaysUndoM": "되돌리려면 프로필의 항상 승인됨에서 해제하세요.",
+    "alwaysUndoF": "되돌리려면 프로필의 ‘묻지 않고 실행’에서 해제하세요.",
+    "alwaysUndoM": "되돌리려면 프로필의 ‘묻지 않고 실행’에서 해제하세요.",
     "via": "경유",
     "answers": "“{{subject}}”에 답장",
     "answersFrom": "{{from}}의 “{{subject}}”에 답장",
@@ -341,13 +341,13 @@
     "to": "받는 사람",
     "line": "덧붙일 말이 있으면 적어 주세요",
     "send": "{{name}}에게 보내기",
-    "pick": "에이전트 선택",
+    "pick": "보낼 곳 선택",
     "more": "+{{count}}",
     "firstTen": "처음 {{count}}개만 이 메시지로 보내요.",
     "waiting": "받는 중…",
     "nothing": "공유할 항목이 없어요",
     "nothingHint": "보낼 항목을 열고 공유를 탭하세요.",
-    "noneTakes": "여기에는 내 메시지를 받는 에이전트가 없습니다",
+    "noneTakes": "여기에는 내 메시지를 받는 사람이 없습니다",
     "noAgents": "아직 에이전트가 없어요",
     "noAgentsHint": "에이전트를 만들면 여기에 나타나서 바로 받을 수 있어요.",
     "createAgent": "에이전트 만들기"
@@ -435,8 +435,6 @@
     "question": {
       "own": "직접 답하기",
       "placeholder": "내 답변",
-      "answered": "{{name}}의 답: {{answer}}",
-      "answeredByYou": "내 답: {{answer}}",
       "taken": "이미 답했거나 닫힌 질문이에요.",
       "closed": "답변 없이 닫혔어요."
     },
@@ -937,11 +935,12 @@
       "routine_finished_other": "루틴 완료",
       "routine_failed_other": "루틴 실패",
       "run_failed_other": "마치지 못했어요",
-      "admin_ask_channel_agent": "{{names}} 님이 {{agent}}을(를) #{{label}}에 추가해 달라고 요청합니다",
+      "admin_ask_channel_agent_other": "{{names}} 님이 {{agent}}을(를) #{{label}}에 추가해 달라고 요청합니다",
       "admin_ask_create_agents": "{{names}} 님이 에이전트를 만들 수 있게 해 달라고 요청합니다",
-      "admin_ask_webhook": "{{names}} 님이 루틴용 {{service}} 웹훅을 설정해 달라고 요청합니다",
-      "admin_ask_voice": "{{names}} 님이 음성 메시지를 켜 달라고 요청합니다",
-      "admin_ask_connector": "{{names}}님이 {{service}} 연결을 요청했어요",
+      "admin_ask_webhook_other": "{{names}} 님이 루틴용 {{service}} 웹훅을 설정해 달라고 요청합니다",
+      "admin_ask_voice_other": "{{names}} 님이 음성 메시지를 켜 달라고 요청합니다",
+      "admin_ask_connector_other": "{{names}}님이 {{service}} 연결을 요청했어요",
+      "admin_ask_agent_ai_other": "{{names}}님이 지금 답할 수 없는 {{agent}}에게 쓸 AI를 요청했어요",
       "routine_paused_other": "루틴 일시 중지됨",
       "routine_script_other": "루틴이 습관이 됨",
       "routine_stalled_other": "루틴이 컴퓨터를 기다리는 중",
@@ -1067,6 +1066,7 @@
       "members": "멤버, 사람, 팀",
       "invites": "초대, 초대장, 링크",
       "roles": "권한, 역할",
+      "billing": "청구서, 카드, 취소, 해지, 결제, 구독",
       "usage": "비용, 지출, 요금제, 토큰, 예산, AI 사용량 차트, 소비량, 모델",
       "connectors": "연동, MCP, 서비스, 커넥터, 앱 스토어",
       "skills": "스킬",
@@ -1170,6 +1170,10 @@
     "accountNoWorkspace": "아직 워크스페이스가 없습니다",
     "teamServerLeadShort": "브라우저에서 여는 것과 같은 주소입니다.",
     "teamServerQuestion": "서버 주소가 무엇인가요?",
+    "twoStep": {
+      "noApp": "인증 앱을 찾을 수 없어요. 사용하는 앱에 키를 복사하세요.",
+      "share": "다른 곳에 저장"
+    },
     "computerSignIn": {
       "title": "컴퓨터에서 로그인",
       "stepOpen": "컴퓨터에서 {{server}}을(를) 여세요.",
@@ -1250,8 +1254,6 @@
     "openImage": "사진 열기",
     "imageOf": "사진 {{count}}장 중 {{index}}번째",
     "place": "{{count}}개 중 {{index}}번째",
-    "previous": "이전 사진",
-    "next": "다음 사진",
     "noPreviewTitle": "미리보기 없음",
     "noPreview": "이 파일은 앱에서 열리지 않아요. 다른 앱으로 보내서 여세요.",
     "album": {
@@ -1283,7 +1285,7 @@
         "pdf": "페이지를 길게 눌러 위치를 표시하세요"
       },
       "pdfPage": "{{page}}/{{count}}페이지",
-      "pdfFailed": "이 PDF를 표시할 수 없어요."
+      "pdfFailed": "이 PDF를 표시할 수 없어요"
     }
   },
   "issues": {
@@ -1986,6 +1988,7 @@
       "appShows": "여기에 자동으로 나타나요. 공유하기 전까지는 나만 쓸 수 있어요.",
       "appWaiting": "내 컴퓨터를 기다리는 중…",
       "appConnected": "연결됨: {{name}}",
+      "asServer": "{{name}}은(는) 서버로 작동해요. 휴대폰에는 앱으로 연결한 컴퓨터가 필요해요.",
       "appLine": "앱을 설치할 수 없나요? 터미널 한 줄을 사용하세요",
       "unix": "Linux 및 macOS",
       "windows": "Windows",
@@ -2039,6 +2042,7 @@
       "title": "이 iPhone 연결",
       "with": "{{host}}로 연결",
       "noHost": "iPhone은 내 Mac을 통해 연결돼요. 먼저 Mac을 연결하세요.",
+      "connectMac": "Mac 연결",
       "step1": "{{host}}에 연결",
       "step2": "이 iPhone에서 신뢰 탭",
       "step2Text": "그런 다음 암호를 입력하세요.",
@@ -2284,7 +2288,8 @@
     "another": "다른 AI",
     "whoUses": "누가 이 AI를 사용하나요?",
     "useOn": "{{name}}에 사용",
-    "useOn_female": "{{name}}에 사용"
+    "useOn_female": "{{name}}에 사용",
+    "chatgptCode": "<0>{{where}}</0>에서 <1>{{name}}</1>을 켜세요."
   },
   "crash": {
     "text": "다시 시도해 계속하세요.",
@@ -2660,7 +2665,7 @@
       "tooManyPeople": "사람은 최대 500명까지 고를 수 있어요.",
       "tooManyAgents": "에이전트는 최대 200개까지 고를 수 있어요.",
       "sentence": {
-        "none": "아직 이 항목을 쓰는 에이전트가 없어요.",
+        "none": "아직 고른 에이전트가 없어요.",
         "personalAll": "내가 부탁할 때 에이전트가 사용해요.",
         "everyAgent": "모든 에이전트",
         "personal_other": "내가 부탁할 때 {{agents}}이(가) 사용해요.",
@@ -2735,7 +2740,7 @@
       "screenIos": "홈 화면의 빈 공간을 길게 누르세요. 편집을 누른 다음 위젯 추가를 누르거나 +를 누르세요. agentes를 검색해 위젯을 추가하세요.",
       "screenChoose": "표시할 내용을 선택하려면 위젯을 길게 누르고 위젯 편집을 누르세요.",
       "screenLatest": "이 iPhone에는 마지막으로 허용한 위젯이 표시돼요.",
-      "screenAndroid": "홈 화면의 빈 공간을 길게 누르세요. 위젯을 누르고 agentes를 검색한 다음 위젯을 선택하세요."
+      "screenAndroid": "홈 화면의 빈 공간을 길게 누르세요. 위젯을 누르고 agentes를 검색해 위젯을 추가하세요. 표시할 내용을 선택하려면 위젯을 길게 누르고 설정을 여세요."
     },
     "example": {
       "stats1": "방문자",
@@ -2843,7 +2848,7 @@
     },
     "threads": {
       "title": "주제마다 따로 나누는 대화",
-      "text": "메시지를 길게 눌러 스레드에서 답장하거나 미션으로 전환하세요.",
+      "text": "스레드를 팔로우하거나 스레드에서 멘션되면 여기에 표시됩니다.",
       "action": "채팅으로 이동"
     },
     "chats": {
@@ -3151,7 +3156,7 @@
     "orderSub": "한도에 도달하면 에이전트가 다음 계정으로 이어갑니다.",
     "orderGroup": "{{plan}} · {{computer}}",
     "keyFallback": "모든 요금제가 한도에 도달하면 API 키로 계속",
-    "keyFallbackHint": "마지막 계정 다음에는 사용량만큼 청구되는 워크스페이스 API 키로 이어갑니다. 미션은 키로 넘어가지 않아요.",
+    "keyFallbackHint": "마지막 계정 다음에는 사용량만큼 청구되는 워크스페이스 API 키로 이어갑니다.",
     "keyFallbackLocked": "관리자만 변경할 수 있어요.",
     "limits": "한도",
     "usage": "에이전트별 사용량",
@@ -3257,6 +3262,10 @@
       "now": "지금"
     }
   },
+  "car": {
+    "unsentTitle": "{{name}}에게 보내는 답장이 아직 전송되지 않았어요",
+    "unsentText": "탭하면 대화를 열고 보낼 수 있어요."
+  },
   "phoneCall": {
     "call": "통화",
     "joinCall": "통화 참여",
@@ -3333,11 +3342,8 @@
       "actionItems": "다음 할 일",
       "decisions": "결정 사항",
       "summary": "요약",
-      "noOwner": "담당자 없음",
-      "due": "기한 {{date}}",
+      "notStarted_other": "작업 {{count}}개를 만들었지만 에이전트가 시작하지 않았어요.",
       "task": "작업 #{{number}}",
-      "more_other": "요약에 {{count}}개 더",
-      "makeTasks": "작업 만들기",
       "open": "요약 열기",
       "tabRecap": "요약",
       "tabTranscript": "대화 기록",

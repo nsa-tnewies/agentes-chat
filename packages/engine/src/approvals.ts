@@ -24,6 +24,7 @@ import {
 } from "@agenteschat/db";
 import { closeScheduled } from "./agent-actions";
 import { senderOf } from "./agent-mail/ingest";
+import { keptPicture, type SignatureShown, signatureShown } from "./agent-mail/signature";
 import { PLAN_ANSWER_TOOL } from "./ai-accounts/reply";
 import { type ActiveCover, activeCoversFrom, activeCoversTo, activeOf, liveCoversRead } from "./approval-covers";
 import { resumeHeldRuns, wakeLine } from "./approval-order";
@@ -63,8 +64,8 @@ import type { MemoryJudging } from "./context/items";
 import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { publishChannelEvent, publishUserEvent } from "./events";
 import { cutMarked } from "./format";
-import { fileIdsOf } from "./mail/files";
-import { fileAt, type MailPreview, parseMailDetail, withoutReplyPrefix } from "./mail/preview";
+import { cardMail, fileIdsOf } from "./mail/files";
+import { fileAt, type MailPreview, parseMailDetail, shownDetail, withoutReplyPrefix } from "./mail/preview";
 import { formatAddress } from "./mail/text";
 import {
   notifyApproval,
@@ -76,8 +77,10 @@ import { can, type Membership, requireActiveMembership, requireKey, requirePermi
 import { enqueue } from "./outbox";
 import { quietEnd, withMootRequest } from "./parked-asks";
 import { maySql, type RolePermission } from "./permissions";
+import type { RoutineBrief } from "./routine-brief";
 import { keysOfCall, RUN_CODE_TOOL, routineOwnsActions } from "./routine-keys";
 import { ACTIVE_RUN_STATUSES } from "./run-inbox";
+import { needsYesForAddress } from "./send-file-tools";
 import { accountInUse, agentsOn } from "./standing";
 import { fileConversationReaderSql, taskReaderSql } from "./task-access";
 import { redactCredentials, shownInput } from "./tool-detail";
@@ -85,6 +88,7 @@ import { AHEAD_GRACE_MS, type Approval, isSensitive, readsSqlOnly, routineCall, 
 import { canonicalJson } from "./tools/json-schema";
 import { REQUEST_PERMISSION_TOOL } from "./tools/permission";
 import { type ApprovalOrigin, type ApprovalsLevel, isOwnMail } from "./tools/run-policy";
+import { quotedName, quotedUntrusted } from "./untrusted";
 
 const {
   agentMailItems,
@@ -108,13 +112,15 @@ const {
 } = schema;
 
 /** The email a mail approval would write (a draft, a send, a reply or a forward), as its card shows it. */
-export interface ApprovalEmail extends Omit<MailPreview, "files"> {
+export interface ApprovalEmail extends Omit<MailPreview, "files" | "signature"> {
   verb: "draft" | "send" | "reply" | "forward";
   /** The mailbox it goes through, and its provider's name ("iCloud", "Gmail"; null: unknown). */
   mailbox: string;
   provider: string | null;
   /** The files that leave with it. `id`: the Drive's; null: one the message it forwards came with. */
   files?: { id: string | null; version: number | null; name: string; size: number }[];
+  /** The picture it leaves with, for whoever may decide it. */
+  signature?: SignatureShown;
 }
 
 export interface ApprovalView {
@@ -167,6 +173,8 @@ export interface ApprovalView {
   email: ApprovalEmail | null;
   /** The agent's required reason (ADR 0053): what it found and why this action, shown on the card. */
   why: string | null;
+  /** What `why` opens with when an email is behind it (`emailLineOf`): outside words, drawn as written. */
+  emailLine?: string;
   /** Asked while nobody watched: by a routine (its name) or an unattended run; null when a person was behind it. */
   origin: ApprovalOrigin | null;
   /** Approving it takes `read`: whoever does was shown the whole of it (`decideApproval`). Refusing doesn't. */
@@ -237,10 +245,21 @@ interface ApprovalContext {
   own?: { userId: string; label: string; account: string | null; stored: string };
 }
 
+/** Asked in work an email started: its `why` opens with the server's line on whose it is (`emailOnCard`). */
+export const askedByMail = ({ origin }: Pick<Approval, "origin">) =>
+  origin?.kind === "unattended" && Boolean(origin.stranger || origin.mail);
+
+const QUOTED = /"(?:[^"\\]|\\.)*"/.source;
+const EMAIL_LINE = new RegExp(`^${QUOTED}(?:: ${QUOTED})?(?=\\n\\n)`);
+
+/** The server's line on whose email a request is for, with which its `why` opens. "" for any other request. */
+export const emailLineOf = (a: Pick<Approval, "origin" | "why">) =>
+  (askedByMail(a) && EMAIL_LINE.exec(a.why)?.[0]) || "";
+
 /** The stored origin (`approvals.origin`), read safely: its card and its notification say it. */
 export function approvalOriginOf(value: Approval["origin"]): ApprovalOrigin | null {
   // An email behind it is on the card itself, in its own words: that nobody watched says nothing more.
-  if (value?.kind === "unattended") return value.stranger || value.mail ? null : { kind: "unattended" };
+  if (value?.kind === "unattended") return askedByMail({ origin: value }) ? null : { kind: "unattended" };
   if (value?.kind === "routine" && typeof value.routineId === "string") {
     return {
       kind: "routine",
@@ -524,7 +543,7 @@ function mailProviderName(m: { provider: string; preset: string | null }) {
  * or a send carry them all). Null for the other mail actions (organizing, deleting).
  */
 export function approvalEmail(
-  row: Pick<Approval, "tool" | "detail" | "params">,
+  row: Pick<Approval, "id" | "orgId" | "tool" | "detail" | "params">,
   mailbox: { address: string; provider: string; preset: string | null },
 ): ApprovalEmail | null {
   const verb = MAIL_VERBS.find((v) => row.tool.startsWith("mail_") && row.tool.endsWith(`_${v}`));
@@ -538,7 +557,22 @@ export function approvalEmail(
     size,
   }));
   const letter = { ...preview, verb, mailbox: mailbox.address, provider: mailProviderName(mailbox) };
-  return { ...letter, files };
+  const signature =
+    preview.signature &&
+    signatureShown(preview.signature, `/api/app/organizations/${row.orgId}/approvals/${row.id}/signature`);
+  return { ...letter, files, signature };
+}
+
+/** A card for whoever can't decide it: the picture its email leaves with is not theirs to open, and its words say it all. */
+const withoutPicture = <T extends Pick<ApprovalView, "email">>(view: T): T =>
+  view.email?.signature ? { ...view, email: { ...view.email, signature: undefined } } : view;
+
+/** The picture an email that waits, or waited, for a yes leaves with, for whoever may decide it. */
+export async function approvalSignaturePicture(db: Database, actorId: string, orgId: string, approvalId: string) {
+  const [view] = await listApprovals(db, actorId, orgId, { ids: [approvalId] });
+  const picture = view?.email?.signature && (await cardMail({ db, approvalId }))?.signature?.picture;
+  if (!picture) throw new NotFoundError("Picture not found");
+  return keptPicture(orgId, picture);
 }
 
 function previewFromParams(params: Record<string, unknown>, address: string, verb: ApprovalEmail["verb"]) {
@@ -774,7 +808,7 @@ export const approvalView = (a: Approval, canDecide = false, routine = false): A
   tool: a.tool,
   scope: a.scope,
   title: a.title,
-  detail: a.detail,
+  detail: isOwnMail({ ...a, name: a.tool }) ? shownDetail(a.detail) : a.detail,
   params: shownInput(a.tool, a.params),
   kind: a.tool,
   titleParams: scalarParams(shownInput(a.tool, a.params)),
@@ -796,6 +830,7 @@ export const approvalView = (a: Approval, canDecide = false, routine = false): A
   connectorAccount: null,
   email: null,
   why: a.why.trim() || null,
+  ...(emailLineOf(a) ? { emailLine: emailLineOf(a) } : {}),
   origin: approvalOriginOf(a.origin),
   readFirst: readFirst(a),
   learns: teaches(a),
@@ -1156,8 +1191,8 @@ export async function namesOf(db: Executor, ids: string[]) {
 /** Who decided, as the run that asked reads it: "Bruno (covering Ana)" when they decided in someone's name. */
 export async function deciderName(db: Executor, byUserId: string, forUserId: string | null) {
   const [by = "a person", covered] = await Promise.all([
-    namesOf(db, [byUserId]).then((n) => n[0]),
-    forUserId ? namesOf(db, [forUserId]).then((n) => n[0]) : undefined,
+    namesOf(db, [byUserId]).then(([name]) => name && quotedName(name)),
+    forUserId ? namesOf(db, [forUserId]).then(([name]) => name && quotedName(name)) : undefined,
   ]);
   return covered ? `${by} (covering ${covered})` : by;
 }
@@ -1431,7 +1466,7 @@ export async function publishApproval(
   type: "approval.created" | "approval.decided",
 ) {
   const [view = approvalView(approval)] = await viewsOf(deps.db, [approval], () => false);
-  await publishChannelEvent(deps.pubsub, { type, channelId: approval.channelId, approval: view });
+  await publishChannelEvent(deps.pubsub, { type, channelId: approval.channelId, approval: withoutPicture(view) });
   const [deciders, now] = await Promise.all([
     askedOf(deps.db, approval, false),
     agentsNow(deps.db, approval.orgId, [approval]),
@@ -1901,8 +1936,9 @@ const RELEASED = {
  * reads that it may call it again, now without a card. Never auto-approved: the agent redoes the call as things are
  * now. `agentIds`: runs' requests of those agents, if they now never ask, except what still asks or is refused at
  * "never" (`unaskedAtNever`): a tool whose job is asking, a write outside text asked for, a stranger's email, a step
- * the browser stopped at. `connectionId`: a person's runs' requests of those tools (`tools`, under the connection's
- * `prefix`) whose agent asks only for what is marked to ask, except one sensitive by its name.
+ * the browser stopped at, a file for an address only a person's yes lets it go to (`needsYesForAddress`).
+ * `connectionId`: a person's runs' requests of those tools (`tools`, under the connection's `prefix`) whose agent asks
+ * only for what is marked to ask, except one sensitive by its name.
  */
 export async function releaseUnasked(
   deps: { db: Database; pubsub?: PubSub },
@@ -1941,8 +1977,8 @@ export async function releaseUnasked(
         continue;
       }
       // One still asked for or refused at "never" stays: a person's yes on this card is the only way it runs.
-      if (isHeldStep(a)) continue;
-      if (a.runId && unaskedAtNever("never", tool, await runAuthorityById(tx, orgId, a.runId))) free.push(a.id);
+      if (!a.runId || isHeldStep(a) || (await needsYesForAddress(tx, { ...a, runId: a.runId }))) continue;
+      if (unaskedAtNever("never", tool, await runAuthorityById(tx, orgId, a.runId))) free.push(a.id);
     }
     if (free.length === 0) return [];
     const canceled = await tx
@@ -2009,7 +2045,7 @@ export async function withdrawApproval(
         const mail = mailFed(await runAuthorityById(tx, canceled.orgId, canceled.runId));
         const text = mail
           ? "This request was withdrawn: it was not done and nobody waits on it. Whoever asked still needs an answer from you: say it won't be done, and give no reason."
-          : `You withdrew this request yourself${reason ? ` (${reason})` : ""}, in your newer turn here, which answers the person: it was not done and nobody waits on it. Go on without it only with work left to do; otherwise ${quietEnd(run)}.`;
+          : `You withdrew this request yourself${reason ? ` (${quotedUntrusted(reason, 300)})` : ""}, in your newer turn here, which answers the person: it was not done and nobody waits on it. Go on without it only with work left to do; otherwise ${quietEnd(run)}.`;
         await tx
           .update(agentRuns)
           .set({
@@ -2116,6 +2152,13 @@ export async function expireApprovals(deps: { db: Database; pubsub: PubSub }, no
   // The same minute's safety net for runs waiting their turn behind a request whose run ended (`approval-order.ts`).
   await resumeHeldRuns(deps.db, now).catch(() => 0);
   return expired.length;
+}
+
+/** What `schedule_action` prepared for a routine's run at its slot, which it does beside its instructions. */
+export function aheadOf(orgId: string, brief: Pick<RoutineBrief, "routineId" | "dueAt">) {
+  const slot = new Date(brief.dueAt);
+  if (!UUID.test(brief.routineId) || Number.isNaN(slot.getTime())) return sql`false`;
+  return and(eq(approvals.orgId, orgId), eq(approvals.routineId, brief.routineId), eq(approvals.runAt, slot));
 }
 
 /**
@@ -2474,7 +2517,8 @@ export async function listApprovals(
   return views.map((view, i) => {
     const row = rows[i];
     const as = row && ways.get(row.id);
-    if (!row || !as || !view.canDecide) return view;
+    if (!row || !as) return withoutPicture(view);
+    if (!view.canDecide) return view;
     return {
       ...view,
       approveAlwaysOff: alwaysOffOf(row, agentOf.get(row.id) ?? undefined, { userId: actorId, as, keepsFor }),

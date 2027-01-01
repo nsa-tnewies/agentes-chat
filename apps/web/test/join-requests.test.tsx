@@ -21,6 +21,7 @@ import { createFakeAuth } from "./fake-auth";
 import { notification } from "./fakes/notifications";
 import { hintOf } from "./hint";
 import { renderApp, screen, settle } from "./render";
+import { told } from "./told";
 
 afterEach(() => {
   setSystemTime();
@@ -584,11 +585,26 @@ describe("an invitation link asks to join", () => {
     expect(button("Abrir Acme")).toBeTruthy();
   });
 
-  test("a link that took all its people says so before anyone asks, and whom to ask for a new one", async () => {
+  test("a link that took all its people says so before anyone asks, and whom to ask for more room", async () => {
     await openLink({ ...LINK, full: true });
     expect(heading()).toBe("Este link já recebeu todas as pessoas que podia.");
-    expect(lead()).toBe("Peça um link novo a Marina.");
+    expect(lead()).toBe("Peça a Marina para aumentar o limite, e este mesmo link volta a funcionar.");
     expect(screen().queryByLabelText("Seu e-mail")).toBeNull();
+    cleanup();
+
+    // Signed in with nothing asked yet: the same.
+    await openLink({ ...LINK, full: true, you: you() }, { signedIn: true });
+    expect(button("Avisar Marina")).toBeTruthy();
+    cleanup();
+
+    // An approval takes a place: who took the last one opens the workspace, never tells Marina they are out.
+    const approved = { status: "approved", reason: null } as const;
+    await openLink(
+      { ...LINK, full: true, you: you({ member: true, orgId: ORG_ID, request: approved }) },
+      { signedIn: true },
+    );
+    expect(button("Abrir Acme")).toBeTruthy();
+    expect(screen().queryByRole("button", { name: "Avisar Marina" })).toBeNull();
   });
 
   test("whoever works there is counted: the first four by name, then how many more", async () => {
@@ -755,6 +771,8 @@ describe("People › Convites › Esperando você", () => {
     const dialog = screen().getByRole("dialog", { name: "Mande este link para Bruno Lima" });
     expect(dialog.textContent).toContain("Este servidor não manda e-mail. O link vale por 7 dias.");
     expect((within(dialog).getByRole("textbox") as HTMLInputElement).value).toBe("http://localhost:3000/invite/tok-r2");
+    // It lets in whoever has it: no agent asked about this page is given it.
+    expect(told(dialog)).not.toContain("tok-r2");
   });
 
   test("someone let in elsewhere (another admin, another tab) shows at once: in the people and the sidebar's count", async () => {

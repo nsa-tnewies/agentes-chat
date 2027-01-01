@@ -39,6 +39,10 @@ deliberate rise (a revert) through. `bun scripts/ui-counters.ts --base "$(git me
 - Every word through `t()`, no literal JSX text, `aria-label`, `title`, `placeholder` or `alt`; a failure is
   `errorText(t, error)`, never `error.message`. [`test/i18n-guard.test.ts`] New keys in `packages/i18n/src/en.ts`,
   `pt-BR.ts` and every ready language (`bun run i18n:missing`). [`packages/i18n/test/locales.test.ts`]
+- What lets in whoever has it (a key, a code, an invitation's, a webhook's or a public link's address) is marked
+  `data-private` (`secret` on a `CommandBlock`), and so is what a message says wherever another screen shows it, by
+  `sealed(message.meta)` (`src/lib/sealed.ts`), which marks a confidential one: asked beside a page of ours, an agent is
+  told what the person sees there (ADR 0341). [advisory; a screen's test reads what is told with `test/told.ts`]
 - No semicolon, no em dash, no label ending in "…". [`packages/i18n/test/plain-marks.test.ts`, `no-ellipsis-labels.test.ts`]
 - A new screen, dialog, menu or state gets a story in `stories/<area>/<Screen>.stories.tsx` (title
   `Web/<Area>/<Screen>`): `screen()` in `stories/app.tsx` mounts the real router on the tests' fake server, and `covers`
@@ -63,12 +67,15 @@ exists; a job that isn't here gets its line when it gets its first dialog. [`tes
 | Connect a computer or a phone | `ConnectDialog`, over the page the person is on, never a trip to Settings |
 | Who sees a thing | `WhoSeesDialog`; `AccessDialog` where each person has a level |
 | Pick agents, pick people | `AgentCheckList`; `PeoplePicker` |
+| Pick people, roles and agents together | a `DialogSearchList` of `CheckRow`s by kind, its `filter` the kinds, as `NoticeFromDialog` |
 | An agent asks for something in the chat | `RequestCard`; an offer or a note, `RequestNote`: the main button first, the quiet one after |
 | Read what a message said before an edit | Edited, by its time: `MessageHistoryDialog` |
+| Make tasks of a call's recap | Create tasks on its card: `RecapTasksDialog` |
 | Send a message on to other conversations | Forward in the message's menu: `ForwardDialog` |
 | Report a message, block a person | Report in the message's menu: `ReportDialog`; `BlockDialog` from the direct conversation's menu or after a report, undone where it says so or in Settings |
 | Ask before something that can't be undone | the kit's `Dialog size="sm"`, Cancel and a `danger` button named by its verb |
 | Stop a routine's run | `useStopRoutine()`, which asks first; an answer in a chat stops at once |
+| Type an amount of money | `AmountInput`, read by `readBudget` or `parseAmount` in the person's language; `amountProblem` asks about one that can be two |
 | Say what happened | a toast with Undo where it can be undone, never a second question |
 
 `bun scripts/ui-check.ts <files>` prints what a change adds against these rules. To run it after each edit, put this in

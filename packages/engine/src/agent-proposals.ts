@@ -8,6 +8,7 @@ import {
   isNotNull,
   isNull,
   like,
+  lt,
   notInArray,
   or,
   schema,
@@ -40,6 +41,7 @@ import {
 } from "./audience";
 import { setAgentBrain } from "./brain-settings";
 import { namesChannel, requireChannelAccess, typedChannelName } from "./channels";
+import { isForSql } from "./connectors/audience";
 import { CONNECTOR_CATALOG } from "./connectors/catalog";
 import { prefixService, toolPrefixOf, toolPrefixOfConnection } from "./connectors/connections";
 import { isCustom } from "./connectors/custom";
@@ -349,6 +351,7 @@ async function offerOf(db: Database, at: DraftPlace): Promise<Offer> {
           eq(connectorConnections.orgId, at.orgId),
           isNull(connectorConnections.revokedAt),
           isNull(connectorConnections.ownerUserId),
+          isForSql(at.personId ?? null),
         ),
       )
       .orderBy(asc(connectorConnections.createdAt)),
@@ -1402,7 +1405,7 @@ export async function supersedeOlderProposals(deps: AgentProposalDeps, newer: Me
         eq(messages.orgId, newer.orgId),
         eq(messages.channelId, newer.channelId),
         eq(messages.authorAgentId, newer.authorAgentId),
-        sql`${messages.id} <> ${newer.id}`,
+        lt(messages.id, newer.id),
         sql`${messages.meta}->'actionCard'->>'kind' = 'agent_proposal'`,
         sql`${messages.meta}->'actionCard'->>'state' = 'pending'`,
         sql`${messages.meta}->'actionCard'->'params'->'draft'->>'handle' = ${handle}`,

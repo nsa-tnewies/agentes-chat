@@ -1,15 +1,12 @@
-import { useApi, useAuthConfig } from "@agenteschat/client";
-import { openingOfferOf, type PlanChoice, planOfferOf } from "@agenteschat/client/lib/billing";
+import { readBilling, useAuthConfig, useBillingAnswer } from "@agenteschat/client";
+import {
+  openingOfferOf,
+  type PlanChoice,
+  planFactsOf,
+  planOfferOf,
+  sparePlanOf,
+} from "@agenteschat/client/lib/billing";
 import { useQuery } from "@tanstack/react-query";
-
-/** How long the plan list may take: past it the onboarding names no plan rather than wait. */
-const PLANS_WAIT_MS = 4000;
-
-/** The billing service's answer at `url`, or null when it has none or can't give it in time. */
-async function readBilling(url: string, init?: RequestInit) {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(PLANS_WAIT_MS) });
-  return res.ok ? ((await res.json()) as unknown) : null;
-}
 
 /**
  * The plan the onboarding offers (or the one `key` names, a paid return's), read by the browser from the billing service's public plan list in the person's
@@ -41,26 +38,15 @@ export function usePlanOffer(
 }
 
 /**
- * What the billing service answers for this workspace and person, in the person's language: what it takes off each plan
- * (`planDiscountOf`), the decision Checkout's coupon follows, and the plan picked before signing up (`planChoiceOf`).
- * Read at the address this server seals for the workspace (`orgs.billingOffer`, ADR 0079), with the browser's cookies:
- * before its first billing link, the workspace is nobody's referral yet, and only the billing service's own cookies know
- * the link the person came by and the plan they picked. Null without a billing service and for whoever doesn't manage
- * billing (`enabled` false).
+ * A plan the person already paid for that this workspace, held with none in force, can use (`sparePlanOf`), by the name
+ * the plan list gives it: null without one, or with no name to say. `starting`: the billing service already names a plan
+ * in force here (that one, once used), so the hold lifts on its next pass.
  */
-export function useBillingAnswer(orgId: string | null, locale: string, enabled: boolean) {
-  const api = useApi();
-  const billingUrl = useAuthConfig().data?.billingUrl ?? null;
-  const offer = useQuery({
-    queryKey: ["planDiscount", billingUrl, orgId, locale],
-    queryFn: async () => {
-      const url = new URL((await api.orgs.billingOffer(orgId as string)).url);
-      url.searchParams.set("locale", locale);
-      return readBilling(url.href, { credentials: "include" });
-    },
-    enabled: billingUrl !== null && orgId !== null && enabled,
-    retry: 0,
-    staleTime: 10 * 60_000,
-  });
-  return { answer: offer.data ?? null, loading: offer.isLoading };
+export function useSparePlan(orgId: string | null, locale: string, enabled: boolean) {
+  const { answer, loading } = useBillingAnswer(orgId, locale, enabled);
+  const spare = sparePlanOf(answer);
+  const list = usePlanOffer(locale, { key: spare?.key, enabled: spare !== null });
+  const plan = spare && list.offer ? { ...spare, name: list.offer.name } : null;
+  const starting = planFactsOf(answer)?.name ?? null;
+  return { plan, starting, loading: loading || (spare !== null && list.loading) };
 }

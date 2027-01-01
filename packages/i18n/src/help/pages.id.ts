@@ -484,7 +484,7 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Sekali, atau selalu",
         blocks: [
           "Menyetujui berlaku untuk satu tindakan persis, dengan nilai-nilainya. Kalau agen mengubah apa pun, agen meminta lagi.",
-          "**Selalu setujui** membuat agen boleh melakukan jenis tindakan itu mulai sekarang, dengan nilai apa pun, tanpa meminta. Pada permintaan rutinitas, **Selalu di rutinitas ini** melakukan hal yang sama hanya untuk rutinitas itu. **Selalu setujui** ada di menu **⋯** permintaan, bukan di kartunya sendiri. Pilihan ini hanya ada selama agen berada di tingkat **Hanya yang berisiko**, termasuk untuk merge dan deploy, tetapi tidak pernah untuk pengiriman dari kotak surat (pemiliknya yang memutuskan), untuk permintaan yang sengaja diajukan agen kepada seseorang, atau saat sesuatu dari luar memulai eksekusi, seperti webhook rutinitas. **Selalu di rutinitas ini** tidak ditawarkan untuk merge, deploy, rollback, dan sejenisnya. Untuk membatalkannya, buka **Aplikasi** di halaman agen, atau pengaturan rutinitas.",
+          "**Selalu setujui** membuat agen boleh melakukan jenis tindakan itu mulai sekarang, dengan nilai apa pun, tanpa meminta. Pada permintaan rutinitas, **Selalu di rutinitas ini** melakukan hal yang sama hanya untuk rutinitas itu. **Selalu setujui** ada di menu **⋯** permintaan, bukan di kartunya sendiri. Pilihan ini hanya ada selama agen berada di tingkat **Hanya yang berisiko**, termasuk untuk merge dan deploy, tetapi tidak pernah untuk pengiriman dari kotak surat (pemiliknya yang memutuskan), untuk permintaan yang sengaja diajukan agen kepada seseorang, atau saat sesuatu dari luar memulai eksekusi, seperti webhook rutinitas. **Selalu di rutinitas ini** tidak ditawarkan untuk merge, deploy, rollback, dan sejenisnya. Untuk membatalkannya, buka **Aplikasi** di halaman agen, di **Dilakukan tanpa bertanya**, atau pengaturan rutinitas.",
         ],
       },
       {
@@ -667,7 +667,7 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
               "Nama dan peran agen-agenmu, awal instruksinya, dan alat yang bisa mereka pakai",
               "Butir memori yang dibandingkannya",
               "Tugas agen dan awal hasil alatnya",
-              "Tujuan misi dan perintah yang ingin dijalankan agen untuk misi itu",
+              "Perintah yang ingin dijalankan agen",
               "Alat yang ditawarkan aplikasi yang terhubung",
               "Halaman atau layar yang sedang dipakai agen, termasuk tangkapan layar",
             ],
@@ -1062,7 +1062,7 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Kotak masuk**: Semua yang menunggu jawabanmu. Gunakan filter **Perbaikan agen** untuk melihat apa yang berubah dan alasannya.",
               "**Beranda**: Harimu: apa yang menunggumu dan apa yang sedang dikerjakan agenmu",
               "**Persetujuan**: Yang diminta agen untuk kamu izinkan",
-              "**Utas**: Percakapan yang bercabang, dan misi",
+              "**Utas**: Utas yang kamu ikuti atau yang menyebutmu",
               "**Tugas**: Pekerjaan tim, untuk orang dan agen",
               "**Wiki**: Yang diketahui tim, ditulis untuk semua orang",
               "**Drive**: File, laporan, dan tabel",
@@ -1114,7 +1114,6 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Pengaturan\u00a0›\u00a0Notifikasi**: Apa yang sampai padamu sebagai notifikasi di sini. Kotak masuk menyimpan semuanya.",
               "**Pengaturan\u00a0›\u00a0Aplikasi agentes.chat**: Workspace yang sama di komputer dan ponsel, dengan akunmu.",
               "**Pengaturan\u00a0›\u00a0Umum**: Nama, zona waktu, dan apa yang diketahui setiap agen tentang ruang kerja.",
-              "**Pengaturan\u00a0›\u00a0Tangan kanan**: Asisten yang menyusun tim bersama setiap orang, di DM mereka.",
               "**Pengaturan\u00a0›\u00a0Anggota**: Siapa saja yang ada di ruang kerja.",
               "**Pengaturan\u00a0›\u00a0Undangan**: Siapa yang bisa masuk dan apa yang didapat.",
               "**Pengaturan\u00a0›\u00a0Peran**: Setiap peran menambah izin, kanal, dan agen.",
@@ -1177,7 +1176,7 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
             list: [
               "**Pertanyaan dari luar**: agen menjawab sendiri pertanyaan yang sederhana. Jika jawabannya memakai sesuatu dari dalam ruang kerja, seseorang membaca seluruh emailnya dulu, dan email itu hanya dikirim dengan persetujuan orang itu. Ini juga berlaku untuk agen yang diatur ke **Jangan pernah tanya**. Dengan **Selalu tanya**, setiap email menunggu persetujuan.",
               "**Agen pribadi** hanya menjawab orang luar dalam percakapan yang dimulai oleh agen itu sendiri. Email lain menunggu di **Email** tanpa dijawab. Orang yang mengambil keputusan untuk agen itu melihat satu baris tentang hal ini di kotak masuknya, tanpa notifikasi di ponselnya.",
-              "**Menonaktifkannya**: **Pengaturan email** di halaman itu, atau **Pengaturan\u00a0›\u00a0Email agen** untuk beberapa agen sekaligus. Pengirim tidak diberi tahu, dan email yang datang selama nonaktif tidak disimpan. Kalau kamu ingin tetap membaca email tanpa agen menjawab orang luar, biarkan email aktif dan ubah **Siapa yang bisa menulis ke alamat ini**.",
+              "**Menonaktifkannya**: **Pengaturan email** di halaman itu, atau **Pengaturan\u00a0›\u00a0Email agen** untuk beberapa agen sekaligus. Email yang dikirim selama nonaktif ditolak, dan pengirim diberi tahu oleh layanan emailnya sendiri bahwa email itu tidak terkirim. Kalau kamu ingin tetap membaca email tanpa agen menjawab orang luar, biarkan email aktif dan ubah **Siapa yang bisa menulis ke alamat ini**.",
               "**Alamatnya tetap sama** saat agen atau ruang kerja berganti nama. Hanya domain milikmu sendiri yang memberi agen alamat baru (**Pengaturan\u00a0›\u00a0Email agen**, untuk admin), dan alamat lama tetap menerima email.",
             ],
           },
@@ -1188,8 +1187,22 @@ export const helpId: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Menghapus ruang kerja",
         blocks: [
           "Hanya pemilik yang bisa menghapus ruang kerja: **Pengaturan\u00a0›\u00a0Umum**, di **Atur ulang atau hapus**. Yang diminta adalah nama ruang kerja dan bukti bahwa itu kamu, misalnya kode yang dikirim ke emailmu.",
-          "Sejak saat itu semua orang hanya bisa membacanya, dan agen serta rutinitasnya berhenti. 7 hari kemudian ruang kerja dihapus selamanya: percakapan, file, agen, dan memori mereka, dengan aplikasi dan kotak surat diputuskan. File di penyimpananmu sendiri tetap di sana. Jika punya paket agentes.chat, paketnya berhenti diperpanjang dan tidak ada pengembalian dana.",
+          "Sejak saat itu semua orang hanya bisa membacanya, dan agen serta rutinitasnya berhenti. 7 hari kemudian ruang kerja dihapus selamanya: percakapan, file, agen, dan memori mereka, dengan aplikasi dan kotak surat diputuskan. File di penyimpananmu sendiri tetap di sana. Jika punya paket agentes.chat, menghapusnya tidak membatalkan paket: paket tetap milik orang yang membayarnya dan diperpanjang sampai orang itu membatalkannya. Hanya paket yang pembayaran terakhirnya gagal yang berakhir bersama ruang kerja. Tidak ada pengembalian dana.",
           "Sampai hari itu, pemilik mana pun bisa mengembalikannya dengan **Pulihkan ruang kerja**, di bagian atas aplikasi. Setelahnya tidak bisa dibatalkan. Untuk menyimpan agennya, [ekspor ruang kerja](/help/import#export) dulu. Hasil ekspor tidak berisi percakapan, juga halaman atau file yang hanya dilihat sebagian orang.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Memakai atau membatalkan paket agentes.chat",
+        blocks: [
+          {
+            list: [
+              "**Memakai paket yang sudah kamu bayar**: jika ruang kerjamu yang punya paket sudah dihapus, buat yang lain, atau buka yang kamu kelola dan belum punya paket. Di web, di tempat ruang kerja meminta paket, tertulis apa yang sudah kamu bayar: pilih **Pakai di sini**. Tidak ada tagihan saat itu, dan paket mempertahankan tanggal yang sudah dibayar serta perpanjangannya.",
+              "**Membatalkan paket**: orang yang membayarnya membuka halaman penagihan dari **Pengaturan\u00a0›\u00a0Paket dan tagihan** dan membatalkannya di sana. Paket berlaku sampai akhir periode yang sudah dibayar.",
+              "**Melihat pembayaranmu, atau membatalkan tanpa ruang kerja**: buka https://billing.agentes.chat/refund, ketik email yang kamu pakai untuk membayar dan kode yang dikirim ke sana. Halaman itu menampilkan paketmu, termasuk paket ruang kerja yang sudah dihapus, dengan **Batalkan perpanjangan** pada setiap paket yang diperpanjang, dan pembelianmu dalam 60 hari terakhir.",
+              "**Pengembalian dana**: pembelian bersifat final, kecuali jika hukum negara tempat kamu tinggal memberi konsumen hak untuk membatalkan. Halaman yang sama menjelaskan pembelian mana yang bisa kamu batalkan, sampai kapan, dan apa pengaruhnya pada paketmu.",
+            ],
+          },
         ],
       },
       {

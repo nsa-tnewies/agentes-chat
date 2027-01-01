@@ -147,6 +147,34 @@ const taskRow = async (id: string) =>
   (await f.db.select().from(schema.machineTasks).where(eq(schema.machineTasks.id, id)))[0];
 
 describe("background tasks (ADR 0029)", () => {
+  test("its promise went to a task still running: it ends without a word and nothing failed", async () => {
+    const PROMISE = "Vou montar o app e te aviso.";
+    f = await setup({
+      machines: true,
+      judge: (kind, _id, state) => (kind === "follow_through" && state.reply === PROMISE ? "continue" : undefined),
+      reply: (_req, n) =>
+        n === 1
+          ? { chunks: [PROMISE] }
+          : n === 2
+            ? {
+                chunks: [],
+                toolUses: [{ name: "start_task", input: { title: "Build the app", prompt: "Build the mobile app" } }],
+              }
+            : { chunks: [""] },
+    });
+    const paired = await pairedMachine();
+    const runner = taskRunner(f.machineHub as MachineHub);
+    await runner.hello(paired.token);
+    await postPersonMessage({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, f.general.id, {
+      body: "@dev build the app",
+    });
+    await drainOutbox(f.db, f.handlers);
+    expect(runner.started).toHaveLength(1);
+    expect(f.provider.calls).toHaveLength(3);
+    const [run] = await f.db.select().from(schema.agentRuns);
+    expect([run?.status, run?.error]).toEqual(["done", null]);
+  });
+
   test("start_task returns at once; events and done update the row; the end wakes the conversation", async () => {
     f = await setup({
       machines: true,
@@ -204,6 +232,12 @@ describe("background tasks (ADR 0029)", () => {
     });
     await runner.frame({ type: "task.event", taskId: start.taskId, kind: "files", files: ["src/app.ts"] });
     expect(await taskRow(start.taskId)).toMatchObject({ lastLine: "Editing src/app.ts", files: ["src/app.ts"] });
+    // A line of a binary holds a NUL, which Postgres refuses.
+    await runner.frame({ type: "task.event", taskId: start.taskId, kind: "line", line: "ELF\0\0", seconds: 41 });
+    expect(await taskRow(start.taskId)).toMatchObject({
+      lastLine: "ELF\ufffd\ufffd",
+      recentLines: ["Editing src/app.ts", "ELF\ufffd\ufffd"],
+    });
     expect(events.some((e) => e.type === "machine.task")).toBe(true);
 
     await runner.frame({
@@ -227,7 +261,7 @@ describe("background tasks (ADR 0029)", () => {
     expect(wake).toContain("Built. Tests pass.");
     expect(wake).toContain("Tell the people what came of it");
     // People read the chat's own line in their language; the agent reads the English one, with how long it took.
-    expect(wake).toContain('Task \\"Build the app\\" finished on MacBook after 13 min.');
+    expect(wake).toContain('Task \\"Build the app\\" finished on \\"MacBook\\" after 13 min.');
     const main = await listMessages(f.db, f.owner.id, f.org.id, f.general.id);
     const notice = main.find((m) => m.meta.machineTask);
     expect(notice?.body).toBe("“Build the app” terminou no MacBook.");

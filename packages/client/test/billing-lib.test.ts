@@ -6,7 +6,13 @@ import type { AppNotification, OrgSummary } from "../src/api/types";
 import {
   BILLING_HOLDS,
   billingHoldOf,
+  chargeTaxText,
+  heldPlan,
+  keptPlan,
+  latePayment,
+  nextChargeText,
   openingOfferOf,
+  type PlanFacts,
   paidComputerLine,
   paidLine,
   paidReturnOf,
@@ -14,11 +20,16 @@ import {
   paidSearch,
   planChoiceOf,
   planDiscountOf,
+  planEndText,
+  planFactsOf,
   planHeldNext,
   planLine,
   planMoveTargets,
   planOfferOf,
   planTurnedOn,
+  type SparePlan,
+  sparePlanOf,
+  sparePlanText,
 } from "../src/lib/billing";
 import { errorText, holdText, restrictionLine } from "../src/lib/errors";
 import { workspaceHeadline } from "../src/lib/notifications";
@@ -245,6 +256,85 @@ describe("a paid return (the billing service's `?paid=1`)", () => {
     expect(planLine(t, "Equipe", undefined)).toBe("Equipe");
   });
 
+  test("the plan the billing service answers: what reads, and nothing it left out", () => {
+    const next = { on: "2027-01-12", amount: "$49" };
+    expect(planFactsOf({ offer: null, plan: { name: "Team", period: "month", next } })).toEqual({
+      name: "Team",
+      period: "month",
+      next,
+    });
+    // Ending, nothing is charged next. A late payment may come without its day.
+    expect(planFactsOf({ plan: { name: "Team", next, ends: "2027-01-12", late: {} } })).toEqual({
+      name: "Team",
+      ends: "2027-01-12",
+      late: {},
+    });
+    expect(
+      planFactsOf({ plan: { name: "Team", period: "week", next: { on: "soon", amount: 49 }, ends: "x" } }),
+    ).toEqual({
+      name: "Team",
+    });
+    for (const none of [null, undefined, {}, { offer: null }, { plan: null }, { plan: "Team" }, { plan: { name: "" } }])
+      expect(planFactsOf(none)).toBeNull();
+  });
+
+  test("the next charge with its amount to whoever pays, its day alone to anyone else, the end in its place", () => {
+    const on = "2027-01-12";
+    const of = (plan: object) => ({ name: "Team", ...plan });
+    const amount = "$49";
+    expect(nextChargeText(t, "en", of({ next: { on, amount } }))).toBe(
+      'billing.chargeOn {"amount":"$49","date":"Jan 12, 2027"}',
+    );
+    expect(nextChargeText(t, "en", of({ next: { on } }))).toBe("Jan 12, 2027");
+    expect(nextChargeText(t, "en", of({ ends: on }))).toBeNull();
+    expect(planEndText("en", of({ ends: on }))).toBe("Jan 12, 2027");
+    expect(planEndText("en", of({ next: { on } }))).toBeNull();
+    expect(nextChargeText(t, "en", null)).toBeNull();
+    // The amount is before tax: said under it, never where none shows nor under a charge a credit covers whole.
+    for (const said of [amount, "US$ 1.049,50", "100 $"])
+      expect(chargeTaxText(t, of({ next: { on, amount: said } }))).toBe("billing.tax");
+    for (const none of [null, of({ next: { on } }), of({ ends: on }), of({ next: { on, amount: "$0" } })])
+      expect(chargeTaxText(t, none)).toBeNull();
+    expect(chargeTaxText(t, of({ next: { on, amount: "0,00 $" } }))).toBeNull();
+  });
+
+  test("a late payment: whoever pays may update it, anyone else reads who can", () => {
+    const words = ((key: string, o?: Record<string, string>) =>
+      key === "common.joinSentences" ? `${o?.a} ${o?.b}` : o ? `${key}:${Object.values(o)}` : key) as never;
+    const late = (payer: Parameters<typeof latePayment>[3], until?: string) =>
+      latePayment(words, "en", { name: "Team", late: until ? { until } : {} }, payer);
+    const title = "billing.late";
+    const until = "billing.lateUntil:Jan 19, 2027";
+    expect(late({ you: true, name: null }, "2027-01-19")).toEqual({ title, text: until, mine: true });
+    expect(late(undefined)).toEqual({ title, text: "", mine: true });
+    expect(late({ you: false, name: "Ana" }, "2027-01-19")).toEqual({
+      title,
+      text: `${until} billing.latePayer:Ana`,
+      mine: false,
+    });
+    expect(late({ you: false, name: null })).toEqual({ title, text: "billing.lateAsk", mine: false });
+    expect(latePayment(words, "en", { name: "Team" }, null)).toBeNull();
+    expect(latePayment(words, "en", null, null)).toBeNull();
+  });
+
+  test("held for its plan: the hold's words, who can pay for anyone else, what still works, and where to choose a plan", () => {
+    const words = ((key: string, o?: Record<string, string>) =>
+      key === "common.joinSentences" ? `${o?.a} ${o?.b}` : o ? `${key}:${Object.values(o)}` : key) as never;
+    const sub = "standing.billing.sub";
+    expect(heldPlan(words, "unpaid", { you: true, name: null })).toEqual({
+      title: "standing.billing.unpaid",
+      text: sub,
+    });
+    expect(heldPlan(words, "unpaid", { you: false, name: "Ana" })).toEqual({
+      title: "standing.billing.unpaid",
+      text: `billing.latePayer:Ana ${sub}`,
+    });
+    const choose = "connectAi.billingWeb";
+    expect(heldPlan(words, "payment", null)).toEqual({ title: "standing.billing.payment", text: choose });
+    expect(heldPlan(words, "ended", null).text).toBe(`${sub} ${choose}`);
+    expect(heldPlan(words, "ended", { you: false, name: null }).text).toBe(`billing.lateAsk ${sub}`);
+  });
+
   test("what the plan gives, from its limits: seats and files, a bucket of its own counting against none", () => {
     const GB = 1024 ** 3;
     const limits = (people: number | null, files: number | null, ownStorage = false) => ({
@@ -313,4 +403,44 @@ test("a plan moves only from what its payer pays, to their other workspaces on a
   ];
   expect(planMoveTargets(orgs, paid).map((o) => o.id)).toEqual(["unpaid", "ended"]);
   expect(planMoveTargets(orgs, ws("paid"))).toEqual([]);
+});
+
+describe("a plan its payer goes on with after its workspace", () => {
+  const t = ((key: string, params?: object) => (params ? `${key} ${JSON.stringify(params)}` : key)) as TFunction;
+  const day = "Aug\u00a020,\u00a02027";
+
+  test("deleting stops no renewal: its day and the next charge, only its day once canceled, never quiet with no answer", () => {
+    const kept = (plan: PlanFacts | null) => keptPlan(t, "en", plan);
+    const paid = `planMove.paid ${JSON.stringify({ date: day })}`;
+    const hint = "planMove.how";
+    const next = { on: "2027-08-20", amount: "$360" };
+    expect(kept({ name: "Team", next })).toEqual({ line: paid, renews: 'planMove.renews {"amount":"$360"}', hint });
+    expect(kept({ name: "Team", next: { on: "2027-08-20" } })).toEqual({
+      line: paid,
+      renews: "planMove.renewsThen",
+      hint,
+    });
+    expect(kept({ name: "Team", ends: "2027-08-20" })).toEqual({ line: paid, renews: null, hint });
+    expect(kept(null)).toEqual({ line: "planMove.warning", renews: "", hint });
+  });
+
+  test("one whose last payment failed ends with the workspace: nothing kept, renewed or canceled", () => {
+    for (const late of [{}, { until: "2027-08-20" }])
+      expect(keptPlan(t, "en", { name: "Team", late })).toEqual({ line: "planMove.late", renews: null });
+  });
+
+  test("one no workspace uses reads whole or not at all, and says it renews unless told it doesn't", () => {
+    const read = (waiting: unknown) => sparePlanOf({ offer: null, waiting });
+    const whole = { plan: "team", until: "2027-08-20", renews: true, price: "$360" };
+    expect(read(whole)).toEqual({ key: "team", until: "2027-08-20", renews: true, price: "$360" });
+    for (const bad of [undefined, null, "Team", { ...whole, plan: "Team plan" }, { ...whole, until: "soon" }])
+      expect(read(bad)).toBeNull();
+    const said = (waiting: unknown) => sparePlanText(t, "en", { name: "Team", ...(read(waiting) as SparePlan) });
+    expect(said(whole)).toEqual({
+      title: `sparePlan.title ${JSON.stringify({ name: "Team", date: day })}`,
+      text: 'sparePlan.renews {"price":"$360"}',
+    });
+    expect(said({ plan: "team", until: "2027-08-20" }).text).toBe("sparePlan.renewsThen");
+    expect(said({ ...whole, renews: false }).text).toBe("sparePlan.ends");
+  });
 });

@@ -19,6 +19,7 @@
     "./legal/load": "./src/legal/load.ts",
     "./help": "./src/help/index.ts",
     "./settings-map": "./src/settings-map.ts",
+    "./agent-page": "./src/agent-page.ts",
     "./docs": "./src/docs.ts",
     "./testing": "./test/check-locale.ts",
     "./glossary": "./glossary.json",
@@ -30,6 +31,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "license": "AGPL-3.0-only",
+  "dependencies": {
+    "@agenteschat/tokens": "workspace:*"
+  },
   "devDependencies": {
     "i18next": "^26.4.2"
   }

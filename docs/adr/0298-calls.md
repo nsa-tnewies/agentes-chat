@@ -29,11 +29,12 @@ and passes on. The first version also let the service host a room that devices j
 client and a token; that path is gone, and a join of any other kind from the service is refused as the service being
 down (503 `call.service_down`).
 
-**Off by default.** Calls exist only with `VOICE_SERVICE_URL`, `VOICE_SERVICE_TOKEN` and `VOICE_BRIDGE_TOKEN` set
-(all three or none). Even then, a workspace may call only when the service's switch lists it (`GET /v1/config`, read
-at most once a minute per process, its last answer kept while it is read again or away; only letting a guest in waits
-for a current one) and it may work (`standingRefusal`). Otherwise `GET /calls/available` answers false, the apps show no
-call button, and every call route answers 409 `call.unavailable`.
+**Off by default.** Calls exist only with `VOICE_SERVICE_URL`, `VOICE_SERVICE_TOKEN` and `VOICE_BRIDGE_TOKEN` set (all
+three or none), or on a self-hosted server that agentes.chat turned them on for (below). Even then, a workspace may
+call only when the service's switch lists it (`GET /v1/config`, read at most once a minute per process, its last
+answer kept while it is read again or away; only letting a guest in waits for a current one) and it may work
+(`standingRefusal`). Otherwise `GET /calls/available` answers false, the apps show no call button, and every call
+route answers 409 `call.unavailable`.
 
 **Calls.** At most one live call per conversation (a partial unique index); starting one where a call is live joins
 it. Regular channels and DMs only; a voice channel is a regular channel with `voice` set, whose page is its call. A
@@ -376,7 +377,15 @@ any agent gets exactly one; "go on" right after an agent spoke gives it the floo
 is theirs; a line that names an agent of the call and gives it something to do is for that agent, also when it sounds
 like an aside; a line said to a name that isn't in the call is for nobody. Recorded as usage kind `router` with the workspace and the agent the service expected, within the
 workspace's standing. The server waits 2.8 s, the service 3.5 s (a live call's judge took up to 2.5 s end to end); no
-answer in time, or an error, means nobody answers that turn (logged). When the
+answer in time, an error, or a reply that can't be read is a decision that failed, never "nobody". The one agent the
+turn calls or asks then answers it (`calledAgent`): its name set off by punctuation, opening a sentence or a clause, or
+anywhere in a question, in that order. The turn's last sentence with such a name decides; a question with none goes to
+the name the service heard. When two names fit alike there, or the name is a person's too, nobody answers. Nor does
+anyone for a name inside a statement ("I sent it to Ada"), so such a mention doesn't end a keep-out. A statement that
+opens with a name ("Ada sent it") can't be told from a request, and goes to that agent, whose own prompt lets it keep
+quiet. In an outside meeting nobody answers a turn whose decision failed: an agent that cuts in on outsiders is worse
+than one asked twice. Each pick is logged ("voice who") with its time and whether the turn names an agent, and a failed
+one with why (`failed`: `late`, `unreadable`, or the error's code or name), never with words of the call. When the
 service hangs up on the request, the model call stops with it. The service decides alone only for the app's "talk to"
 pick and one person alone with one agent. It asks early, at the first pause inside a turn, and once more at a later
 pause only after about six more words of speech; it uses that answer when the turn ends with the same words and
@@ -437,6 +446,30 @@ run still speaks in the call while the agent is in it (`callAskBehind` follows t
 conversation), and in an outside meeting only for the member who asked it there. An answer
 already kept out of the chat for the call is posted when the call ends first.
 
+What such a run says before the reply ends no work: while anything the person asked for is out with a colleague
+(`outInCall`: any of the agent's runs for that person in the call, never a heads-up nor work that reports to the people
+itself, `handOverWork`), `say` carries `more`, the line is
+spoken and the work goes on, its step "Waiting for another agent's answer". The run the reply wakes (an answer, a
+failure or an expiry) ends it; a reply that wakes nobody ends it with no words. That run is always one of the call's own:
+what a live call asked never joins a run on a typed message (`startOrJoinRun`), whose answer goes to the chat alone. The
+two then go on side by side: a correction said aloud doesn't reach the typed one, and both may use the agent's browser.
+"Stop" stops the colleagues too, those of runs that already ended included, and drops their answers not read yet. A
+voice service that doesn't know `more` ends the work at that line.
+
+**The colleague asked** has a person waiting on it, one hop from the call (`askingCallOf`): a question (`ask_agent`)
+starts its run at once, and the run goes first in its computer's line, as a person's. It is told so. Work handed with
+`tell_agent` counts too, though it may wait its turn to start, unless it reports to the people itself. While the
+call waits, such a run doesn't move to the background by itself (`workEligible`): it could say no line from there.
+
+**One line before the answer.** Any run a live call waits on (`waitingCallOf`: work asked there, or asked of a colleague
+for it) may say one, once: `say_now`, which there posts nothing and is spoken at once with `more` (`call.line`), so the
+answer keeps all its words. The agent's own goes where its answer would: not on work asked before a guest came, and in an
+outside meeting only while who asked is there. A colleague's is said by the agent that asked, after the colleague's name.
+Nobody checks that one, so it is refused, when taken and again as it is said (`unsayable`), when someone in the call
+isn't of those that colleague talks to, with a guest there, in an outside meeting, and once it read something outside.
+What a computer brain reads outside by itself counts from the moment its call begins (a step with `readOutside`), not
+from the end of its turn. In a confidential thread neither is said.
+
 **The call's chat, for the voice.** The service gets the last messages as it brings an agent in (`recentChat`). What is
 written after that rides, with who wrote it and when, in the notes the server adds to each spoken answer: at most 10
 messages of 500 characters, one query per answer and none per line heard. They start a minute before the agent joined,
@@ -458,16 +491,38 @@ plan never leaves its computer.
   one of an outside meeting from who sent it. A plan that doesn't answer the speaker gives way to the next account that
   does, for them only. At its limit, signed out or on hold the next account takes the same line and keeps the call, then
   the workspace's key where it chose that. Someone outside the agent's audience is not answered.
-- **Which model.** The one chosen, else the everyday one, never a judge's pick, at the lowest effort.
+- **Which model.** The one chosen, else the everyday one, never a judge's pick, at the lowest effort. A ChatGPT plan that
+  refuses it speaks, and decides who answers, on Codex's small one, which the free plan has too, not on the default
+  Codex would choose: the same line is asked again at once.
 - **On a computer** (`VOICE_BRAIN_PROTOCOL`): a `brain.turn` with `voice` and `permissions.mode: "chat"`, so with no
-  tools, straight through `hub.call`: a voice can't wait for a computer that dropped. Claude Code keeps one process per
-  call, agent and account, opened by `POST /warm` once the service has the prompt and closed by the same with `end`.
-  The other CLIs start at each answer.
+  tools, straight through `hub.call`: a voice can't wait for a computer that dropped. Claude Code, and Codex from
+  protocol 128 on (`VOICE_CODEX_PROTOCOL`), keep one process per call, agent and account, opened by `POST /warm` once the
+  service has the prompt and closed by the same with `end`. The other CLIs start at each answer.
+- **Codex's process** (`brain-voice-codex.ts`) is a `codex app-server` with one ephemeral thread, a Codex turn per
+  answer. Codex isolates the thread (`isolatedDynamicTools`, experimental in codex-cli 0.180.0): the model is given our
+  text and no tool at all, no MCP server and no instructions of the person's. The runner goes on only where Codex says it
+  did, and turns off by name what else a person's config could bring (`notify`, telemetry, another provider). Any item
+  that isn't the model's words or its reasoning, and any request of Codex's to the runner, kills the process, and nothing
+  after it is passed on. Measured on 2026-12-30 with codex-cli 0.180.0 and its small model at low effort: the first word
+  0.7 to 1.1 seconds after a short question, against 2.4 to 2.8 for a new `codex exec`, and about 500 input tokens
+  against 14,000. An answer that is cut counts no tokens: Codex never says what it used.
+- **Where Codex can't keep one open**, `codex exec` gives the same answer. It says `cold: "exec"`, so the next one has a
+  starting CLI's wait too. A decision about who answers is refused there instead. Nothing tries again for 10 minutes
+  where the reason still holds then: the sign-in's Codex home has rules or an endpoint of its own, Codex doesn't isolate
+  the thread, or two processes in a row died before a word. A start that failed or was slow says less, as a computer that
+  just woke is slow: an answer waits 5 seconds for it, and after one that waited in vain, answers alone don't try again
+  for a minute. `brain.warm` and a decision give it 25 seconds and try each time. An answer asked while that one opens
+  waits for it, as for Claude Code's.
 - **On a key:** `gateway.stream` with `ownKeyOnly`, so the platform's key is never used. The agent's budget and the
   person's limit hold, as for its runs.
-- **Deadlines** are the server's: 5 seconds to the first word on an open process, 8 on one that starts, 15 for a CLI that
-  starts each time, 3 between words, 2,400 characters. Before a word there is one more try at most, the first one
-  stopped before it. After one, nothing else goes on with that answer.
+- **Deadlines** are the server's: 5 seconds to the first word on an open process, 8 on a key's model, 15 on a process
+  still opening (a computer that just woke is slow to start its first) and for a CLI that starts each time, 3 between
+  words, 2,400 characters. Before a word there is one more try at most, the first one stopped before it. After one,
+  nothing else goes on with that answer. A process counts as open once it answered in the last 10 minutes on a computer
+  that stayed awake, not when its computer says so, which it does as it starts one. When its computer had to start one
+  again, the one that answered is gone, and the new one is still opening. One not open in those 15 seconds is getting
+  ready, and says so; the next time it is an answer that didn't come in time. All the waits of one answer end within 22
+  seconds: the voice service gives up on it at 25.
 - **When it can't answer**, `/reply` refuses before any word with 409 `call.ai`: why (`ai`), the line to say (`say`) and
   whether it is for the speaker alone (`forYou`). `call_participants.ai` shows it to the call, with `people` when only
   some can't be answered. It is looked at as an agent or a person joins, at a refusal and every 15 seconds while
@@ -488,8 +543,11 @@ plan never leaves its computer.
 - **Who answers next** is decided the same way (`decideOnOwnAi`), on the first agent to have joined whose AI answers at
   once: the workspace's key, on its small model, or a plan whose CLI's process stays open, on its everyday model, in a
   process apart from those that speak and only where the plan serves who brought that agent. When none can now, as when
-  the processes that speak take all the room there is, or the one asked refuses, a rule picks: the agent the line names,
-  else the one whose words came last, else the only one there, else nobody. The agent's seat shows nothing of it. Usage
+  the processes that speak take all the room there is, or the one asked refuses, a rule picks: the agent the line calls,
+  else the first it names, else the one whose words came last, else the only one there, else nobody. An AI that refuses
+  once, or fails twice in a row (late, or a reply that can't be read), isn't asked for a while, and another agent's
+  decides; an unreadable reply counts only with another agent in the call, and in an outside meeting neither counts. The
+  agent's seat shows nothing of it. Usage
   is kind `voice`. Any process of the server may be asked, and each remembers only what it opened itself. So the one told
   that an agent left tells the others (`shareCallAgents`), and closes the session that decides by its id too, in case
   whoever opened it stopped since. That id is found from the AI the agent has as it leaves: where that changed since, as
@@ -681,13 +739,75 @@ by agents through `read_call_transcript`, both with the reader's access to the c
 with 40 words or more, the `call.recap` job (quick lane, once per call) sums it up on an agent's own AI, or on the
 workspace's summary model where the switch leaves it out, and the right hand posts one card in the conversation
 (`meta.callRecap`: action items with owners first, then decisions and the call's parts). Each names the time of the line it comes from, as the transcript shows it: the server
-turns it into that line's start for the parts, and drops an item or decision whose time is no line's. Something said and taken back, or said as a joke, is neither. "Make tasks" makes one task per item in that conversation, its owner assigned,
-decided once across devices. No audio is recorded.
+turns it into that line's start for the parts, and drops an item or decision whose time is no line's. Something said and taken back, or said as a joke, is neither. "Create tasks" asks which items first, with what each will hold, and (`PUT /calls/{id}/recap/tasks`) makes a task of each item
+sent (`items`, each with what the person changed) in that conversation. It is a method of its own because a server from
+before the choice would read no list on the `POST`, which makes a task of every item without one, as installed apps ask. Each item is
+claimed on its own under the message's lock and its task's source names it (`itemId`), so two people never make one
+twice, what is left out can be made later, and a press that stopped halfway is taken over after a minute: one slower than that
+then makes no task (the claim is read again, under the same lock, in the transaction that stores it) and changes nothing on
+the card; a task it had made already is linked, never said to be made by the second. The card is
+`tasks_made` once every item has its task; a deleted task gives its item back. Someone assigned who can't read the
+conversation makes that task one for its people of that moment and them (a task belongs to a conversation or to a list of
+people, so who joins later sees the other tasks and not this one), or is refused where those are more than a list holds
+(200, `call.task_people`); a refusal comes back in `failed`. An item of an outside
+meeting whose taker nothing proves to be a member has no `owner`, only the name the meeting showed (`ownerName`), which
+an app may propose a member by and a person confirms; with nobody proposed, the task's description says it. No audio is recorded.
+
+An agent that reads the conversation reads the card too (`recapText`, `recap-text.ts`): `read_conversation`, `expand`
+and the connected apps' `read_conversation` print it in place of the message's words, search finds it by its words, and
+a run's history has one line that says what it is and how to open it. `read_call_transcript` takes the call's id or that
+message's, names every line and gives a long call in parts (`from_minute`).
 
 **The bridge.** The service reaches back through `/api/voice/v1` on the operator API's listener, behind
 `VOICE_BRIDGE_TOKEN`; no other token opens it and it opens nothing else. Every route is bounded, and its OpenAPI
 document is a committed contract (`apps/server/test/voice-bridge-openapi.json`). Each call is logged with its method,
 route and status, never its content.
+
+**A self-hosted server's calls through agentes.chat.** A server with no voice service of its own can use agentes.chat's
+(`CALLS_SERVICE_URL`, `packages/adapters/src/voice-server.ts`), once calls are turned on for it there. Nothing is
+registered, and nobody who doesn't ask for it sends anything.
+
+- **Its id.** The server makes a secret of 32 random bytes the first time its owner (the installation's first account)
+  opens Settings › About, and keeps it sealed (`instance_telemetry.server_secret`). The Server ID shown there is the
+  first 16 bytes of the secret's SHA-256, as a UUID of version 8: whoever sees it proves nothing with it, and the
+  service checks a request by hashing the secret it shows. It is neither the usage report's id nor the push relay's,
+  and never goes into a usage or problem report. It stays through updates, a restored backup and a move with its data.
+  An emptied column gives another secret, so another id, for which calls have to be turned on again.
+- **When something leaves.** Nothing until the owner copies the id, with the button or by hand (the page hears the
+  text's own `copy`): not at start, nor when About opens. From then the server asks `GET /v1/config` with its id, its
+  proof, its version and its protocol's number (below): at once, each minute for an hour, every 15 minutes after, for
+  7 days at most, stopping at a yes (`packages/engine/src/server-id.ts`, in the calls' minute sweep). An open About
+  page has it ask each minute too. A question that failed waits for the next turn. Copying again starts the 7 days
+  again.
+- **A yes** is kept (`calls_granted`) and the call buttons come by themselves, with no restart: the adapter is there from
+  the start and says "off" until then. From there it asks as with any voice service, at most once a minute per
+  process while people use the app or agents work, and 15 seconds after a question that failed at the soonest. Calls
+  taken back turn the buttons off, and a running call goes on to its end: who drops out of it comes back in.
+- **A server too old** for the protocols the service serves (below) hears "off" with their range. That counts as a yes
+  for the asking, so once updated it has its calls with no other copy, and until then About says "Update this server to
+  use calls." under the id (`outdated` in `GET /api/app/server-id`, from the switch as last read). The call buttons
+  don't show meanwhile.
+- **One link per call.** The service can't reach a server at home, so the server opens a WebSocket to it for each live
+  call (`apps/server/src/voice-bridge/link.ts`), opens it again when it drops, and answers over it what the bridge
+  above answers, from the same app in the same process. A request that names another call, or none, is refused before
+  the bridge. The operator API is never within its reach. Four closes are final, each a line in the log with its
+  reason: 1000 (nothing of the call is there any more), 4400 (a frame of the server broke the link's rules: the call
+  takes no other link, its agents fall silent and its people go on), 4401 (the proof isn't taken) and 4426 (nor is the
+  protocol). After any other the server opens the link again.
+- **The protocol's number.** Every request and every link's opening carries `x-agentes-protocol`
+  (`SERVICE_PROTOCOL`, 1 today), a number apart from the app's version. It goes up only with a change of the link's
+  frames, or of what is asked or answered, that an older or newer service couldn't take. The service serves a range of
+  them and tells it with `GET /v1/config` (`protocol: {oldest, newest}`) to a server it has calls for. To one outside
+  the range it says calls are off, and answers anything else with 426, which is a failure like any other here.
+- **What a call sends** is what any voice service gets: its media, the names of who is in it, what is said, and for each
+  agent its instructions, the workspace's context, the last messages of the conversation, its answers and, while it
+  works for the call, what it is doing, its browser page's title and site, and what it waits for. Models are called
+  from the server, with the workspace's own AI: their keys never leave. An AI key set in the server's `.env` counts as
+  the workspace's own there. With no call at all, an agent's settings or page asks for the list of voices, and a
+  sample played there sends the voice, the language and the pace.
+- **Not there:** recordings and outside meetings, which need the service to open the server's page from outside.
+- **Off** with `CALLS_SERVICE_URL=` (empty), with `VOICE_SERVICE_URL` set, and on agentes.chat itself: no id, no
+  question.
 
 **Live work on the stage.** When an agent in a call comes into a live file (a spreadsheet, a presentation, a canvas
 or a document; its presence from `setAgentPresence` or an edit, ADR 0196 §5), the live files tell `callStageChanged`
@@ -761,10 +881,10 @@ Lodi answers 409 `meeting.off` and no tool is listed. Whoever sends it needs the
   share a process: one remembers what it was told (`VoiceStanding`). What everyone may hear is the first name of who
   sent Lodi, their language, and the words and files named for that meeting (`outsideContext`).
 - **Silent by default.** It comes in with its microphone and camera off, writes one line in the meeting's own chat
-  (`call.outside.hello`, in the sender's language: an AI, who sent it, that it hears and sums up, how to call it and send
-  it away) and speaks only when someone there calls it. Its camera goes on when a member there asks for it, or
-  someone who watches turns it on from the call. Told to go (`agent_state` with
-  `asked_to_leave`), it leaves the meeting, not only the call.
+  (`call.outside.hello`, in the sender's language: an AI, who sent it, that it takes notes and sums up)
+  and speaks only when someone there calls it. Its camera goes on when a member there asks for it, or someone who
+  watches turns it on from the call. Told to go (`agent_state` with `asked_to_leave`), it leaves the meeting, not only
+  the call.
 - **What comes back.** The meeting hears the answer of work asked there, only while Lodi is in and the tile of who
   asked is still there and theirs, and the conversation it ran in keeps it. An answer that holds what only the member
   may see is not said (`inApp`), nor is what the work waits on, what stopped it or why it failed: that stays with who
@@ -808,7 +928,13 @@ Lodi answers 409 `meeting.off` and no tool is listed. Whoever sends it needs the
   right hand's is the one of the place it works in for who asked. The page is no person's view: it closes the moment
   anyone takes that control, from a call too.
 - **What is said there** stays in the transcript under the name of its tile (`call_utterances.speaker_name`), a member's
-  under their own name here, and the recap names who else was there and is marked as outside content. An agent working
+  under their own name here, and the recap names who else was there and is marked as outside content: whatever an agent
+  reads of the recap or the transcript comes framed as outsiders' words, and its run counts as one that read them. Its
+  title is that of the event or invitation that sent Lodi from its sender's own chat, on the card alone, else the
+  platform's name, which the message's own words always have. It lasted from when Lodi was let in to when the page showed
+  nobody any more (`people.emptyAt`), or to the last words. `outsiders[].userId` is a member whose picture the card may
+  show by that name (Google said so, which `member` marks, or they are the one member with it): for the eyes alone, never a right. With its end
+  the guest may send numbers and short codes on how it went (`stats`): one log line, kept nowhere. An agent working
   for someone who asked there reads that call's transcript (`read_call_transcript`), whichever conversation the work is
   in.
 - **Limits.** One Lodi a meeting, across workspaces (the voice service compares the link's `key`), three meetings at once
@@ -834,6 +960,25 @@ set and the voice service makes every agent there forget what it knew, before th
 pressed Leave, or never arrived, makes them forget again. While a guest is there, the agent's context and notes hold no
 chat, title or parked work. What a guest asks runs in their own DM with that agent, by the rules of writing to it there, and so with
 their reach. Work asked before they came answers in the conversation, and the call hears only that it did.
+
+**Another agent in an agent's direct call.** A person may bring any agent they may talk to into their direct call with an
+agent, where the voice service says `visits`; the right hand always. It sees and hears only what happens from the moment it
+joins, and gets nothing of that conversation. That is one fact on its seat (`call_participants.guest`, `visitedPerson`),
+which everything that reads the call for it asks: its context and notes have no chat, title or parked work, and it neither
+decides who answers nor writes the recap. The join says `visit`, and the voice service gives it only what begins once it is
+there. What is asked of it runs in the person's own DM with it, and reads nothing of the call's conversation
+(`visitedBehindRun`), nor does what it asks of others for that, which shares no run with other work (`otherVisit`). That
+goes for what is kept there too (`closedToRun`): its files, its tasks, the code sessions opened from it and their own
+conversations, the routines and reminders that report there, the approvals that wait there, the events held there and the
+work going on in it. A file shared past the conversation or that names the agent, a task or work given to the agent, and
+the file on the call's stage stay open to it.
+
+It comes in from the call's invite list, or asked aloud once the conversation's person said its whole name or handle in the
+call, or a yes and nothing else right after an agent asked about it by that name (`calledIn`). An event held there brings
+none in. Its tile and the sound of someone joining tell that it came, as for a person. Everyone of the conversation may take
+it out at any moment, still on its way too, from its tile's menu or the People list, which stops what it was asked there; it
+comes back once its name is said again or it is picked in the list. In two people's direct call nothing changes: only the
+right hand joins it.
 
 **Pace.** `agents.call_pace` (slower, normal, faster) is how fast an agent speaks, changed by whoever edits it, on its page or
 by asking it. Asked by someone who may not, it holds for that call alone.

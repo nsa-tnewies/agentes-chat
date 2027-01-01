@@ -1,16 +1,21 @@
 import { type DiffKind, type DiffLine, diffBlocks } from "@agenteschat/ui/diff";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Text as RNText, StyleSheet, View } from "react-native";
 import { withAlpha } from "./palette";
+import { SPACE } from "./rhythm";
 import { Text, useSystemText } from "./Text";
 import { fonts, useTheme } from "./theme";
+
+/** Between a word taken out and the one that came in its place, or they read as one. */
+const APART = "\u2009";
 
 /**
  * A line diff drawn as the web's, as GitHub shows a change: added lines on green, removed ones on red, struck through
  * (the tint alone says which). `prose`: words, not code, so no mono (a proposed change to a text). With `render` and `folded`,
  * words in Markdown: each run of lines drawn as one block by `render` (told which kind, so a removed one reads muted),
- * long unchanged runs folded to the line beside each change, `folded` saying how many. `words`: a text read in one flow
- * (`diffWords`), its changes marked in place, and what a screen reader hears before each.
+ * long unchanged runs folded to the line beside each change, `folded` saying how many; without `folded`, the text whole
+ * as the page reads it, only what changed on its band. `words`: a text read in one flow (`diffWords`), its changes marked
+ * in place, and what a screen reader hears before each.
  */
 export function DiffView({
   lines,
@@ -43,9 +48,12 @@ export function DiffView({
       >
         {lines.map((l, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: runs are positional
-          <RNText key={i} style={[band(l.kind), l.kind === "del" && [styles.removed, { color: colors.muted }]]}>
-            {l.text}
-          </RNText>
+          <Fragment key={i}>
+            {l.kind === "add" && lines[i - 1]?.kind === "del" ? APART : null}
+            <RNText style={[band(l.kind), l.kind === "del" && [styles.removed, { color: colors.muted }]]}>
+              {l.text}
+            </RNText>
+          </Fragment>
         ))}
       </Text>
     );
@@ -62,6 +70,20 @@ export function DiffView({
           ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: blocks are positional
             <View key={i} style={[styles.edge, styles.block, band(b.kind)]}>
+              {render(b.text, b.kind)}
+            </View>
+          ),
+        )}
+      </View>
+    );
+  }
+  if (render) {
+    return (
+      <View style={styles.marked}>
+        {diffBlocks(lines, 1, Number.POSITIVE_INFINITY).map((b, i) =>
+          b.kind === "fold" || !b.text.trim() ? null : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: blocks are positional
+            <View key={i} style={b.kind === "same" ? null : [styles.mark, band(b.kind)]}>
               {render(b.text, b.kind)}
             </View>
           ),
@@ -97,5 +119,13 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   block: { paddingVertical: 8 },
   fold: { paddingVertical: 4, paddingHorizontal: 12 },
+  marked: { gap: SPACE[2] },
+  // Its words stay on the text's own edge: the band stands out by its padding.
+  mark: {
+    marginHorizontal: -SPACE[2],
+    paddingHorizontal: SPACE[2],
+    paddingVertical: SPACE[1],
+    borderRadius: SPACE[2],
+  },
   removed: { textDecorationLine: "line-through" },
 });

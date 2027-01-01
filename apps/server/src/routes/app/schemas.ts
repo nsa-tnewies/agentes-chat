@@ -372,6 +372,10 @@ export const Organization = z
       description:
         "In `GET /me`: you pay for the workspace's plan, as the billing service said, and may move it to another workspace (`POST …/plan-move`). Absent otherwise.",
     }),
+    twoStepRequired: z.literal(true).optional().openapi({
+      description:
+        "In `GET /me`: its owner asks everybody for two-step sign-in (`PUT …/two-step`), so the apps lead whoever has none to set it up. Absent otherwise, and until your email is confirmed where the server sends email.",
+    }),
     showActivity: z.boolean().optional().openapi({
       description:
         "In `GET /me`: whether you see what agents did under each reply (`PUT …/me/activity`), off by default. Absent elsewhere.",
@@ -737,6 +741,10 @@ export const Agent = z
     canEdit: z.boolean().openapi({
       description:
         "Whether the current person edits how it works: its instructions, role, skills and routines. Its owner, who manages it, and who its `editors` name.",
+    }),
+    canWrite: z.boolean().openapi({
+      description:
+        "Whether the current person writes what it obeys, its instructions and the team's skills it has: who edits it, and for the workspace's right hand only administrators.",
     }),
     canManageRoutines: z.boolean().openapi({
       description:
@@ -1153,6 +1161,10 @@ const MessageBase = z.object({
         .literal("mention_needed")
         .optional()
         .openapi({ description: "No step could read it and no rule fit: only a mention reaches an agent." }),
+      request: z
+        .literal(true)
+        .optional()
+        .openapi({ description: "Every agent it went to passed, and it does ask them for something." }),
     })
     .optional()
     .openapi({ description: "People's messages: agents that saw it, picked it up, and how their runs ended." }),

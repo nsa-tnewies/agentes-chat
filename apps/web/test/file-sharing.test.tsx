@@ -9,6 +9,7 @@ import { filePath, parseFileLink } from "@agenteschat/client/lib/message-links";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, GENERAL_ID, ORG_ID, seedState } from "./fake-api";
 import { moreItems, renderApp, screen, settle } from "./render";
+import { told } from "./told";
 
 const copied: string[] = [];
 beforeAll(() => {
@@ -79,13 +80,15 @@ async function fromDetails(title: string, item: string) {
 const shareDialog = (title: string) => screen().getByRole("dialog", { name: `Compartilhar “${title}”` });
 const names = (dialog: HTMLElement) => [...dialog.querySelectorAll(".ac-access__name")].map((n) => n.textContent);
 const levelBox = (dialog: HTMLElement, name: string) =>
-  within(dialog).getByRole("combobox", { name: `O que ${name} pode fazer` });
-const levelOf = (dialog: HTMLElement, name: string) => levelBox(dialog, name).textContent;
-/** A level shown to who may only look: its words, no list to open. */
-const levelWords = (dialog: HTMLElement, name: string) =>
+  within(dialog).queryByRole("combobox", { name: `O que ${name} pode fazer` });
+const levelIn = (dialog: HTMLElement, name: string, level: string) =>
   [...dialog.querySelectorAll(".ac-access__row")]
     .find((row) => row.querySelector(".ac-access__name")?.textContent === name)
-    ?.querySelector(".ac-access__level")?.textContent;
+    ?.querySelector(level)?.textContent;
+/** A row's level: what its list has chosen, or its words where there is one level alone. */
+const levelOf = (dialog: HTMLElement, name: string) => levelIn(dialog, name, ".ac-access__pick");
+/** A level shown to who may only look: its words, no list to open. */
+const levelWords = (dialog: HTMLElement, name: string) => levelIn(dialog, name, ".ac-access__level");
 const setAccessCalls = (state: ReturnType<typeof seedState>) =>
   state.calls.filter((c) => c.method === "artifacts.setAccess").map((c) => c.args.slice(1));
 
@@ -206,6 +209,7 @@ describe("Compartilhar (ADR 0157, 0202)", () => {
     const address = within(dialog).getByRole("textbox", { name: "Link público" });
     expect(address).toHaveProperty("readOnly", true);
     expect(address).toHaveProperty("value", copied[0]);
+    expect(told()).not.toContain("/public-drive/");
     await click(button("Renovar por 24 h"));
     await settle(4);
     expect(state.calls.find((c) => c.method === "artifacts.changeLink")?.args.at(-1)).toBe(1440);
@@ -345,7 +349,7 @@ describe("Compartilhar (ADR 0157, 0202)", () => {
     expect(names(dialog)).toEqual(["Walter (você)", "Todos no workspace", "Todos os agentes"]);
     expect(dialog.textContent).toContain("Criou o arquivo");
     expect(levelOf(dialog, "Walter (você)")).toBe("Editar");
-    expect(levelBox(dialog, "Walter (você)").hasAttribute("disabled")).toBe(true);
+    expect(levelBox(dialog, "Walter (você)")).toBeNull();
     expect(levelOf(dialog, "Todos no workspace")).toBe("Editar");
     expect(levelOf(dialog, "Todos os agentes")).toBe("Editar");
     // I'm its maker: I'm not one to add.

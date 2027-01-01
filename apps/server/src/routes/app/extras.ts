@@ -17,6 +17,7 @@ import type {
   ResolveHost,
   RouterDeps,
   SandboxDeps,
+  ServerCalls,
   SiteIcons,
   SpeechSettings,
   StorageDeps,
@@ -24,6 +25,7 @@ import type {
   Talker,
   TypingWhere,
   VoiceDeps,
+  WikiGitSyncDeps,
 } from "@agenteschat/engine";
 
 /**
@@ -84,6 +86,14 @@ export interface AppExtras {
   voice?: VoiceDeps;
   /** Calls with agents (ADR 0298), when the voice service is set; absent: every call route answers `call.unavailable`. */
   calls?: CallsEngine;
+  /** How the wiki asks a Git repository for its branches and folders (ADR 0319); absent: over the network. */
+  wikiGitRemote?: WikiGitSyncDeps["remote"];
+  wikiGitRepository?: WikiGitSyncDeps["withRepository"];
+  /**
+   * This server's calls go through agentes.chat's voice service (`CALLS_SERVICE_URL`, ADR 0298): its id there, for its
+   * owner's routes; absent = those routes answer 404.
+   */
+  serverCalls?: ServerCalls;
   /** Live files (ADR 0196): the documents this process hosts; absent: their routes answer 500. */
   live?: LiveDocs;
   /** What the live files' engine functions take (creating one, its pictures, office files, ADR 0198). */

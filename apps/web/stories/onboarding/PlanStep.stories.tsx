@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { screen } from "../app";
-import { settingUp } from "./setup";
+import { billingSays, settingUp } from "./setup";
 
 const meta = {
   title: "Web/Onboarding/Plan step",
@@ -28,14 +28,6 @@ export const PlanPersonal: StoryObj = screen("/onboarding", {
   },
 });
 
-const BILLING = {
-  recommended: "team",
-  plans: [
-    { key: "personal", name: "Personal", price: "$20" },
-    { key: "team", name: "Team", price: "$35", people: 10 },
-  ],
-};
-
 /** A yearly plan picked before signing up: the step opens on it, with what the year is billed under its price. */
 export const PlanPicked: StoryObj = {
   ...screen("/onboarding", {
@@ -45,22 +37,29 @@ export const PlanPicked: StoryObj = {
       await expect(page().getByText("$360 billed yearly")).toBeVisible();
     },
   }),
-  beforeEach: () => {
-    const real = window.fetch;
-    window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (url.includes("/plans.json")) return Response.json(BILLING);
-      if (url.includes("/offer.json"))
-        return Response.json({
-          offer: null,
-          choice: { plan: "team", period: "year", price: "$30", billed: "$360 billed yearly" },
-        });
-      return real(input, init);
-    }) as typeof fetch;
-    return () => {
-      window.fetch = real;
-    };
-  },
+  beforeEach: billingSays({ choice: { plan: "team", period: "year", price: "$30", billed: "$360 billed yearly" } }),
+};
+
+/** A plan already paid for, its own workspace deleted, takes the offer's place. */
+export const PlanAlreadyPaid: StoryObj = {
+  ...screen("/onboarding", {
+    state: () => atPlan(),
+    play: async () => {
+      await expect(await page().findByRole("button", { name: /^Use it here/ }, { timeout: 5000 })).toBeVisible();
+    },
+  }),
+  beforeEach: billingSays({ waiting: { plan: "team", until: "2027-08-20", renews: true, price: "$360" } }),
+};
+
+/** Once it is used here: that it starts, and nothing to buy, until the workspace's hold lifts. */
+export const PlanUsedHere: StoryObj = {
+  ...screen("/onboarding", {
+    state: () => atPlan(),
+    play: async () => {
+      await expect(await page().findByText(/is in this workspace now/, {}, { timeout: 5000 })).toBeVisible();
+    },
+  }),
+  beforeEach: billingSays({ plan: { name: "Team", next: { on: "2027-08-20", amount: "$360" } } }),
 };
 
 /** "Not now" asks first: without a plan the agent doesn't start. */
