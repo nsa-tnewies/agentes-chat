@@ -66,10 +66,10 @@
     "unreachable": "agentes.chat'e şu anda ulaşılamıyor. Birazdan tekrar deneyin."
   },
   "reconnect": {
-    "device": "Yeniden bağlanıyor… Bu cihazda internet yok.",
-    "server": "Yeniden bağlanıyor… Sunucuya ulaşılamıyor ya da yeniden başlatılıyor.",
-    "signedOut": "Oturumunuz kapandı.",
-    "retry": "Şimdi yeniden dene",
+    "device": "Bağlanıyor… İnternet yok",
+    "server": "Bağlanıyor… Sunucu yanıt vermiyor",
+    "signedOut": "Oturumunuz kapandı",
+    "retry": "Tekrar dene",
     "signIn": "Giriş yap"
   },
   "roles": {
@@ -372,9 +372,9 @@
       "short": "tüm ajanları görme"
     },
     "assign_work": {
-      "title": "Ajanlara misyon verme",
-      "desc": "Kendi kendine süren uzun işler isteme.",
-      "short": "misyon verme"
+      "title": "Ajanların görevlerini silme",
+      "desc": "Bir ajanın ya da uygulamanın oluşturduğu görevleri silme.",
+      "short": "ajanların görevlerini silme"
     },
     "manage_routines": {
       "title": "Rutin oluşturma",
@@ -739,6 +739,9 @@
     "accept": "Kabul et ve {{org}} çalışma alanına katıl",
     "signedInAs": "{{email}} olarak giriş yaptınız.",
     "askNew": "Yeni bir davet iste",
+    "tell": "{{name}} kişisine haber ver",
+    "tellNoName": "Sizi davet eden kişiye haber ver",
+    "tellComes": "Yer açıldığında bu aynı bağlantı çalışır.",
     "askedNew": "İstek gönderildi",
     "askNewFailed": "Buradan isteyemedik. Biri bu bağlantıyı iptal etmiş ya da daha yeni bir davet göndermiş olabilir. En son davet e-postasına bakın ya da sizi davet eden kişiye sorun.",
     "from": "Davet eden: {{name}}",
@@ -775,7 +778,9 @@
     "expiredComes": "Gönderdiğinde yeni davet e-postanıza gelir.",
     "expiredNoEmail": "{{name}} kişisinden yenisini isteyin.",
     "goneTitle": "Bu davet artık geçerli değil.",
-    "goneLead": "İptal edilmiş olabilir. Sizi davet eden kişiyle konuşun.",
+    "goneLead": "İptal edilmiş ya da çalışma alanı artık yok olabilir. Sizi davet eden kişiyle konuşun.",
+    "pausedTitle": "Bu çalışma alanı şu anda kimseyi almıyor.",
+    "pausedLead": "Bağlantınızda bir sorun yok. Onu gönderen kişiyle konuşun.",
     "entering": "{{org}} çalışma alanına katılınıyor",
     "enteringReady": "Hesabınız hazır.",
     "personalName": "Çalışma alanı: {{name}}",
@@ -829,8 +834,8 @@
       "closedTitle": "Bu bağlantı artık çalışmıyor.",
       "closedText": "Gönderen kişiden yenisini isteyin.",
       "fullTitle": "Bu bağlantı alabileceği herkesi zaten aldı.",
-      "fullLead": "{{name}} kişisinden yeni bir bağlantı isteyin.",
-      "fullLeadNoName": "Bağlantıyı gönderen kişiden yeni bir bağlantı isteyin.",
+      "fullLead": "{{name}} kişisinden sınırı yükseltmesini isteyin, bu aynı bağlantı yeniden çalışır.",
+      "fullLeadNoName": "Bağlantıyı gönderen kişiden sınırı yükseltmesini isteyin, bu aynı bağlantı yeniden çalışır.",
       "hello": "Merhaba. Bu, {{org}} çalışma alanının daveti.",
       "emailLead": "E-postanız nedir?",
       "haveAccountSignIn": "Zaten bir hesabınız var mı? Giriş yapın",
@@ -869,16 +874,6 @@
   "onboarding": {
     "deleteLink": "Bu çalışma alanını sil",
     "stepDone": "(tamamlandı)",
-    "stepNames": {
-      "workspace": "Çalışma alanı",
-      "context": "Bağlam",
-      "import": "Ajanlarınızı getirin",
-      "agents": "Ajanlar",
-      "computer": "Bilgisayar",
-      "ai": "Yapay zeka",
-      "team": "Ekip",
-      "done": "Bitti"
-    },
     "hosts": {
       "ada": "Merhaba, ben Ada. Her şeyi sizinle birlikte kuracağım.",
       "lia": "Merhaba, ben Lia. Araştırma yaparım.",
@@ -963,6 +958,8 @@
       "teamExamples": "Müşteri desteği · Finans · Raporlar",
       "personalLine": "Tüm özellikleriyle daha sade bir görünüm.",
       "teamLine": "Kanallar ve kişilerle tam görünüm.",
+      "cost": "Aylık {{price}} ile başlar. Ajanlar, zaten sahip olduğun Claude veya ChatGPT planıyla düşünür.",
+      "costAny": "agentes.chat aylık ücretlidir. Ajanlar, zaten sahip olduğun Claude veya ChatGPT planıyla düşünür.",
       "activities": {
         "agenda": "Günün ajandası",
         "home": "Ev",
@@ -1035,7 +1032,7 @@
         "leadDots": "MCP, dot'unuzun ChatGPT'de eklediğiniz bir eklenti üzerinden bu çalışma alanına erişmesini sağlar, böylece ajanları burada kendisi oluşturur.",
         "howTo": "Uygulama uygulama nasıl bağlanır",
         "paste": "Bu isteği uygulamaya yapıştırın:",
-        "prompt": "Az önce bağladığın agentes.chat MCP sunucusunu ({{url}}) kullanarak sahip olduklarını agentes.chat'e taşı. Önce orada zaten ne olduğunu görmek ve hiçbir şeyi çoğaltmamak için import_summary'yi çağır. Sonra sahip olduğun her ajan, talimat, beceri ve rutin için create_agent, create_skill ve create_routine ile karşılığını oluştur ve her ajanın hatırlaması gerekenleri add_memory ile kaydet.",
+        "prompt": "Az önce bağladığın agentes.chat MCP sunucusunu ({{url}}) kullanarak sahip olduklarını agentes.chat'e taşı. Önce orada zaten ne olduğunu görmek ve hiçbir şeyi çoğaltmamak için import_summary'yi çağır. Sonra sahip olduğun her ajan, talimat, beceri ve rutin için create_agent, create_skill ve create_routine ile karşılığını oluştur ve her ajanın hatırlaması gerekenleri add_memory ile kaydet. Her ajanı kimlerin kullanabildiğini create_agent'ın audience alanıyla koru: bugün tüm ekibim ajanı kullanabiliyorsa everyone, yalnızca bazı kişiler kullanabiliyorsa people (her birini tam e-posta adresiyle list_people üzerinden bul), yalnızca ben kullanabiliyorsam ya da bunu bilemiyorsan owner. Asla tahmin etme. İki ajanın adı aynıysa her birinin adına departmanını ekle, çünkü create_agent her addan yalnızca bir ajan oluşturur. Sonunda, hangi ajanların zaten orada olduğunu ve bir ajanı kullanabilen ama henüz çalışma alanında olmayan kişileri bana söyle.",
         "promptLabel": "Yapay zeka uygulamanız için istek",
         "copy": "İsteği kopyala",
         "copied": "Şimdi yapay zeka uygulamanıza yapıştırın.",
@@ -1243,7 +1240,8 @@
         "channel_not_picked": "Kanalı gelmiyor.",
         "invalid": "Eksik ya da burada kullanamayacağımız bir biçimde geldi.",
         "failed": "Şu an oluşturulamadı. Tekrar deneyin.",
-        "too_many_routines": "Duraklatılmış olarak gelir: ajanı etkin rutin sınırında."
+        "too_many_routines": "Duraklatılmış olarak gelir: ajanı etkin rutin sınırında.",
+        "wider_here": "Dosya, bu ajanı şu anda kullanan bazı kişileri içermiyor."
       },
       "whyExists": {
         "skill": "Burada bu adda bir beceri zaten var. Olduğu gibi kalır.",
@@ -1419,6 +1417,17 @@
       "systemFilesHelp": "Bağımlılıklar, önbellekler ve node_modules ile .git gibi klasörler. Yalnızca ajanlara ait olanı okuruz.",
       "never": "Anahtarlar, şifreler ve sohbet geçmişi asla gelmez.",
       "private": "Yeni ajanlar, siz her birini kendi sayfasından paylaşana kadar yalnızca size yanıt verir.",
+      "access": {
+        "keep": "Her ajanı kimlerin kullanabildiğini koru",
+        "onlyYou": "Yalnızca sen",
+        "wider": "Ajanı işaretlersen bu kişiler de dosyanın getirdiklerini alır.",
+        "everyone": "Buradaki herkes",
+        "people_one": "Sen ve {{count}} kişi",
+        "people_other": "Sen ve {{count}} kişi",
+        "notHere": "Henüz burada değil: {{names}}",
+        "left": "Gelmeyenler: {{names}}",
+        "asOwner": "sorumlu olarak {{name}}"
+      },
       "go_one": "{{count}} öğeyi içe aktar",
       "go_other": "{{count}} öğeyi içe aktar",
       "nothingNew": "Bunların hepsi zaten burada.",
@@ -1944,6 +1953,7 @@
     "markUnread": "Okunmadı olarak işaretle",
     "muteChannel": "Kanalı sessize al",
     "unmuteChannel": "Kanalın sesini aç",
+    "mutedNote": "Sessize alındı. Sizi bekleyenler yine bildirim gönderir",
     "mention": "Bahset",
     "copyHandle": "@{{handle}} kopyala",
     "handleCopied": "@ kopyalandı.",
@@ -2146,6 +2156,7 @@
     "cantDecide": "Bunu şu an siz karar vermiyorsunuz",
     "budget": "Ajan başına ek bütçe",
     "budgetHelp": "Bunun üstünde istek size gelir.",
+    "budgetMax": "En fazla {{amount}}.",
     "perMonth": "/ay",
     "guidanceLabel": "{{name}} sizin yerinize nasıl karar verir",
     "guidanceHelp": "{{name}} karar vermeden önce bunu okur. İsteğe bağlı.",
@@ -2169,13 +2180,41 @@
     }
   },
   "noticePrefs": {
-    "whereTitle": "Nereye gelir",
-    "whatTitle": "Neler bildirim gönderir",
+    "whereTitle": "Cihazlar",
+    "mutedNote": "Sessize aldığınız kanallar ve ileti dizileri bildirim göndermez. Sizi bekleyenler gönderir.",
     "browser": "Bu tarayıcı",
     "phoneOn": "Telefon uygulamasında, telefon kilitliyken bile",
     "macHelp": "Uygulama açıkken, arka planda bile",
     "failed": "Kaydedilemedi. Tekrar deneyin.",
     "loadFailed": "Seçimleriniz şu an yüklenemedi.",
+    "level": {
+      "title": "Bildirim düzeyi",
+      "help": "Sizi bekleyenler her seçenekte bildirilir",
+      "custom": "Aşağıdaki seçeneklerde özelleştirildi",
+      "people": "Kişiler",
+      "agents": "Kişiler ve ajanlar",
+      "all": "Her şey",
+      "chosen": "Seçilenler",
+      "text": {
+        "people": "Kişilerden gelen bahsetmeler ve doğrudan mesajlar",
+        "agents": "Ajanlardan gelen yanıtlar, bahsetmeler ve mesajlar da",
+        "all": "İleti dizileri, görevler ve tepkiler de",
+        "chosen": "Seçtiğiniz kişiler, roller ve ajanlar"
+      }
+    },
+    "from": {
+      "title": "Bildirim alınacaklar",
+      "allPeople": "Tüm kişiler",
+      "allAgents": "Tüm ajanlar",
+      "combine": "Kişileri, rolleri ve ajanları birlikte seçin",
+      "search": "Kişi, rol ve ajan ara",
+      "nobody": "Hiç kimse"
+    },
+    "group": {
+      "people": "Kişiler",
+      "agents": "Ajanlar",
+      "work": "İş"
+    },
     "category": {
       "waiting": {
         "title": "Sizi bekliyor",
@@ -2190,10 +2229,30 @@
         "help": "Bir ajan sorduğunuzu yanıtladığında"
       },
       "mentions": {
+        "title": "Bahsetmeler",
+        "help": "Bir kişi sizden bahsettiğinde"
+      },
+      "directMessages": {
+        "title": "Doğrudan mesajlar",
+        "help": "Bir kişi size mesaj gönderdiğinde veya cevapsız arama olduğunda"
+      },
+      "agentMentions": {
+        "title": "Ajanların bahsetmeleri",
+        "help": "Bir ajan sizden bahsettiğinde"
+      },
+      "agentMessages": {
+        "title": "Ajanların doğrudan mesajları",
+        "help": "Bir ajan size ilk yazdığında, hatırlatıcılar dahil"
+      },
+      "routineReports": {
+        "title": "Rutin sonuçları",
+        "help": "Bir rutinin sonucu, doğrudan mesajla veya sizden bahsederek"
+      },
+      "mentionsWhole": {
         "title": "Bahsetmeler ve doğrudan mesajlar",
         "help": "Biri sizi çağırdığında veya size mesaj gönderdiğinde"
       },
-      "agentMentions": {
+      "agentMentionsWhole": {
         "title": "Ajanların bahsetmeleri ve mesajları",
         "help": "Bir ajan sizden bahsettiğinde veya size ilk o yazdığında, hatırlatmalar dahil"
       },
@@ -2210,12 +2269,12 @@
         "help": "Size atanan görevler, yorumlar ve bir görev aşama değiştirdiğinde"
       },
       "routines": {
-        "title": "Rutinler ve misyonlar",
-        "help": "Durduklarında, başarısız olduklarında veya bilgisayarlarını beklediklerinde ve widget uyarıları"
+        "title": "Duran veya başarısız olan rutinler",
+        "help": "Bilgisayarlarını beklediklerinde ve widget uyarılarında da"
       },
       "computers": {
         "title": "Bilgisayarlar",
-        "help": "Bir bilgisayar katıldı ya da hazır"
+        "help": "Bir bilgisayar katıldı ya da hazır, ya da bir departman bütçesine yaklaştı"
       },
       "reactions": {
         "title": "Tepkiler",
@@ -2377,6 +2436,10 @@
     "themeSystem": "Sistem",
     "themeLight": "Açık",
     "themeDark": "Koyu",
+    "darkTone": "Koyu tema rengi",
+    "darkToneGraphite": "Grafit",
+    "darkToneDarkGraphite": "Koyu grafit",
+    "darkToneBlack": "Siyah",
     "language": "Dil",
     "languageAuto": "Otomatik ({{language}})",
     "sounds": "Sesler",
@@ -2878,6 +2941,9 @@
       "setLead": "Sorumlu seç",
       "setBackup": "Yedek seç",
       "setSupervisor": "Yönetici seç",
+      "setBudget": "Aylık bütçe belirle",
+      "budgetOf": "{{name}} aylık bütçesi",
+      "budgetHelp": "Şu anda bu departmanda olan ajanları sayar, %80'de ve %100'de uyarır, kimseyi durdurmaz.",
       "unsupervised_one": "Yöneticisi olmayan {{count}} ajan",
       "unsupervised_other": "Yöneticisi olmayan {{count}} ajan",
       "apply": "Uygula",
@@ -3182,6 +3248,7 @@
     "handled_other": "{{names}} yanıtladı",
     "passed_one": "Kimse yanıtlamadı",
     "passed_other": "Kimse yanıtlamadı",
+    "untaken": "Hiçbir ajan bu isteği üstlenmedi",
     "failed_one": "{{names}} yanıtlayamadı",
     "failed_other": "{{names}} yanıtlayamadı",
     "asking_one": "{{names}} bir yanıt bekliyor",
@@ -3561,7 +3628,7 @@
       "set_approvals_level_every": "Tüm ajanların onaylarını <b>{{level}}</b> yap, kendi seçimleri de dahil",
       "set_agent_approvals_level": "<b>{{agent}}</b> onaylarını <b>{{level}}</b> yap",
       "set_agent_approvals_level_workspace": "<b>{{agent}}</b> workspace onaylarına uysun",
-      "approve_always": "<b>{{agent}}</b> için <b>{{actions}}</b> her zaman onayla",
+      "approve_always": "<b>{{agent}}</b>, <b>{{actions}}</b> işlemini sormadan yapsın",
       "approve_always_off": "<b>{{agent}}</b> için <b>{{actions}}</b> öncesinde yeniden onay iste",
       "invite_people": "Çalışma alanına davet et: <b>{{emails}}</b>.",
       "invite_roles_one": "{{roles}} rolüyle.",
@@ -3813,7 +3880,7 @@
     "applyAll_one": "Öneriyi uygula",
     "applyAll_other": "{{count}} öneriyi uygula",
     "notNow": "Şimdi değil",
-    "dismissed": "Şimdilik bir şey değişmiyor. Hafta hakkında her şeyi burada sorabilirsin.",
+    "dismissed": "Şimdilik bir şey değişmiyor.",
     "change": "Değiştir",
     "every": {
       "sun": "Her pazar {{time}}",
@@ -3887,6 +3954,7 @@
     },
     "locked": "{{name}} için yapay zekayı kim bağlar: API anahtarıyla bir yönetici ya da kendi planıyla {{owner}}.",
     "lockedAdmins": "Yapay zekayı yalnızca bir yönetici bağlayabilir.",
+    "useAnother": "Başka bir yapay zeka kullan",
     "useOwn": "{{computer}} üzerinde {{plan}} kullan",
     "lockedRole": "{{name}} için yapay zekayı kim bağlar: bir yönetici ya da {{role}} rolüne sahip olanlar.",
     "lockedOwner": "Ajana planı yalnızca sahibi bağlar.",
@@ -4037,6 +4105,7 @@
     },
     "billing": "Plan, çalışma alanının bilgisayarında oturum açar ve bilgisayar etkin bir agentes.chat planıyla gelir.",
     "billingWeb": "Web'de, agentes.chat'te bir plan seç.",
+    "billingEmail": "Planın ayrıntıları e-postayla gelir.",
     "offSystem": "Henüz {{system}} üzerinde çalışmıyor",
     "offSystemSome_one": "{{names}} henüz {{system}} üzerinde çalışmıyor",
     "offSystemSome_other": "{{names}} henüz {{system}} üzerinde çalışmıyor",
@@ -4137,8 +4206,13 @@
     },
     "chatgptCode": {
       "title": "ChatGPT'de kodla girişe izin verin",
-      "text": "Ayarlar › Güvenlik bölümünde Codex için cihaz koduyla girişi açın. Business veya Enterprise planında bunu bir yönetici yapar.",
-      "open": "ChatGPT ayarlarını aç"
+      "text": "Business veya Enterprise planında bunu bir yönetici açar.",
+      "switch": "Codex için cihaz koduyla giriş",
+      "where": "Ayarlar › Güvenlik",
+      "open": "ChatGPT ayarlarını aç",
+      "on": "Zaten açık",
+      "slow": "Bu giriş hâlâ geçerli. ChatGPT tamamlamanıza izin vermezse kodla girişin açık olduğunu kontrol edin.",
+      "how": "Nasıl açılacağını gör"
     },
     "zaiTeam": "Ekip planındaysanız Team Plan sayfanızdaki anahtarı kullanın.",
     "who": {
@@ -4255,6 +4329,7 @@
     "copied": "Adres kopyalandı",
     "settings": "E-posta ayarları",
     "search": "E-posta ara",
+    "refresh": "Yenile",
     "show": "Göster",
     "folder": {
       "inbox": "Gelen",
@@ -4298,6 +4373,10 @@
       "title": "{{name}} adresi hazırlanıyor",
       "text": "Birçok ajan aynı anda adres aldığında bu biraz sürebilir."
     },
+    "held": {
+      "title": "{{name}}, plan başlayınca bir adres alır",
+      "text": "Plan başlayınca bir adres alır"
+    },
     "failed": {
       "title": "{{name}} adresi henüz hazır değil",
       "text": "Denemeye devam ediyoruz. Şimdi siz de deneyebilirsiniz."
@@ -4324,6 +4403,7 @@
     "state": {
       "off": "Kapalı",
       "creating": "Hazırlanıyor",
+      "held": "Plan başlayınca",
       "failed": "Henüz hazır değil"
     },
     "reason": {
@@ -4358,6 +4438,7 @@
       "person": "Buradan biri bu gönderenin e-postalarını spama taşıdı, bu yüzden {{name}} okumuyor.",
       "show": "Metni göster",
       "not": "Spam değil, {{name}} okusun",
+      "notSpam": "Spam değil",
       "textLabel": "E-postada yazanlar",
       "noText": "Metin içermiyor.",
       "moved": "Gelenlere taşındı, {{name}} artık okuyabilir",
@@ -4430,6 +4511,41 @@
       },
       "strangers": "Yabancılara verilen yanıtlarda {{name}} yönergeleri ve {{org}} açıklaması kullanılabilir. {{name}} okuyabildiği wiki'ye, görevlere, paylaşılan dosyalara, ekip hafızasına ve herkese açık kanallara da bakabilir. O zaman yanıt gönderilmeden önce bir kişi onu onaylar.",
       "done": "Bitti"
+    },
+    "signature": {
+      "ai": "{{workspace}} yapay zeka ajanı",
+      "title": "İmza",
+      "of": "{{name}} imzası",
+      "everyones": "Tüm ajanların imzası",
+      "made": "{{name}} için",
+      "madeOne": "Ajan için",
+      "madeEach": "Her ajan için",
+      "picture": "Sizin resminiz",
+      "text": "Yalnızca metin",
+      "workspaces": "Çalışma alanınınki",
+      "locked": "Çalışma alanı tüm ajanlar için tek imza kullanıyor",
+      "sample": "Perşembe 10.00 bize uyar. Sandalyeler bir gün önce geliyor.",
+      "sky": {
+        "color": "Ajanın rengi",
+        "light": "Açık",
+        "day": "Gündüz",
+        "night": "Gece"
+      },
+      "line": "Kendi satırınız",
+      "example": "Siparişler ve teslimatlar",
+      "words": "Metniniz",
+      "twoLines": "En fazla iki satır olabilir.",
+      "choose": "Resim seçin",
+      "change": "Resmi değiştir",
+      "remove": "Kaldır",
+      "size": "800 x 200 piksel gibi geniş bir resim en iyisidir.",
+      "drag": "Görünen kısmı seçmek için sürükleyin",
+      "use": "Bu resmi kullan",
+      "follow": "Çalışma alanınınkini kullan",
+      "follows": "{{name}} artık çalışma alanının imzasını kullanıyor",
+      "everyone": "Tüm ajanların imzası",
+      "madeForIt": "Her ajan için yapılmış bir resim",
+      "ownAllowed": "Bir ajanın kendi imzası olabilir"
     },
     "addressStays": "{{name}} e-posta adresi {{address}} olarak kalır.",
     "workspace": {
@@ -4659,7 +4775,6 @@
       "save": "Kaydet",
       "for": "{{where}} için",
       "everyComputer": "workspace'in tüm bilgisayarları",
-      "saved": "{{proxy}}, {{where}} için kaydedildi",
       "adminOnly": "Bir admin kaydeder"
     },
     "connect_ai": {
@@ -4776,7 +4891,9 @@
     "sentTeam": "İstek {{name}} ile ilgilenenlere gönderildi. İzin verilirse {{name}} burada yanıtlar.",
     "denied": "{{name}} bu mesaja yanıt vermeyecek.",
     "composer": "{{name}} henüz size yanıt vermiyor. Gönderdikten sonra konuşmak için isteyebilirsiniz.",
-    "nobodyHere": "Buradaki hiçbir ajan henüz size yanıt vermiyor. Nedenini görmek için birinden bahsedin.",
+    "nobodyOwner_one": "{{agents}} şimdilik yalnızca {{owner}} kişisine yanıt veriyor.",
+    "nobodyOwner_other": "{{agents}} şimdilik yalnızca {{owner}} kişisine yanıt veriyor.",
+    "nobodySome": "Buradaki ajanlar şimdilik yalnızca bazı kişilere yanıt veriyor.",
     "requestTitle": "{{person}}, {{name}} ile konuşmak istiyor",
     "requestSub": "Henüz “Kimler konuşabilir” listesinde değil.",
     "once": "Bu sefer yanıtla",
@@ -5980,8 +6097,8 @@
   "question": {
     "answer": "Yanıtla",
     "placeholder": "Yanıtınız",
-    "answered": "{{name}} yanıtladı: <b>{{answer}}</b>",
-    "answeredByYou": "Siz yanıtladınız: <b>{{answer}}</b>",
+    "answered": "{{name}} yanıtladı",
+    "answeredByYou": "Siz yanıtladınız",
     "chip": "Yanıt bekliyor",
     "group": "{{agent}} sorusu",
     "alreadyAnswered": "Bu soru zaten yanıtlandı ya da kapatıldı.",
@@ -6305,6 +6422,9 @@
       "run_code": "Bir komut çalıştırmak",
       "certificate": "{{name}} sertifikasını kullanmak",
       "clone_coding_project": "Projeyi klonla ve ekle",
+      "start_coding_task": "“{{name}}” oturumunu başlat",
+      "send_coding_message": "“{{name}}” oturumuna talimat gönder",
+      "stop_coding_task": "“{{name}}” oturumunu durdur",
       "upload_file": "{{path}} dosyasını Drive'a gönder",
       "run_skill_script": "{{skill}} becerisini kullanmak",
       "post_message": "#{{channel}} kanalında paylaş",
@@ -6319,6 +6439,7 @@
       "restore_files_one": "{{count}} dosyayı Drive çöp kutusundan geri yükle",
       "restore_files_other": "{{count}} dosyayı Drive çöp kutusundan geri yükle",
       "request_branch_push": "{{repo}} içinde {{branch}} dalına gönder (24 sa, zorla gönderme yok)",
+      "send_file_to_url": "“{{name}}” dosyasını {{host}} adresine gönder",
       "action": {
         "merge": "Birleştirme",
         "deploy": "Dağıtım",
@@ -6434,10 +6555,39 @@
     "calm": {
       "title": "Her şey yolunda"
     },
-    "firstRun": "İlk adımlar · {{total}} adımdan {{done}}"
+    "firstRun": "İlk adımlar · {{total}} adımdan {{done}}",
+    "customize": {
+      "open": "Özelleştir",
+      "title": "Ana sayfayı özelleştir",
+      "show": "Ana sayfada göster",
+      "widgets": "Widget'lar",
+      "later": "Bir şey olduğunda görünür",
+      "hide": "Ana sayfada gizle",
+      "hidden": "“{{name}}” artık ana sayfada değil",
+      "organize": "Widget'ları düzenle"
+    }
+  },
+  "homeTeam": {
+    "nameWorking": "{{name}} çalışıyor",
+    "working_one": "{{count}} ajan çalışıyor",
+    "working_other": "{{count}} ajan çalışıyor",
+    "nameWaits": "{{name}} sizi bekliyor",
+    "waits_one": "{{count}} ajan sizi bekliyor",
+    "waits_other": "{{count}} ajan sizi bekliyor",
+    "namePaused": "{{name}} duraklatıldı",
+    "paused_one": "{{count}} ajan duraklatıldı",
+    "paused_other": "{{count}} ajan duraklatıldı",
+    "resumes": "{{time}} itibarıyla devam eder",
+    "quiet": "Her şey sakin",
+    "team": "Ekibiniz",
+    "finished": "{{name}} bitirdi · {{time}}",
+    "finishedYesterday": "{{name}} dün bitirdi · {{time}}",
+    "see": "Nasıl olduklarını görmek için dokunun",
+    "create": "İlk ajanınızı oluşturun"
   },
   "notifications": {
     "title": "Gelen kutusu",
+    "departmentBudget": "{{name}} bu ayın bütçesinin %{{percent}} kadarını kullandı.",
     "planLent": {
       "takeBack": "Geri al",
       "takeBackAll": "Tüm ajanlardan geri al",
@@ -6568,7 +6718,6 @@
     "newSignIn": {
       "line": "Hesabınızda yeni oturum açıldı: {{device}}",
       "lineBare": "Hesabınızda başka bir cihazdan oturum açıldı",
-      "app": "agentes uygulaması",
       "github": "@{{login}} GitHub hesabı hesabınıza bağlandı. Siz değil miydiniz? Hesabınızdan bağlantıyı kaldırın."
     },
     "what": {
@@ -6608,10 +6757,10 @@
       "browserProfileRequest": "<b>{{name}}</b>, <b>{{agent}}</b> için bir tarayıcı profili daha istiyor",
       "desktopTaken": "<b>{{name}}</b>, <b>{{agent}}</b> ajanının bilgisayar ekranını devraldı",
       "planLent": "<b>{{name}}</b>, {{plan}} planını <b>{{agent}}</b> ajanına bağladı",
-      "planNearWeekly": "<b>{{plan}}</b> haftalık limitinin %{{percent}} kadarını kullandı",
-      "planNearMonthly": "<b>{{plan}}</b> aylık limitinin %{{percent}} kadarını kullandı",
       "planServes": "{{plan}} artık tüm workspace'e hizmet ediyor",
       "planModelDropped": "{{model}}, {{plan}} listesinden çıktı. Başka bir model seçene kadar <b>{{name}}</b> {{runs}} kullanıyor.",
+      "planNearWeekly": "<b>{{plan}}</b> haftalık limitinin %{{percent}} kadarını kullandı",
+      "planNearMonthly": "<b>{{plan}}</b> aylık limitinin %{{percent}} kadarını kullandı",
       "audienceNarrowed": "Artık <b>{{name}}</b> ile yalnızca sen konuşabilirsin: başka birinin planı ayrıldı ve senin planın yalnızca sana yanıt veriyor.",
       "routineWaitingPlan": "<b>{{name}}</b> bir rutini çalıştırmak için planının sıfırlanmasını bekliyor",
       "routineWaitingPlanAt_one": "{{count}} rutin, {{plan}} planının {{when}} geri gelmesini bekliyor",
@@ -6650,12 +6799,18 @@
       "approvalCoverEnded": "<b>{{name}}</b> sizin yerinize onaylayan kişiyi kaldırdı",
       "rightHandDecided": "<b>{{name}}</b> adlı yardımcının bugün sizin yerinize onayladığı istekler: {{count}}",
       "rightHandPaused": "<b>{{name}}</b> artık sizin yerinize onaylamıyor: bu hafta 3 kararını geri aldınız",
-      "adminAskChannel": "<b>{{name}}</b>, <b>{{agent}}</b> ajanını #{{label}} kanalına eklemenizi istiyor",
+      "adminAskChannel_one": "<b>{{names}}</b>, <b>{{agent}}</b> ajanını #{{label}} kanalına eklemenizi istiyor",
+      "adminAskChannel_other": "<b>{{names}}</b>, <b>{{agent}}</b> ajanını #{{label}} kanalına eklemenizi istiyor",
       "talkRequest": "<b>{{name}}</b>, <b>{{agent}}</b> ile konuşmak istiyor",
       "adminAskCreate": "<b>{{name}}</b>, ajan oluşturabilmek istiyor",
-      "adminAskWebhook": "<b>{{name}}</b>, rutinler için {{service}} webhook'unu kurmanızı istiyor",
-      "adminAskVoice": "<b>{{name}}</b>, sesli mesajları açmanızı istiyor",
-      "adminAskConnector": "<b>{{name}}</b>, {{service}} bağlamanı istiyor",
+      "adminAskWebhook_one": "<b>{{names}}</b>, rutinler için {{service}} webhook'unu kurmanızı istiyor",
+      "adminAskWebhook_other": "<b>{{names}}</b>, rutinler için {{service}} webhook'unu kurmanızı istiyor",
+      "adminAskVoice_one": "<b>{{names}}</b>, sesli mesajları açmanızı istiyor",
+      "adminAskVoice_other": "<b>{{names}}</b>, sesli mesajları açmanızı istiyor",
+      "adminAskConnector_one": "<b>{{names}}</b>, {{service}} bağlamanı istiyor",
+      "adminAskConnector_other": "<b>{{names}}</b>, {{service}} bağlamanı istiyor",
+      "adminAskAi_one": "<b>{{names}}</b>, şu an yanıt veremeyen <b>{{agent}}</b> için bir yapay zeka istiyor",
+      "adminAskAi_other": "<b>{{names}}</b>, şu an yanıt veremeyen <b>{{agent}}</b> için bir yapay zeka istiyor",
       "invitationAccepted": "<b>{{name}}</b> davetinizi kabul etti ve {{org}} çalışma alanına katıldı",
       "invitationAcceptedAny": "<b>{{name}}</b> davetinizi kabul etti",
       "reaction_one": "<b>{{names}}</b> mesajınıza tepki verdi",
@@ -6970,6 +7125,7 @@
     "budgetDefaultChoice": "Çalışma alanı varsayılanı ({{amount}})",
     "budgetOther": "Başka tutar",
     "budgetInvalid": "Sıfırdan büyük bir değer girin.",
+    "amountEither": "{{a}} veya {{b}}? İkisinden birini yazın.",
     "notFound": "Bu ajan yok ya da arşivlendi.",
     "notFoundTeam": "Ekibi gör"
   },
@@ -7173,8 +7329,8 @@
           "waits": "Sınıra gelince hesabın sıfırlanmasını bekler.",
           "now": "Bu arada {{account}} ile devam eder.",
           "waitsNow": "Hesabın sıfırlanmasını bekler.",
-          "ownFirst": "Önce bu bilgisayarın hesabını kullan",
-          "otherMaker": "{{account}} ({{maker}})"
+          "otherMaker": "{{account}} ({{maker}})",
+          "ownFirst": "Önce bu bilgisayarın hesabını kullan"
         },
         "pinned": "Yalnızca bu hesap",
         "pinnedHint": "Sınıra gelince bir sonraki hesaba geçmek yerine bu hesabın sıfırlanmasını bekler.",
@@ -7596,11 +7752,13 @@
       "connectorsPersonal": "Uygulamalarınız",
       "builtin": "Yerleşik araçlar",
       "always": {
-        "title": "Her zaman onaylı",
+        "title": "Sormadan yapar",
         "help": "Hangi değerlerle olursa olsun sormadan çalışır.",
         "by": "{{name}} onayladı · {{when}}",
         "byNobody": "Onaylandı · {{when}}",
         "remove": "Yeniden sor: {{what}}",
+        "kept": "\"{{level}}\" seçiliyken sormadan çalışır",
+        "added": "{{name}} bunu bir daha sormayacak.",
         "removed": "{{name}} bunu yeniden soracak."
       }
     },
@@ -9550,6 +9708,10 @@
       "label": "Reklamları okuma",
       "description": "Reklam hesaplarını, kampanyaları, reklam setlerini ve reklamları listeler, sonuçlarını okur."
     },
+    "meta_ads_pages_read": {
+      "label": "Sayfaları oku",
+      "description": "Girişte paylaşılan Facebook Sayfalarını listeleme ve yayınladıklarını okuma."
+    },
     "meta_ads_ads_write": {
       "label": "Reklamları yönetme",
       "description": "Kampanya, reklam seti ve reklam oluşturur (her zaman duraklatılmış), düzenler ve duraklatır. Etkinleştirme, bütçe değiştirme, arşivleme ve silme, ajan hiç sormayacak şekilde ayarlı değilse onay ister."
@@ -9762,13 +9924,13 @@
     },
     "work": {
       "label": "{{name}} çalışması",
-      "downstream": "Devredilen işler",
       "runningTitle": "{{name}} bunun üzerinde çalışıyor",
       "waitingTitle": "{{name}} sizi bekliyor",
       "finishedTitle": "{{name}} bitirdi",
       "finishedMeta": "{{when}} · devreden: {{name}}",
       "answer": "Yanıtla",
       "stalledTitle": "{{name}} durdu: {{when}}",
+      "downstream": "Devredilen işler",
       "stalledText": "Görev hâlâ {{name}} üzerinde ama süren bir çalıştırma yok.",
       "started": "başladı: {{when}}",
       "starting": "Başlıyor…",
@@ -10143,6 +10305,12 @@
       "widget": "Bir pano widget'ı",
       "widgetNamed": "“{{title}}” widget'ı"
     },
+    "toldThere": {
+      "and": "Ayrıca {{surface}} üzerinden",
+      "where": "{{where}} ve {{surface}} üzerinden",
+      "stop": "{{surface}} gönderimini durdur",
+      "stopped": "Bu artık {{surface}} üzerinden gönderilmiyor."
+    },
     "active": "Etkin",
     "activeLabel": "Etkin: {{name}}",
     "next": "Sonraki: {{when}}",
@@ -10193,22 +10361,8 @@
     "pausedToast": "Rutin duraklatıldı. Siz yeniden açana kadar çalışmaz.",
     "resumedToast": "Rutin sürdürüldü.",
     "horizon": {
-      "title": "Sonraki {{count}} saat",
-      "lanes_one": "Zamanlanmış {{count}} rutin",
-      "lanes_other": "Zamanlanmış {{count}} rutin",
-      "later_one": "Sonrasında {{count}}",
-      "later_other": "Sonrasında {{count}}",
-      "now": "şimdi",
-      "lane": "{{name}}: sonraki {{when}}",
-      "laneNone": "{{name}}: sonraki saatlerde bir şey yok",
       "agentRoutines_one": "{{count}} rutin",
-      "agentRoutines_other": "{{count}} rutin",
-      "andMore": "{{name}} ve {{count}} tane daha",
-      "restLater_one": "{{count}} ajan daha sonra çalışacak",
-      "restLater_other": "{{count}} ajan daha sonra çalışacak",
-      "restIdle_one": "{{count}} ajanın sonraki {{hours}} saatte işi yok",
-      "restIdle_other": "{{count}} ajanın sonraki {{hours}} saatte işi yok",
-      "showAll": "Tümünü göster"
+      "agentRoutines_other": "{{count}} rutin"
     },
     "panel": {
       "label": "Ayrıntılar: {{name}}",
@@ -11438,7 +11592,6 @@
     "filterChannel": "Kanal",
     "filterAgent": "Ajan",
     "needsYou": "Sizi bekliyor",
-    "mine": "Benimkiler",
     "loadMore": "Daha fazla yükle",
     "dm": "Doğrudan mesaj",
     "dms": "Doğrudan mesajlar",
@@ -11486,7 +11639,7 @@
       "follow": "İleti dizisini takip et",
       "unfollow": "İleti dizisini takip etmeyi bırak",
       "followed": "Artık bu ileti dizisini takip ediyorsunuz",
-      "unfollowed": "Artık bu ileti dizisini takip etmiyorsunuz"
+      "unfollowed": "Artık bu ileti dizisini takip etmiyorsunuz ve bildirim almayacaksınız"
     },
     "notes": {
       "archivedTitle": "Salt okunur.",
@@ -11497,6 +11650,7 @@
       "missionsTitle": "Henüz misyon yok",
       "missions": "Misyon, bir planı, kararları ve bir ajanın bilgisayarındaki çalışmasını içeren bir ileti dizisidir.",
       "allTitle": "Henüz ileti dizisi yok",
+      "allText": "Bir ileti dizisini takip et ya da birinde senden bahsedilsin, burada görünür.",
       "workingTitle": "Şu anda çalışan ajan yok",
       "closedTitle": "Burada kapalı bir şey yok",
       "archivedTitle": "Arşivlenmiş ileti dizisi yok",
@@ -11971,9 +12125,7 @@
     "agents": {
       "title": "Bu beceriye sahip ajanlar",
       "none": "Henüz ajan yok.",
-      "choose": "Ajanları seç",
-      "dialogTitle": "{{name}} olan ajanlar",
-      "dialogText": "Açık olan her ajan, bir görev gerektirdiğinde onu kullanır."
+      "choose": "Ajanları seç"
     },
     "updated": "{{when}} güncellendi",
     "source": {
@@ -11983,7 +12135,6 @@
       "manual": "Burada oluşturuldu"
     },
     "defaultChip": "Yeni ajanlarda açık",
-    "defaultForNew": "Yeni ajanlar için aç",
     "editLinkNote": "Bu beceri bir bağlantıdan geldi: “Bağlantıdan güncelle”, burada değiştirdiklerinizin yerini alır.",
     "tab": {
       "github": "GitHub bağlantısı",
@@ -12051,7 +12202,6 @@
     "reinstall": "Ajanların bu dosyayı kullanabilmesi için beceriyi yeniden yükleyin.",
     "edit": "Düzenle",
     "save": "Kaydet",
-    "saved": "{{name}} kaydedildi.",
     "refresh": "Bağlantıdan güncelle",
     "refreshed": "{{name}} bağlantısından güncellendi.",
     "upToDate": "{{name}} zaten bağlantısındakiyle aynı.",
@@ -12066,7 +12216,6 @@
     "undone": "{{name}} {{version}} sürümüne döndü.",
     "agentsImprove": "Ajanlar becerileri kendileri geliştirir",
     "agentsImproveHelp": "Bir ajan bir becerinin yanlış olduğunu ya da bir adımının eksik olduğunu görünce hemen düzeltir: geri alabileceğiniz yeni bir sürüm olur ve beceriyi oluşturan kişiye haber verilir.",
-    "agentsImproveThis": "Ajanlar bu beceriyi kendileri geliştirir",
     "personal": {
       "note": "Bu becerileri yalnızca sen görürsün. Ajanların onları sen istediğinde kullanır.",
       "emptyTitle": "Kendi becerilerini sakla",
@@ -12085,7 +12234,6 @@
       "title": "Ajanların değişiklikleri",
       "empty": "Henüz hiçbir ajan bu beceriyi değiştirmedi.",
       "show": "Değişikliği göster",
-      "hide": "Değişikliği gizle",
       "undone": "geri alındı"
     },
     "diff": {
@@ -12097,11 +12245,14 @@
       "files": "Çalışan dosyalar",
       "newFile": "yeni",
       "changedFile": "değişti",
-      "large": "Burada gösterilemeyecek kadar büyük. Bağlantıda bak.",
+      "goneFile": "silindi",
+      "tooLarge": "Burada gösterilemeyecek kadar büyük.",
+      "fromLink": "Bağlantısı",
       "unavailable": "Neyin değiştiğini görmek için Bağlantıdan güncelle'yi kullan."
     },
     "pending": {
       "title": "Bağlantısından gelen güncelleme çalışan dosyaları değiştiriyor: {{files}}",
+      "titleText": "Bu becerinin bağlantısında yeni bir sürüm var",
       "lead": "Yalnızca bu dosyalara güveniyorsanız uygulayın. Ajanlar bunları kendi bilgisayarlarında çalıştırır.",
       "edited": "Bağlantıda yeni bir sürüm var ve ajanlar da bu beceriyi değiştirdi",
       "editedLead": "Hangi sürümün kalacağını seç. Sonra geri alabilirsin.",
@@ -12135,7 +12286,121 @@
       "waiting": "{{name}} güncellemesi betiklerini değiştiriyor",
       "waitingEdited": "{{name}} hem bağlantıda hem ajanlarca değişti: hangi sürümün kalacağını seç",
       "failed": "{{name}} bağlantısından güncellenemedi",
-      "edited": "Ajanlar {{name}} becerisini geliştirdi"
+      "edited": "Ajanlar {{name}} becerisini geliştirdi",
+      "change": "{{name}} için bir değişiklik kararınızı bekliyor",
+      "live": "{{name}} değişti ve şimdiden kullanılıyor",
+      "approved": "{{name}} için yaptığınız değişiklik onaylandı",
+      "refused": "{{name}} için yaptığınız değişiklik reddedildi",
+      "given": "Artık {{name}} becerisinden siz sorumlusunuz",
+      "returned": "{{name}} için değişikliğiniz geri döndü",
+      "taken": "{{name}} becerisinden artık başka biri sorumlu",
+      "access": "{{name}} becerisini düzenleyebilenler değişti"
+    },
+    "change": {
+      "title": "{{name}} bu beceriyi değiştirmek istiyor",
+      "titleBack": "{{name}}, {{version}}. sürüme dönmek istiyor",
+      "mine": {
+        "checking": "Değişikliğiniz denetleniyor",
+        "returned": "Değişikliğiniz geri döndü",
+        "waiting": "Değişikliğiniz {{name}} onayını bekliyor",
+        "waitingAny": "Değişikliğiniz onay bekliyor"
+      },
+      "more": "Bunlar da bekliyor",
+      "marked": "Neler değişiyor",
+      "marksAdded": "Eklendi",
+      "marksRemoved": "Kaldırıldı",
+      "sendForApproval": "Onaya gönder",
+      "approve": "Onayla",
+      "refuse": "Reddet",
+      "withdraw": "Geri çek",
+      "approved": "{{name}} artık {{version}}. sürümde.",
+      "refused": "Değişiklik reddedildi.",
+      "withdrawn": "Değişikliğinizi geri çektiniz.",
+      "live": "Denetimden geçti. {{name}} artık {{version}}. sürümde.",
+      "savesNow": "Kaydettiğiniz anda {{agents}} için geçerli olur.",
+      "savesNobody": "Henüz hiçbir ajan kullanmıyor.",
+      "savesChecked": "Denetimden geçer geçmez geçerli olur.",
+      "savesWaiting": "Geçerli olmadan önce {{name}} onaylar.",
+      "savesWaitingAny": "Geçerli olmadan önce biri onaylar.",
+      "savesTheirs": "{{name}} tarafından yapılan değişiklikle. Kaydetmek onaylar.",
+      "checking": "Denetleniyor",
+      "checkingText": "İnsanların ajanlardan istedikleriyle deneniyor.",
+      "passed": "Denetimden geçti",
+      "passedText": "Adresler, izinler ve dosyalar aynı kalıyor.",
+      "tested": "{{names}} için gelen isteklerle denendi ve eskisi kadar iyi oldu.",
+      "found": "Denetim bir şey buldu",
+      "failed": "Denetimden geçmedi",
+      "testFailed": "{{name}} bununla daha kötü sonuç verdi",
+      "testOk": "Eskisi kadar iyi.",
+      "tests": "Testleri gör",
+      "testsHide": "Testleri gizle",
+      "finding": {
+        "address": "Yeni hedef: {{value}}.",
+        "script": "Ajanların çalıştırdığı bir dosya: {{value}}.",
+        "outside": "Ajan bu değişiklikten önce çalışma alanı dışından içerik okumuştu.",
+        "unread": "Denetimin okuyamadığı bir dosya: {{value}}.",
+        "permissions": "Ajanların neler yapabileceğinden söz ediyor."
+      },
+      "unchecked": "Hiçbir yapay zekâ denetleyemedi",
+      "uncheckedText": "Onaylamadan önce okuyun.",
+      "outdated": "Beceri aynı yerde değişti",
+      "outdatedText": "Onaylamak için değişikliği düzenleyin.",
+      "ask": "Bir ajanın görüşünü sor",
+      "askAnother": "Başka bir görüş sor",
+      "askOf": "Görüşünü sorun:",
+      "uses": "Bu beceriyi kullanıyor",
+      "opinion": {
+        "reading": "{{name}} okuyor",
+        "ok": "{{name}} onaylardı",
+        "no": "{{name}} onaylamazdı",
+        "left": "{{name}} kararı size bıraktı",
+        "failed": "{{name}} okuyamadı"
+      }
+    },
+    "access": {
+      "title": "Erişim",
+      "dialogTitle": "{{name}} erişimi",
+      "edits": "Düzenleyenler, denetimden sonra hemen değiştirir. Onayla düzenleyenler {{name}} onayını bekler.",
+      "editsYou": "Düzenleyenler, denetimden sonra hemen değiştirir. Onayla düzenleyenler sizin onayınızı bekler.",
+      "editsAny": "Düzenleyenler, denetimden sonra hemen değiştirir. Onayla düzenleyenler ajanları yöneten birinin onayını bekler.",
+      "closed": "Yalnızca listedeki rollere ve kişilere görünür. Bir ajan onu yalnızca bu kişilerden biri istediğinde kullanır.",
+      "level": {
+        "owner": "Sorumlu",
+        "edit": "Düzenler",
+        "suggest": "Onayla düzenler",
+        "use": "Kullanır",
+        "none": "Görmez",
+        "approves": "Onaylar"
+      },
+      "onlyYou": "Yalnızca size görünür",
+      "you": "Siz",
+      "managers": "Ajanları yönetenler",
+      "everyone": "Herkes",
+      "agents": "Bu beceriye sahip ajanlar",
+      "roleDetail_one": "Rol · {{count}} kişi",
+      "roleDetail_other": "Rol · {{count}} kişi",
+      "people": "Kişiler",
+      "roles": "Roller",
+      "add": "Kişi veya rol ekle",
+      "addSearch": "Kişi ve rol ara",
+      "levelOf": "{{name}} neler yapabilir",
+      "approver": "Kim onaylar",
+      "approverHint": "Yeni bir hedef, çalıştırılabilir bir dosya veya bir izin her zaman bir kişinin onayını gerektirir.",
+      "more_one": "Ve {{count}} tane daha",
+      "more_other": "Ve {{count}} tane daha",
+      "saved": "Erişim kaydedildi.",
+      "passed": "{{skill}} becerisinden artık {{name}} sorumlu."
+    },
+    "versions": {
+      "title": "Sürümler",
+      "name": "Sürüm {{version}}",
+      "nameCurrent": "Sürüm {{version}}, kullanımda",
+      "current": "kullanımda",
+      "approvedBy": "{{name}} onayladı",
+      "use": "Bu sürümü kullan",
+      "request": "Bu sürümü iste",
+      "used": "{{name}}, {{version}}. sürümün metnine döndü.",
+      "more": "Daha eskileri gör"
     },
     "remove": "Kaldır",
     "removeTitle": "{{name}} kaldırılsın mı?",
@@ -12161,7 +12426,6 @@
       "learned": "Ajanların öğrendikleri",
       "mine": "Yalnızca benimkiler",
       "colSkill": "Beceri",
-      "colWho": "Kim biliyor",
       "colWeek": "Bu hafta",
       "noneHere": "Burada henüz beceri yok.",
       "inRepo_one": "{{count}} beceri",
@@ -12173,7 +12437,18 @@
       "knows": "Zaten biliyor",
       "teach": "Öğret",
       "taught": "{{name}} artık {{skill}} becerisini biliyor.",
-      "taught_female": "{{name}} artık {{skill}} becerisini biliyor."
+      "taught_female": "{{name}} artık {{skill}} becerisini biliyor.",
+      "waiting": "Sizi bekleyenler",
+      "wants": "<b>{{name}}</b>, <b>{{skill}}</b> becerisini değiştirmek istiyor",
+      "waits_one": "<b>{{skill}}</b> için {{count}} değişiklik bekliyor",
+      "waits_other": "<b>{{skill}}</b> için {{count}} değişiklik bekliyor",
+      "review": "İncele",
+      "colAgents": "Ajanlar",
+      "responsible": "Benimkiler",
+      "few": "yalnızca seçilen kişiler görür",
+      "mine_checking": "değişikliğiniz denetleniyor",
+      "mine_returned": "değişikliğiniz geri döndü",
+      "mine_waiting": "değişikliğiniz onay bekliyor"
     },
     "teach": {
       "ask": "Ekibin neyi yapabilmesi gerekiyor?",
@@ -12207,46 +12482,22 @@
     },
     "one": {
       "how": "Nasıl yapılır",
-      "teachOther": "Başka bir ajana öğret",
-      "editText": "Metni düzenle",
       "rename": "Yeniden adlandır",
       "name": "Ad",
       "nameHelp": "Boş bırakırsanız özgün adına döner: {{name}}.",
       "readMore": "Devamını gör",
       "download": ".zip indir",
-      "who": "Kim biliyor",
       "nobody": "Henüz ajan yok",
-      "week": "Bu hafta",
-      "times_one": "{{count}} kez",
-      "times_other": "{{count}} kez",
-      "notUsed": "Henüz kullanılmadı",
-      "from": "Nereden geldi",
-      "learnedBy": "{{name}} öğrendi, {{when}}",
-      "learnedBy_female": "{{name}} öğrendi, {{when}}",
-      "fromLink": "GitHub bağlantısı",
-      "fromLinkAuto": "GitHub bağlantısı, kendiliğinden güncellenir",
-      "fromZip": ".zip dosyası",
-      "madeBy": "{{name}} oluşturdu, {{when}}",
-      "madeHere": "Burada oluşturuldu",
       "alsoUses": "Şunları da kullanır",
-      "read": "Oku",
-      "edit": "Düzenle",
-      "modes": "Oku veya düzenle",
       "text": "Metin",
-      "preview": "Önizleme",
-      "saveAs": "v{{version}} olarak kaydet",
-      "askLodi": "{{name}} ile iste",
       "askPlaceholder": "Neyin değişeceğini yazın. Örneğin: satıcıya göre satışları ekle",
       "askSend": "İste",
       "proposal": "{{name}} bir değişiklik öneriyor",
       "proposalAsked": "İsteğiniz: “{{words}}”",
       "proposalSame": "Metin aynı kalırdı. Başka bir şekilde isteyin.",
-      "applyAs": "v{{version}} olarak uygula",
       "editFirst": "Önce düzenle",
-      "changed": "{{name}} becerisi istediğiniz gibi değişti.",
       "undone": "{{name}} becerisi eski hâline döndü.",
       "lastTimes": "Son kullanımlar",
-      "noUses": "Henüz hiçbir ajan kullanmadı.",
       "quoted": "“{{words}}”",
       "openConversation": "Sohbeti aç",
       "usedPrivately": "Göremediğiniz bir sohbette",
@@ -12255,10 +12506,24 @@
       "inTask": "{{name}}, bir görevde",
       "somewhere": "{{name}}, bir sohbette",
       "changes": "Değişiklikler",
-      "noChanges": "Henüz bir şey değişmedi.",
       "goneTitle": "Bu beceri burada değil",
-      "gone": "Kaldırıldı ya da başka birinin kişisel becerisi.",
+      "gone": "Kaldırıldı ya da erişiminiz yok.",
+      "askInEditor": "{{name}} için neyin değişeceğini yazın",
+      "askHint": "{{name}} için neyin değişeceğini yazın. Örn.: en fazla 8 satır yaz",
+      "askDone": "{{name}} değiştirdi. Kaydetmeden önce okuyun.",
+      "result": "Son hâli",
+      "agents": "Ajanlar",
+      "agentsText": "{{name}} becerisini bilenler.",
+      "newAgents": "Yeni ajanlar",
+      "newAgentsText": "Baştan bilerek başlar",
+      "agentsSaved": "Ajanlar kaydedildi.",
+      "weekTimes_one": "Bu hafta {{count}} kez",
+      "weekTimes_other": "Bu hafta {{count}} kez",
+      "notYet": "Henüz kullanmadı",
+      "timesOf": "{{name}} son kullanımları",
+      "noTimes": "Henüz yok",
       "event": {
+        "back": "{{name}}, {{version}}. sürümü geri getirdi",
         "created": "{{name}} oluşturdu",
         "installed": "{{name}} yükledi",
         "edited": "{{name}} metni düzenledi",
@@ -12437,14 +12702,14 @@
       "title": "Kullanım sırası",
       "sub": "Sınıra gelince ajanlar sonraki hesaba geçer.",
       "group": "{{maker}} · {{computer}}",
+      "allMakers": "Tüm sağlayıcılar",
+      "allMakersHint": "Bir sınıra gelindiğinde ajanlar, sağlayıcısı ne olursa olsun boşluğu olan bir sonraki hesapla devam eder ve ilki sıfırlandığında ona döner. Google izin vermediği için bir Gemini hesabından diğerine asla geçmezler.",
       "signedOut": "Oturum kapalı · atlandı",
       "held": "Askıda · atlandı",
       "oneAgents": "Yalnızca bir ajan kullanıyor · atlandı",
       "none": "Bir bilgisayarda iki hesap olduğunda sıraları burada görünür.",
       "fallback": "Tüm planlar sınıra gelince API anahtarıyla devam et",
-      "fallbackHint": "Kapalı: ajanlar ilk planın yenilenmesini bekler. Açık: kullanım başına ödenen çalışma alanı API anahtarıyla devam ederler. Bir görev asla devam etmez.",
-      "allMakers": "Tüm sağlayıcılar",
-      "allMakersHint": "Bir sınıra gelindiğinde ajanlar, sağlayıcısı ne olursa olsun boşluğu olan bir sonraki hesapla devam eder ve ilki sıfırlandığında ona döner. Google izin vermediği için bir Gemini hesabından diğerine asla geçmezler."
+      "fallbackHint": "Kapalı: ajanlar ilk planın yenilenmesini bekler. Açık: kullanım başına ödenen çalışma alanı API anahtarıyla devam ederler."
     },
     "credits": {
       "label": "Limitten sonra ChatGPT kredilerini kullan",
@@ -12939,11 +13204,10 @@
     },
     "offer": {
       "title": "Sesli mesajlar",
-      "download": "{{size}} indir ve aç",
+      "download": "{{size}} indir",
       "choose": "Nasıl olacağını seç",
       "askOwner": "Bu sunucuda sesi metne dönüştür",
-      "askMember": "Sesli mesajların açılmasını iste",
-      "on": "Sesli mesajlar açık: ajanlar onları metin olarak okur."
+      "askMember": "Sesli mesajların açılmasını iste"
     },
     "setup": {
       "memberTitle": "Ses burada henüz açık değil",
@@ -13191,6 +13455,28 @@
     "autoApp": "Otomatik",
     "autoHint": "{{agent}} izin verilen uygulamalar arasından seçim yapar. Belirli bir uygulama istiyorsanız sohbette belirtmeniz yeterli.",
     "preference": "Tercih edilen uygulama",
+    "mode": {
+      "title": "Varsayılan ileti dizisi izni",
+      "ask": {
+        "title": "Denetimli",
+        "description": "Komut çalıştırmadan ve dosya değiştirmeden önce sorar."
+      },
+      "edits": {
+        "title": "Düzenlemeleri kabul et",
+        "description": "Düzenlemeleri onaylar, diğer işlemlerden önce sorar."
+      },
+      "auto": {
+        "title": "Otomatik",
+        "description": "Yapay zekâ rutin işlemleri onaylar, riskli olanları sorar. Bu modun kullanılamadığı yerlerde ileti dizileri Düzenlemeleri kabul et veya Denetimli modunda çalışır. OpenCode her zaman sorar."
+      },
+      "full": {
+        "title": "Tam erişim",
+        "description": "Sormadan komut çalıştırır ve dosya değiştirir."
+      },
+      "fullConfirm": "Ajanların bu bağlantı üzerinden başlattığı ileti dizileri kimseye sormadan dosyaları değiştirecek ve komut çalıştıracak.",
+      "fullAction": "Tam erişim ver",
+      "approvals": "agentes.chat onayları yine geçerlidir ve Her zaman sor ayarlı ajanlar onay istemeye devam eder."
+    },
     "storeT3": "Sohbette bir ajandan T3 Code projelerinizde çalışmasını isteyin.",
     "storeOrca": "Sohbetten Orca’daki yerel depolarınızda çalışın.",
     "storeMaestri": "Sohbetten Maestri çalışma alanlarınızdaki ajanlardan kod yazmalarını isteyin.",
@@ -13366,33 +13652,11 @@
     },
     "audit": {
       "destination_changed": "Ajanın kodlama uygulamasını veya projesini değiştirdi",
+      "mode_changed": "Kodlama uygulamasının izinlerini {{mode}} olarak değiştirdi",
       "started": "Kodlama görevi başlattı",
       "sent": "Kodlama görevine talimat gönderdi",
       "stopped": "Kodlama görevini durdurdu",
-      "merged": "Bir kodlama oturumunun PR'ını birleştirdi",
-      "mode_changed": "Kodlama uygulamasının izinlerini {{mode}} olarak değiştirdi"
-    },
-    "mode": {
-      "title": "Varsayılan ileti dizisi izni",
-      "ask": {
-        "title": "Denetimli",
-        "description": "Komut çalıştırmadan ve dosya değiştirmeden önce sorar."
-      },
-      "edits": {
-        "title": "Düzenlemeleri kabul et",
-        "description": "Düzenlemeleri onaylar, diğer işlemlerden önce sorar."
-      },
-      "auto": {
-        "title": "Otomatik",
-        "description": "Yapay zekâ rutin işlemleri onaylar, riskli olanları sorar. Bu modun kullanılamadığı yerlerde ileti dizileri Düzenlemeleri kabul et veya Denetimli modunda çalışır. OpenCode her zaman sorar."
-      },
-      "full": {
-        "title": "Tam erişim",
-        "description": "Sormadan komut çalıştırır ve dosya değiştirir."
-      },
-      "fullConfirm": "Ajanların bu bağlantı üzerinden başlattığı ileti dizileri kimseye sormadan dosyaları değiştirecek ve komut çalıştıracak.",
-      "fullAction": "Tam erişim ver",
-      "approvals": "agentes.chat onayları yine geçerlidir ve Her zaman sor ayarlı ajanlar onay istemeye devam eder."
+      "merged": "Bir kodlama oturumunun PR'ını birleştirdi"
     }
   },
   "codeSessions": {
@@ -13913,9 +14177,9 @@
     "change": "Rengi değiştir",
     "useDefault": "Varsayılanı kullan",
     "suggested": "Önerilen renkler",
+    "reset": "Varsayılan renge dönüldü.",
     "sampleMention": "@Ajan",
-    "sampleLink": "Bir bağlantı",
-    "reset": "Varsayılan renge dönüldü."
+    "sampleLink": "Bir bağlantı"
   },
   "look": {
     "previous": "Önceki",
@@ -13965,62 +14229,180 @@
   },
   "wiki": {
     "title": "Wiki",
-    "subtitle": "Şirketin bildikleri, birbirine bağlı sayfalarda.",
     "gitSync": {
-      "open": "Git eşitlemesi",
-      "title": "Wiki’yi Git ile eşitle",
-      "description": "Bu klasördeki Markdown dosyaları vikiye alınır. Kısıtlaması olmayan, kilidi açık tüm sayfalar depoda yayımlanır.",
-      "noConnection": "Eşitlemeyi ayarlamadan önce Bağlayıcılar’dan bir ekip Git hesabı bağla.",
+      "title": "Git ile eşitle",
+      "description": "Burada değişenler depoya gider, orada değişenler buraya gelir.",
+      "noConnection": "Eşitlemeyi ayarlamadan önce Uygulamalar bölümünden bir ekip Git hesabı bağlayın.",
       "connection": "Git hesabı",
-      "chooseConnection": "Ekip hesabı seç",
+      "chooseConnection": "Ekip hesabı seçin",
       "repository": "Depo",
       "choose": "Bir depo seçin",
-      "repositoryExample": "Depo yolunu gir, örneğin acme/handbook.",
-      "enterManually": "Depo yolunu elle gir",
-      "chooseFromList": "Depo listesinden seç",
+      "repositoryExample": "Deponun bulunduğu servisteki yolunu girin, örneğin acme/handbook.",
+      "enterManually": "Yolu elle gir",
+      "chooseFromList": "Listeden seç",
       "branch": "Dal",
-      "directory": "Klasör",
-      "directoryExample": "Depo kökü için . kullanın.",
-      "interval": "Otomatik eşitleme",
+      "chooseBranch": "Dal seçin",
+      "searchBranch": "Dal bul veya oluştur",
+      "defaultBranch": "Varsayılan dal",
+      "otherBranches": "Diğer dallar",
+      "createBranch": "{{branch}} dalını oluştur",
+      "newBranch": "Yeni dal",
+      "branchIsNew": "{{repository}} deposunda henüz {{branch}} dalı yok. Bağlandığınızda {{from}} dalından oluşur.",
+      "repositoryIsEmpty": "Bu depo boş. {{branch}} dalı ilk eşitlemede oluşur.",
+      "directory": "Depodaki klasör",
+      "chooseFolder": "Klasör seçin",
+      "searchFolder": "Klasör bul veya oluştur",
+      "folderRoot": "Deponun kökü",
+      "folderFiles_one": "{{count}} Markdown dosyası",
+      "folderFiles_other": "{{count}} Markdown dosyası",
+      "folderNoFiles": "Markdown dosyası yok",
+      "folderTooMany": "{{files}} dosya, 2.000 sınırının üzerinde",
+      "createFolder": "{{folder}} klasörünü oluştur",
+      "newFolder": "Yeni klasör",
+      "folderNew": "Yeni, ilk eşitlemede oluşturulur",
       "minutes": "{{count}} dakikada bir",
-      "active": "Eşitleme açık",
-      "paused": "Eşitleme duraklatıldı",
-      "lastSync": "Son eşitleme: {{date}}",
-      "syncFailed": "Son eşitleme başarısız oldu. Bağlantıyı veya depo ayarlarını düzeltip yeniden dene.",
-      "saved": "Eşitleme ayarları kaydedildi.",
-      "finished": "Eşitleme tamamlandı. Alınan {{pulled}}, gönderilen {{pushed}}, çakışma {{conflicts}}.",
-      "conflicts": "İnceleme gerekli",
-      "conflictDescription": "İki sürümü karşılaştırın. Diğer dosyalar eşitlenmeye devam eder.",
-      "wikiVersion": "Wiki sürümü",
-      "gitVersion": "Depo sürümü",
+      "connectGit": "Git'e bağla",
+      "stopped": "Eşitleme durdu",
+      "toResolve_one": "{{count}} çakışma",
+      "toResolve_other": "{{count}} çakışma",
+      "active": "Güncel",
+      "paused": "Otomatik eşitleme duraklatıldı",
+      "syncFailed": "Eşitleme tamamlanamadı. Bir sonraki seferde yeniden denenecek.",
       "gitDeletedPreview": "Bu dosya depodan silindi.",
       "keepWiki": "Wiki sürümünü koru",
       "keepGit": "Depo sürümünü koru",
       "acceptDeletion": "Sayfayı çöp kutusuna taşı",
-      "pause": "Eşitlemeyi duraklat",
-      "resume": "Eşitlemeyi sürdür",
       "syncNow": "Şimdi eşitle",
-      "disconnect": "Depo bağlantısını kes",
+      "disconnect": "Bağlantıyı kes",
       "manual": "Yalnızca elle",
       "running": "Eşitleniyor",
-      "connect": "Bağlan ve eşitle",
       "pending": "Gönderime hazır ({{count}})",
-      "noChanges": "Yerel değişiklik yok",
-      "disconnectHint": "Viki sayfaları ve depo dosyaları korunur. Bekleyen çakışma incelemeleri silinir.",
-      "resolution": "Çözüm",
-      "merge": "Birleştir ve düzenle",
-      "base": "Son ortak sürüm",
-      "resolve": "Çakışmayı çöz",
+      "disconnectHint": "Sayfalar burada, dosyalar depoda kalır.",
       "branchError": "Dal adını ve dalın var olup olmadığını kontrol edin.",
+      "branchMissing": "Bu dal depoda yok. Başka bir dal seçin veya oluşturun.",
+      "repositoryUnavailable": "Bu depo açılamadı. Yolunu ve Git hesabının erişimini kontrol edin.",
       "folderError": "Klasör ve dosya adlarını kontrol edin. Gizli yollar dahil edilmez.",
       "sizeError": "En fazla 2.000 dosya, dosya başına 200 KB ve toplam 20 MB desteklenir.",
       "changed": "Sayfa veya dosya değişti. Son sürümü inceleyip tekrar deneyin.",
       "pushError": "Git gönderimi reddetti. Yazma iznini ve dal korumasını kontrol edip yeniden eşitleyin.",
       "invalidRepository": "Bu Git sunucusundaki depo yolunu girin.",
       "invalidMarkdown": "İkili veri içermeyen UTF-8 Markdown dosyaları kullanın.",
-      "frequency": "Sıklığı değiştir",
-      "chooseVersion": "Bir sürüm seçin",
-      "finalVersion": "Son Markdown metni"
+      "finalVersion": "Son Markdown metni",
+      "git": "Git",
+      "page": "Eşitleme",
+      "last": "Son eşitleme {{when}}",
+      "next_one": "Sonraki eşitleme {{count}} dk sonra",
+      "next_other": "Sonraki eşitleme {{count}} dk sonra",
+      "lastAndNext_one": "Son eşitleme {{when}}, sonraki {{count}} dk sonra",
+      "lastAndNext_other": "Son eşitleme {{when}}, sonraki {{count}} dk sonra",
+      "stoppedSince": "{{when}} itibarıyla durdu",
+      "openOnHost": "{{host}} üzerinde aç",
+      "upToDate": "Yeni bir şey yok, iki taraf da güncel",
+      "seeChanges": "Önizlemeyi gör",
+      "planTitle": "Eşitleme önizlemesi",
+      "moveTitle": "Değişiklik önizlemesi",
+      "nothingYet": "Henüz hiçbir şey değişmedi.",
+      "newOne": "yeni",
+      "planSent": "Depoya gidecek",
+      "planReceived": "Wiki sayfası olacak",
+      "planDiffer": "İki tarafta da var ve farklı",
+      "planDifferHint": "Her birinin sürümünü sonra seçersiniz.",
+      "planKept": "Yalnızca burada kalacak",
+      "planKeptHint": "Kilitli sayfalar ve klasöre göre daha az kişinin gördüğü sayfalar wiki'den asla çıkmaz.",
+      "planNone": "İki taraf zaten aynı.",
+      "files_one": "{{count}} dosya",
+      "files_other": "{{count}} dosya",
+      "andMore": "ve {{count}} tane daha",
+      "connectWiki": "Bağla",
+      "connected": "Git'e bağlandı",
+      "switch": "Değiştir",
+      "switched": "Hedef değiştirildi",
+      "toChoose": "Çakışmalar",
+      "changedHere": "{{name}} {{when}} burada değiştirdi",
+      "changedThere": "{{name}} {{when}} {{host}} üzerinde değiştirdi",
+      "someoneThere": "biri {{host}} üzerinde değiştirdi",
+      "deletedThere": "dosya {{host}} üzerinde silindi",
+      "compare": "Karşılaştır",
+      "how": "Sıklık",
+      "activity": "Etkinlik",
+      "showAll": "Tümü",
+      "showFailed": "Başarısız",
+      "pagesSent_one": "{{count}} sayfa gönderildi",
+      "pagesSent_other": "{{count}} sayfa gönderildi",
+      "pagesReceived_one": "{{count}} sayfa alındı",
+      "pagesReceived_other": "{{count}} sayfa alındı",
+      "pagesDiffer_one": "{{count}} sayfa iki tarafta da değişti",
+      "pagesDiffer_other": "{{count}} sayfa iki tarafta da değişti",
+      "noActivity": "Henüz hiçbir şey eşitlenmedi",
+      "noFailures": "Hata yok",
+      "failedRuns_one": "Başarısız oldu",
+      "failedRuns_other": "{{count}} kez başarısız oldu",
+      "tries_one": "{{count}} deneme, {{last}}",
+      "tries_other": "{{count}} deneme, {{first}} ile {{last}} arasında",
+      "commit": "Commit {{commit}}",
+      "branchGone": "{{repository}} deposunda artık {{branch}} dalı yok.",
+      "branchGoneHint": "Hiçbir şey kaybolmadı, sayfalar hâlâ burada. Wiki'nin artık nereye gideceğini seçin.",
+      "branchIsGone": "{{branch}} dalı artık yok",
+      "disconnected": "Bağlantı kesildi. Sayfalar hâlâ burada.",
+      "inWiki": "Wiki'de",
+      "onHost": "{{host}} üzerinde",
+      "changedBy": "{{name}} {{when}} değiştirdi",
+      "compareHint": "Son eşitlemeden beri iki tarafta da değişti.",
+      "equalLines_one": "{{count}} satır aynı",
+      "equalLines_other": "{{count}} satır aynı",
+      "keepThis": "Bu sürümü koru",
+      "joinBoth": "Sürümleri birleştir",
+      "joinHint": "Farklı olan yerler art arda gelir. Yalnızca geçerli olanı bırakın.",
+      "keptWiki": "Wiki sürümü korundu",
+      "keptHost": "{{host}} sürümü korundu",
+      "joined": "Sürümler birleştirildi",
+      "movedToTrash": "Sayfa çöp kutusuna taşındı",
+      "more": "Eşitleme için diğer eylemler",
+      "disconnectFrom": "{{repository}} bağlantısını kes",
+      "compareOne": "{{title}} sayfasını karşılaştır",
+      "wholeWiki": "Wiki'nin tamamı",
+      "held": "Onay bekliyor",
+      "heldTitle": "{{folder}} klasörünü artık ekibin yalnızca bir kısmı görüyor.",
+      "heldText": "Sayfaları artık daha fazla kişinin okuyabileceği depoya gitmiyor.",
+      "see": "Git eşitlemesini gör",
+      "connectFolder": "Klasör bağla",
+      "connectAnother": "Başka bir klasör bağla",
+      "foldersConnected_one": "{{count}} bağlı klasör",
+      "foldersConnected_other": "{{count}} bağlı klasör",
+      "connectedFolders": "Bağlı klasörler",
+      "goesTo": "Zaten {{repository}} deposuna gidiyor",
+      "partSees": "Ekibin yalnızca bir kısmı görüyor",
+      "wikiFolder": "Wiki klasörü",
+      "searchWikiFolder": "Klasör ara",
+      "limitedNotice": "{{folder}} klasörünü burada ekibin yalnızca bir kısmı görüyor. {{repository}} deposunu okuyan herkes bu sayfaları da okuyacak.",
+      "planLeaves_one": "{{count}} sayfa {{repository}} deposundan ayrılıp buraya gelecek.",
+      "planLeaves_other": "{{count}} sayfa {{repository}} deposundan ayrılıp buraya gelecek.",
+      "pagesMoved_one": "{{count}} sayfa depodan kaldırıldı",
+      "pagesMoved_other": "{{count}} sayfa depodan kaldırıldı",
+      "sendAnyway": "Gönder",
+      "sending": "Sayfalar yeniden depoya gidiyor",
+      "directoryTaken": "Deponun bu klasörünü zaten başka bir wiki klasörü kullanıyor. Başka bir klasör seçin."
+    },
+    "replaced": {
+      "menu": "Başka bir sayfayla değiştir",
+      "title": "{{title}} sayfasını başka bir sayfayla değiştir",
+      "hint": "Bu sayfayı okuyan kişiler ve ajanlar, yerine geçen sayfaya yönlendirilir.",
+      "by": "Yerine geçen sayfa",
+      "choose": "Sayfa seçin",
+      "search": "Sayfa ara",
+      "searchPart": "Bölüm bul veya adlandır",
+      "onlyPart": "Bölüm: {{part}}",
+      "namePart": "Başka bir bölüm adlandır",
+      "what": "Neyin yerine geçiyor",
+      "whole": "Sayfanın tamamı",
+      "go": "Değiştir",
+      "done": "Artık yerine {{title}} geçerli",
+      "undo": "Yeniden kullan",
+      "undone": "Bu sayfa yeniden kullanımda",
+      "page": "Yerine <page/> geçti",
+      "part": "{{part}} için <page/> geçerli",
+      "confirmed": "{{name}} {{date}} tarihinde onayladı",
+      "since": "{{date}} tarihinden beri"
     },
     "how": "Wiki nasıl çalışır",
     "nav": "Wiki gezinmesi",
@@ -14056,7 +14438,6 @@
     },
     "allPages": "Tümü",
     "search": "Sayfa ara",
-    "tags": "Etiketler",
     "recent": "Son düzenlenenler",
     "emptyTitle": "Ekibin bilmesi gerekenleri saklayın",
     "emptyText": "Bir sayfayla ya da genelde işe yarayan bir yapıyla başlayın: Genel bakış, Nasıl çalışıyoruz ve Sözlük.",
@@ -14142,10 +14523,44 @@
     "results_other": "{{count}} sonuç",
     "pinnedPages": "Sabitlenenler",
     "fresh": "yeni",
-    "root": "Kök",
     "folders": "Klasörler",
     "pageCount_one": "{{count}} sayfa",
     "pageCount_other": "{{count}} sayfa",
+    "newFolder": "Yeni klasör",
+    "newPageHere": "Burada yeni sayfa",
+    "newFolderHere": "Burada yeni klasör",
+    "newPageIn": "{{folder}} içinde yeni sayfa",
+    "createFolder": "Klasör oluştur",
+    "everyPage": "Tüm sayfalar",
+    "outside": "Klasörlerin dışında",
+    "folderInside": "{{folder}} içindekiler",
+    "size": "{{folders}}, {{pages}}",
+    "folderCount_one": "{{count}} klasör",
+    "folderCount_other": "{{count}} klasör",
+    "morePages_one": "{{count}} sayfa daha",
+    "morePages_other": "{{count}} sayfa daha",
+    "columns": {
+      "page": "Sayfa",
+      "folder": "Klasör",
+      "editor": "Düzenleyen",
+      "when": "Ne zaman"
+    },
+    "editorIn": "{{name}}, {{folder}} içinde",
+    "editorWhen": "{{name}} {{when}} düzenledi",
+    "folderEmptyTitle": "Burada henüz sayfa yok",
+    "folderGoneTitle": "{{folder}} artık wikide değil",
+    "folderGoneText": "Klasör yeniden adlandırılmış ya da taşınmış olabilir.",
+    "place": "{{name}} için ad ya da yer değiştir",
+    "placePages_one": "{{count}} sayfayı taşı",
+    "placePages_other": "{{count}} sayfayı taşı",
+    "placeAccess": "Erişim de değişir: {{who}}",
+    "where": "İçinde",
+    "whereChoose": "Klasör seçin",
+    "whereSearch": "Klasör bul veya oluştur",
+    "move": "Taşı",
+    "moved_one": "{{count}} sayfa taşındı: {{folder}}.",
+    "moved_other": "{{count}} sayfa taşındı: {{folder}}.",
+    "folderSaved": "Klasör artık {{folder}}.",
     "topReads": "Ajanların en çok okudukları",
     "topReadsEmpty": "Ajanlar yanıt vermek için wiki'yi kullandığında en çok okudukları sayfalar burada görünür.",
     "last7Days": "son 7 gün",
@@ -14187,24 +14602,19 @@
     "restrictedHint": "Bu sayfayı yalnızca yöneticiler ve seçilen kişiler görür.",
     "audience": "Erişim",
     "audienceTitle": "{{title}} erişimi",
-    "audienceText": "Yöneticilerin her zaman erişimi vardır. Erişimi olmayanlar sayfayı listelerde, aramada ya da bağlantılarda bulamaz.",
     "audienceEveryone": "Çalışma alanındaki herkes",
-    "audienceEveryoneText": "Herhangi bir üye",
     "audienceFolderTitle": "{{folder}} klasörüne erişim",
     "audienceFolderText": "Bu klasördeki ve alt klasörlerindeki sayfaları ve sonradan eklenenleri kapsar. Yöneticilerin her zaman erişimi vardır.",
     "audienceAgents": "Ajanlar",
     "audienceAgentsAll": "Tüm ajanlar",
-    "audienceAgentsAllText": "Wiki'ye erişimi olan her ajan",
     "audienceAgentsOnlyHint": "Bu sayfayı yalnızca seçilen ajanlar okur.",
     "audienceInFolder": "Sınırlı olan {{folder}} klasörünün içinde: burada yalnızca daha da daraltabilirsiniz.",
-    "audienceFollows": "{{folder}} klasöründen",
     "audienceUseFolder": "{{folder}} klasörü için ayarla",
     "audienceFolderSaved": "Klasör erişimi güncellendi.",
     "audienceFolderOpened": "Klasörün artık sınırı yok.",
     "audienceRootTitle": "Tüm wiki'ye erişim",
     "audienceRootText": "Wiki'deki her sayfa ve klasör için geçerli, sonradan eklenenler için de.",
     "audienceInRoot": "Tüm wiki sınırlı: burada yalnızca daha da daraltabilirsin.",
-    "audienceFollowsRoot": "Tüm wiki'den",
     "context": {
       "on": "Her zaman ajanların bağlamında",
       "off": "Ajanların bağlamından çıkar",
@@ -14230,6 +14640,10 @@
       "deleteImportTitle_one": "“{{name}}” kaynağından içe aktarılan sayfa silinsin mi?",
       "deleteImportTitle_other": "“{{name}}” kaynağından içe aktarılan {{count}} sayfa silinsin mi?",
       "deleteText": "30 gün boyunca wiki'nin çöp kutusuna giderler ve oradan geri yükleyebilirsin.",
+      "deleteEmptyTitle": "{{folder}} klasörü silinsin mi?",
+      "deleteEmptyText": "İçinde sayfa yok.",
+      "deleteEmptyGo": "Klasörü sil",
+      "deletedEmpty": "{{folder}} silindi.",
       "deleteGo_one": "{{count}} sayfayı çöp kutusuna taşı",
       "deleteGo_other": "{{count}} sayfayı çöp kutusuna taşı",
       "deleted_one": "{{count}} sayfa çöp kutusunda.",
@@ -14267,11 +14681,9 @@
     "audienceEditNote": "Düzenlemek için wiki'yi düzenleme izni de gerekir: bir kişinin rolü ya da bir ajanın wiki erişimi.",
     "readOnly": "Salt okunur",
     "readOnlyHint": "Bu sayfayı okuyabilirsiniz ama düzenleyemezsiniz.",
-    "audienceAdd": "Kişi, rol ya da ajan ekle",
     "audienceAddRow": "Ekle",
     "audienceAddSearch": "Kişi, rol ve ajan ara",
     "audienceRoles": "Roller",
-    "audienceRoleDetail": "Rol",
     "audienceAgentDetail": "Ajan",
     "audienceWriter": "Bu sayfaların çoğunu yazdı",
     "audiencePeople": "Kişiler",
@@ -14299,13 +14711,49 @@
     },
     "editedWhen": "{{when}} düzenledi",
     "access": {
-      "label": "Kimler görüyor: {{who}}",
-      "everyone": "Çalışma alanındaki herkes",
-      "everyoneHint": "Wiki erişimi olan her üye ve her ajan bu sayfayı okur.",
-      "peopleAnd": "Herkes ve {{agents}}",
-      "peopleOnly": "Herkes, ajanlar hariç",
-      "ownersOnly": "Yalnızca yöneticiler",
-      "withAllAgents": "{{names}} ve tüm ajanlar",
+      "label": "Erişim: {{who}}",
+      "hint": "Kim okur, kim düzenler",
+      "open": "Herkes düzenler",
+      "people": "Kişiler düzenler",
+      "view": "Herkes okur",
+      "restricted_one": "{{count}} kişiyle sınırlı",
+      "restricted_other": "{{count}} kişiyle sınırlı",
+      "source": "Erişimin kaynağı",
+      "likeFolder": "{{folder}} ile aynı",
+      "likeWiki": "Wiki ile aynı",
+      "likeEach": "Her birinin klasörüyle aynı",
+      "onlyPage": "Bu sayfada belirlenir",
+      "onlyFolder": "Bu klasörde belirlenir",
+      "sameForAll": "Hepsi için aynı",
+      "eachText": "Her sayfa, bulunduğu klasörün erişimini alır.",
+      "sameText": "Kimin göreceğini ve kimin düzenleyeceğini siz seçersiniz.",
+      "differ": "Bu sayfaların erişimi şu anda farklı.",
+      "everyPerson": "Tüm kişiler",
+      "inWorkspace_one": "Çalışma alanında {{count}}",
+      "inWorkspace_other": "Çalışma alanında {{count}}",
+      "who": "Erişimi olanlar",
+      "whoMore": "Daha fazlasını yapabilenler",
+      "add": "Bir role, kişiye veya ajana erişim ver",
+      "role_one": "Rol · {{count}} kişi",
+      "role_other": "Rol · {{count}} kişi",
+      "already": "Herkes zaten okuyabilir",
+      "closedByFolder": "{{folder}} buna izin vermiyor",
+      "closedByWiki": "Wiki buna izin vermiyor",
+      "administrators": "Yöneticiler",
+      "always": "Çalışma alanını yönetenler tüm wiki'yi okur ve düzenler.",
+      "reach": "{{people}} ve {{agents}} açabilir",
+      "reachPeople_one": "{{count}} kişiden {{n}}",
+      "reachPeople_other": "{{count}} kişiden {{n}}",
+      "reachAgents_one": "{{count}} ajandan {{n}}",
+      "reachAgents_other": "{{count}} ajandan {{n}}",
+      "reachAll": "Tüm çalışma alanı açabilir",
+      "reachOpen": "Tüm çalışma alanı açar ve düzenler",
+      "changeInFolder": "{{folder}} içinde değiştir",
+      "changeInWiki": "Wiki'de değiştir",
+      "pagesTitle_one": "{{count}} sayfaya erişim",
+      "pagesTitle_other": "{{count}} sayfaya erişim",
+      "pagesSaved_one": "{{count}} sayfanın erişimi güncellendi.",
+      "pagesSaved_other": "{{count}} sayfanın erişimi güncellendi.",
       "more_one": "{{count}} kişi daha",
       "more_other": "{{count}} kişi daha"
     },
@@ -14501,6 +14949,9 @@
     "savePick": "Sayfa",
     "saveNew": "{{title}} sayfasını oluştur",
     "savedTo": "{{title}} sayfasına kaydedildi.",
+    "savedForRoom": "{{title}} sayfasına kaydedildi. Yalnızca bu konuşmadaki kişilere görünür.",
+    "widerTitle": "{{title}} sayfasına kaydedilsin mi?",
+    "widerText": "Bu konuşma özel, o sayfayı ise daha fazla kişi okuyor.",
     "fromMessage": "#{{channel}} kanalındaki bir mesajdan",
     "note": {
       "created": "sayfayı oluşturdu",
@@ -14513,7 +14964,12 @@
       "moved_root": "köke taşıdı",
       "saved_message": "bir mesajı kaydetti",
       "created_from_message": "bir mesajdan oluşturuldu",
-      "imported": "\"{{source}}\" kaynağından içe aktardı"
+      "imported": "\"{{source}}\" kaynağından içe aktardı",
+      "replaced": "yerine \"{{title}}\" sayfasını koydu",
+      "in_force": "yeniden kullanıma aldı",
+      "git_synced": "Git'te değiştirdi",
+      "git_imported": "Git'ten geldi",
+      "git_resolved": "iki tarafta da değişenleri karara bağladı"
     }
   },
   "run": {
@@ -14745,7 +15201,7 @@
     "rule": "Yeni iş, bilgisayarda boş bellek olduğunda başlar. Önce insanlar. Birlikte anılan ajanlar tek tek başlar.",
     "spill": {
       "title": "Bilgisayarlarınız",
-      "text": "Bu bilgisayar dolu ya da uzaktayken ajanların senin bilgisayarlarından birinde başlayabilir. Onların işi için kullandığın bilgisayar isteklerini, rutinlerini ve uzun işlerini önce alır. Görevler, kod oturumları ve depoları olan ajanlar burada kalır.",
+      "text": "Bu bilgisayar dolu ya da uzaktayken ajanların senin bilgisayarlarından birinde başlayabilir. Onların işi için kullandığın bilgisayar isteklerini, rutinlerini ve uzun işlerini önce alır. Kod oturumları ve depoları olan ajanlar burada kalır.",
       "use": {
         "label": "{{name}} nasıl yardım eder",
         "off": "Yardım etmez",
@@ -15076,12 +15532,6 @@
     "close": "Kapat",
     "closed": "{{title}} · kapandı",
     "reopen": "Yeniden göster",
-    "answeredBy": "{{name}} seçti",
-    "receipt_one": "{{count}} soruyu yanıtladın",
-    "receipt_other": "{{count}} soruyu yanıtladın",
-    "receiptBy_one": "{{name}} {{count}} soruyu yanıtladı",
-    "receiptBy_other": "{{name}} {{count}} soruyu yanıtladı",
-    "fold": "Daralt",
     "failed": "Seçiminiz gönderilemedi. Tekrar deneyin.",
     "tooLongFix": "Cevabı kısalt.",
     "recommended": "Önerilen",
@@ -15630,7 +16080,87 @@
     "unlinked": "{{provider}} bağlantısı kaldırıldı.",
     "linkedToast": "Bağlandı. Artık bununla giriş yapabilirsiniz.",
     "last": "Bu tek giriş yolunuz. Önce bir parola ekleyin veya başka bir yol bağlayın.",
-    "emailMismatch": "Bu hesap başka bir e-posta adresi kullanıyor. Bu hesabın adresiyle olan birini bağlayın."
+    "emailMismatch": "Bu hesap başka bir e-posta adresi kullanıyor. Bu hesabın adresiyle olan birini bağlayın.",
+    "recent": {
+      "title": "Son girişler",
+      "refused_one": "Son 7 günde {{count, number}} yanlış şifre veya kod.",
+      "refused_other": "Son 7 günde {{count, number}} yanlış şifre veya kod.",
+      "notYou": "Size ait olmayan bir giriş mi var? Diğer cihazlarınızın oturumunu kapatın ve yeni bir şifre oluşturun.",
+      "signOutOthers": "Diğer cihazlardan çıkış yapın",
+      "signedOutOthers": "Diğer cihazlarınızın oturumu kapatıldı.",
+      "desktop": "Masaüstü uygulaması",
+      "phone": "Telefon uygulaması",
+      "unknown": "Bilinmeyen tarayıcı",
+      "here": "Bu cihaz",
+      "way": {
+        "password": "Şifre",
+        "email_code": "E-posta kodu",
+        "second_step": "İkinci adım",
+        "device": "Başka bir cihazdan",
+        "owner": "Sahip anahtarı"
+      },
+      "columns": {
+        "program": "Tarayıcı veya uygulama",
+        "way": "Nasıl"
+      }
+    }
+  },
+  "twoStep": {
+    "title": "İki adımlı giriş",
+    "on": "Açık",
+    "off": "Kapalı",
+    "turnsOff": "Kapanma tarihi: {{day}}",
+    "about": "Şifrenizden veya e-postayla gelen koddan sonra telefonunuzdaki bir uygulamanın kodunu da yazarsınız. Google, Apple ve GitHub kendi kodlarını ister.",
+    "scan": "Bu hesabı Google Authenticator veya telefonunuzun Parolalar uygulaması gibi bir kimlik doğrulama uygulamasına ekleyin.",
+    "qr": "Kimlik doğrulama uygulamanız için QR kodu",
+    "typeKey": "Ya da bu anahtarı uygulamaya yazın",
+    "openApp": "Kimlik doğrulama uygulamamı aç",
+    "code": "Uygulamadaki kod",
+    "turnOn": "Aç",
+    "codesTitle": "Kurtarma kodlarınızı saklayın",
+    "codesText": "Telefonunuzu kaybederseniz her kod bir kez giriş yapmanızı sağlar. Bir daha gösterilmeyecekler.",
+    "saved": "Kodları sakladım",
+    "codesLeft_one": "{{count}} kurtarma kodu kaldı",
+    "codesLeft_other": "{{count}} kurtarma kodu kaldı",
+    "newCodes": "Yeni kurtarma kodları",
+    "turnOff": "Kapat",
+    "anyCode": "Uygulamadaki kod veya bir kurtarma kodu",
+    "turnedOff": "İki adımlı giriş kapalı.",
+    "ending": "Hesabınıza giriş yapan biri uygulamayı ve kurtarma kodlarını kaybettiğini söyledi. Bu nedenle iki adımlı giriş şu tarihte kapanacak: {{day}}.",
+    "keep": "Açık kalsın",
+    "kept": "İki adımlı giriş açık kalıyor.",
+    "startAgain": "Bunu kapatıp yeniden başlayın.",
+    "alreadyOn": "İki adımlı giriş zaten açık.",
+    "codeUsed": "Bu kod zaten kullanıldı. Uygulamadaki bir sonraki kodu bekleyin.",
+    "linkFirst": "Bu hesapta iki adımlı giriş açık. E-postanızla giriş yapın, sonra bu giriş yöntemini web'de Hesabınız bölümünde bağlayın.",
+    "signIn": {
+      "title": "Uygulamanızdaki kod nedir?",
+      "lead": "Kimlik doğrulama uygulamanızı açın ve 6 rakamı yazın.",
+      "remember": "Bu cihazı 30 gün hatırla",
+      "useRecovery": "Kurtarma kodu kullan",
+      "recoveryTitle": "Bir kurtarma kodu yazın",
+      "recoveryLead": "İki adımlı girişi açarken sakladığınız kodlardan biri.",
+      "recoveryLabel": "Kurtarma kodu",
+      "useApp": "Uygulamadaki kodu kullan",
+      "lost": "Uygulamayı ve kodları kaybettim",
+      "lostTitle": "Uygulamayı ve kodları mı kaybettiniz?",
+      "lostLead": "Size e-postayla bir kod göndeririz. İki adımlı giriş 7 gün sonra kapanır. Bunu kimse öne alamaz.",
+      "lostNoEmail": "Bu sunucuyu yönetenlerden hesabınızın iki adımlı girişini kapatmalarını isteyin.",
+      "turnOff": "7 gün sonra kapat",
+      "doneTitle": "Kapanma tarihi: {{day}}",
+      "doneLead": "O günden sonra ikinci kod olmadan giriş yaparsınız. Uygulamayı daha önce bulursanız onunla giriş yapın, hiçbir şey değişmez.",
+      "startOver": "Bu girişin süresi doldu. Yeniden başlayın."
+    },
+    "required": {
+      "title": "{{org}} iki adımlı giriş istiyor",
+      "lead": "Devam etmek için ayarlayın. Bir dakika ve bir kimlik doğrulama uygulaması yeter.",
+      "setUp": "Ayarla",
+      "setting": "İki adımlı girişi zorunlu kıl",
+      "settingHelp": "Kullanmayanlar, çalışma alanını bir sonraki açışlarında ayarlar. Kimse erişimini kaybetmez.",
+      "missing_one": "{{count}} kişi henüz kullanmıyor",
+      "missing_other": "{{count}} kişi henüz kullanmıyor",
+      "yoursFirst": "Önce kendi hesabınızda açın."
+    }
   },
   "oauthReturn": {
     "cancelled": "Bağlantı iptal edildi. Hiçbir şey değişmedi.",
@@ -15651,7 +16181,6 @@
     "label": "Hangi depolar",
     "all": "Tüm depolar",
     "none": "Depo yok",
-    "noneChosen": "Hiç depo seçilmedi.",
     "wholeAccount": "{{owner}} hesabının tamamı",
     "wholeAccountHelp_one": "Bugün {{count}} depo ve sonradan eklenecek her depo",
     "wholeAccountHelp_other": "Bugün {{count}} depo ve sonradan eklenecek her depo",
@@ -15666,7 +16195,6 @@
     "options": "{{repo}} seçenekleri",
     "gone": "{{repo}} artık yok",
     "goneHelp": "Artık yok ya da bağlı GitHub hesabından çıktı",
-    "emptyError": "En az bir depo seçin ya da Tümü seçeneğine dönün.",
     "dialogTitle": "{{name}} depoları",
     "search": "Depo ara",
     "noMatchHelp": "Yalnızca GitHub'a bağlı hesapların depoları görünür. Depo başka bir hesaptaysa GitHub uygulamasını oraya yükleyin.",
@@ -16057,7 +16585,7 @@
         "2": "Öfke tıklamalarını, ölü tıklamaları ve hataları bulma"
       },
       "meta_ads": {
-        "1": "Kampanyaları ve sonuçları görür",
+        "1": "Kampanyaları, sonuçları ve Sayfalarını görür",
         "2": "Kampanya oluşturur ve ayarlar",
         "ask": "Reklamları etkinleştirmek ve bütçe değiştirmek her zaman onayınızı ister"
       },
@@ -16523,7 +17051,19 @@
       "clickhouse": "ClickHouse Cloud hizmetlerinde sorgular.",
       "motherduck": "MotherDuck ve DuckDB verilerinde sorgular."
     },
-    "needsApp": "Bu sunucunun henüz bir {{name}} uygulaması yok: sunucuyu yöneten kişi {{name}}'de bir uygulama kaydeder ve değişkenlerini ayarlar (docs/social-apps-checklist.md)."
+    "needsApp": "Bu sunucunun henüz bir {{name}} uygulaması yok: sunucuyu yöneten kişi {{name}}'de bir uygulama kaydeder ve değişkenlerini ayarlar (docs/social-apps-checklist.md).",
+    "audience": {
+      "people": "Erişimi olanlar",
+      "nobody": "Hiç kimse",
+      "none": "Kimsenin erişimi yok",
+      "dialogTitle": "{{name}}: kimler kullanabilir",
+      "open": "Çalışma alanındaki herkes bu uygulamayı ajanlarla kullanabilir.",
+      "closed": "Bu uygulamayı ajanlarla yalnızca listedeki roller ve kişiler kullanabilir veya bir ajana ekleyebilir.",
+      "all": "Herkes",
+      "some": "Kısıtlı erişim",
+      "listed": "Roller ve kişiler",
+      "saved": "{{name}}: kimlerin kullanabileceği kaydedildi."
+    }
   },
   "toolNames": {
     "order": "modifiers-first",
@@ -17412,6 +17952,8 @@
       "list_campaigns": "Kampanyaları listele",
       "list_ad_sets": "Reklam setlerini listele",
       "list_ads": "Reklamları listele",
+      "list_pages": "Sayfaları listele",
+      "list_page_posts": "Bir Sayfanın gönderilerini gör",
       "create_campaign": "Kampanya oluştur",
       "create_ad_set": "Reklam seti oluştur",
       "create_ad": "Reklam oluştur",
@@ -17552,6 +18094,24 @@
       "allLevel": "Seçilenlerin hepsinin erişimi",
       "mixed": "Karışık"
     },
+    "resources": {
+      "title": "Reklam hesapları ve Sayfalar",
+      "help": "Ajanlar yalnızca işaretli olanları kullanır.",
+      "all": "Tümünü seç",
+      "search": "Ada veya kimliğe göre ara",
+      "adAccounts": "Reklam hesapları",
+      "pages": "Sayfalar",
+      "adAccountsOf_one": "{{chosen}} / {{count}} reklam hesabı",
+      "adAccountsOf_other": "{{chosen}} / {{count}} reklam hesabı",
+      "pagesOf_one": "{{chosen}} / {{count}} Sayfa",
+      "pagesOf_other": "{{chosen}} / {{count}} Sayfa",
+      "business": "İşletme: {{name}}",
+      "noneAdAccounts": "Paylaşılan reklam hesabı yok. Eklemek için yeniden bağla ve Meta'nın ekranında seç.",
+      "nonePages": "Paylaşılan Sayfa yok. Eklemek için yeniden bağla ve Meta'nın ekranında seç.",
+      "failed": "Meta bu listeyi göndermedi.",
+      "saved": "Ajanlar artık şunları kullanıyor: {{what}}.",
+      "readOnly": "Bunu yalnızca uygulamaları yöneten kişi değiştirir."
+    },
     "adjust": "Ayarla",
     "opening": "{{name}} sayfası açılıyor…",
     "routineStarted": "{{agent}}, {{name}} rutinini başlattı bile.",
@@ -17605,8 +18165,8 @@
     },
     "composioHelp": "Composio sayfasında İngilizce olarak giriş yapıp buraya dönersiniz. {{name}} izni “Composio” olarak gösterir.",
     "withKey": "API anahtarıyla bağla",
+    "notConnected": "{{name}} bağlanmadı.",
     "needsKey": "Bu sunucu OAuth desteklemiyor. API anahtarıyla bağlayın.",
-    "notApproved": "{{name}} yalnızca onayladığı uygulamaların giriş yapmasına izin veriyor ve agentes.chat henüz onaylanmadı. Size bir API anahtarı veriyorsa onunla bağlanabilirsiniz.",
     "needsPublicUrl": "{{name}}, çevrimiçi kontrol edebildiği uygulamaları içeri alır, ancak bu sunucunun adresi herkese açık bir https adresi değil. Bu sunucuyu yöneten kişi `PUBLIC_URL`'yi herkese açık bir https adresine ayarlayabilir.",
     "computer": {
       "title": "{{name}} bilgisayarın üzerinden bağla",
@@ -17662,14 +18222,6 @@
     "ownClient": {
       "title": "Kendi OAuth uygulamanı kullan",
       "addressFirst": "Önce sunucunun https adresini gir.",
-      "notApproved": "{{name}} yalnızca onayladığı uygulamaları kabul ediyor ve agentes.chat henüz bunlardan biri değil. Orada kendi uygulamanla bağlayabilirsin.",
-      "askAdmin": "Bir yönetici, çalışma alanının kendi uygulamasıyla bağlayabilir.",
-      "help": "Sağlayıcıda bir uygulama oluştur, bu yönlendirme URI'sini oraya kaydet ve istemci kimliğini buraya yapıştır. Bundan sonra çalışma alanından oraya her giriş senin uygulamanı kullanır.",
-      "guide": {
-        "metaAds": "Meta for Developers'da Marketing API kullanım senaryosuyla bir uygulama oluştur. Bu yönlendirme URI'sini geçerli OAuth yönlendirme URI'lerine ekle, ardından Uygulama Kimliğini ve uygulaman istiyorsa Uygulama Gizli Anahtarını yapıştır."
-      },
-      "redirectUri": "Yönlendirme URI'si",
-      "copied": "Yönlendirme URI'si kopyalandı.",
       "clientId": "İstemci kimliği",
       "clientIdMissing": "Uygulamanın istemci kimliğini yapıştır.",
       "clientSecret": "İstemci gizli anahtarı",
@@ -17677,13 +18229,41 @@
       "secretSaved": "Kayıtlı bir gizli anahtar var. Korumak için boş bırak.",
       "scopes": "Kapsamlar",
       "scopesHelp": "Her girişte istenenler, boşlukla ayrılmış. Sunucunun listelediklerini kullanmak için boş bırak.",
-      "save": "Kaydet ve devam et",
       "remove": "Kaldır",
       "removeAsk": {
         "title": "OAuth uygulaman kaldırılsın mı?",
         "text": "İstemci kimliği ve gizli anahtarı silinir."
       },
       "removed": "Uygulaman kaldırıldı."
+    },
+    "ownApp": {
+      "why": "{{name}} yalnızca onayladığı uygulamaları kabul ediyor ve agentes.chat henüz bunlardan biri değil. Orada kendi uygulamanızı oluşturun, tüm çalışma alanı için bir kez yeterli.",
+      "ask": "{{name}} yalnızca onayladığı uygulamaları kabul ediyor ve agentes.chat henüz bunlardan biri değil. Bir yönetici, çalışma alanının kendi uygulamasıyla bağlayabilir.",
+      "afterComputer": "Bilgisayarınız üzerinden giriş olmadı. {{name}} tarafındaki kendi uygulamanız giriş yapabilir. Tüm çalışma alanı için bir kez oluşturun.",
+      "askAfterComputer": "Bilgisayarınız üzerinden giriş olmadı. Bir yönetici, çalışma alanının kendi uygulamasıyla {{name}} bağlantısını kurabilir.",
+      "away": "{{name}} tarayıcınızda açıldı. Girişi orada tamamlayın. Bir hata mı çıktı? Uygulamanızdaki adresi ve kimliği kontrol edip yeniden açın.",
+      "openAgain": "Yeniden aç",
+      "back": "{{name}} bağlanmadı. Sayfası bir hata gösterdiyse oradaki uygulamanızın adresini ve kimliğini kontrol edin.",
+      "check": "Uygulamayı kontrol et",
+      "composio": "Composio, uygulama oluşturmadan {{name}} bağlantısını kurar. Bu sunucuyu yöneten kişi bunu `COMPOSIO_API_KEY` ile açar (`SELF_HOSTING.md` dosyasına bakın).",
+      "remove": "Uygulamanızı kaldırın",
+      "steps": {
+        "app": "{{name}} üzerinde bir uygulama oluşturun",
+        "appText": "Geliştirici ayarlarında bir OAuth uygulaması oluşturun.",
+        "address": "Uygulamaya bu adresi verin",
+        "addressText": "Uygulamanın yönlendirme URI'si istediği yere ekleyin.",
+        "id": "Uygulamanın istemci kimliğini yapıştırın",
+        "idText": "{{name}} bunu uygulamanın sayfasında gösterir."
+      },
+      "metaAds": {
+        "app": "Meta'da bir uygulama oluşturun",
+        "appText": "**Marketing API ile reklam oluşturma ve yönetme** kullanım alanını seçin.",
+        "address": "Uygulamaya bu adresi verin",
+        "addressText": "**Facebook Login for Business → Ayarlar** bölümünde **Geçerli OAuth Yönlendirme URI'leri** alanına ekleyin.",
+        "id": "Uygulama kimliğini yapıştırın",
+        "idText": "Uygulama sayfasının en üstündedir.",
+        "idMissing": "Devam etmek için uygulama kimliğini yapıştırın."
+      }
     },
     "headers": {
       "title": "İstek başlıkları",
@@ -17730,28 +18310,59 @@
       "some_other": "{{names}} kullanabilir.",
       "someMore": "{{names}} ve {{count}} kişi daha kullanabilir.",
       "nobody": "Henüz hiçbir ajan kullanamıyor.",
+      "which": "Hangi ajan kullansın?",
+      "nobodyYet": "Şimdilik hiçbiri",
       "asks_one": "{{count}} işlem sohbette onay ister.",
       "asks_other": "{{count}} işlem sohbette onay ister.",
       "adjust": "Ayarla",
       "ok": "Tamam"
     },
     "routine": {
-      "inbox": "{{name}} e-postalarınızı okur ve yanıt gerektirenleri taslağıyla birlikte size doğrudan mesajla gönderir.",
-      "dayPlan": "{{name}} takviminize bakar ve günün toplantılarını ve neyin hazırlanacağını size doğrudan mesajla gönderir.",
-      "failed": "{{name}} retleri, iadeleri ve itirazları kontrol eder ve size doğrudan mesajla yazar.",
-      "leads": "{{name}} CRM'e kimlerin geldiğine bakar ve size doğrudan mesajla kimden başlayacağınızı söyler.",
-      "tickets": "{{name}} yanıt bekleyen talepleri bulur ve önerilen bir yanıtla size doğrudan mesajla gönderir.",
-      "late": "{{name}} geciken görevleri bulur ve her biriyle kimin ilgilendiğini size doğrudan mesajla söyler.",
-      "traffic": "{{name}} sitenin rakamlarına bakar ve önceki haftaya göre neyin değiştiğini size doğrudan mesajla söyler.",
-      "openPrs": "{{name}} inceleme bekleyen PR'lara bakar ve önce neye bakacağınızı size doğrudan mesajla söyler.",
-      "errors": "{{name}} yeni hataları kontrol eder ve neyin ilgi gerektirdiğini size doğrudan mesajla söyler.",
+      "offer": {
+        "inbox": {
+          "title": "Yanıt bekleyen e-postaları bana bildir",
+          "text": "{{when}}, {{name}} size bu e-postaları ve her yanıtın taslağını içeren bir doğrudan mesaj gönderir."
+        },
+        "dayPlan": {
+          "title": "Günün planını bana bildir",
+          "text": "{{when}}, {{name}} size bugünkü toplantıları, süresi dolan görevleri ve neyin önce geldiğini içeren bir doğrudan mesaj gönderir."
+        },
+        "failed": {
+          "title": "Ödeme sorunlarını bana bildir",
+          "text": "{{when}}, {{name}} size retleri, iadeleri ve itirazları içeren bir doğrudan mesaj gönderir."
+        },
+        "leads": {
+          "title": "CRM'e yeni gelenleri bana bildir",
+          "text": "{{when}}, {{name}} size yeni kişileri ve her biri için sonraki adımı içeren bir doğrudan mesaj gönderir."
+        },
+        "tickets": {
+          "title": "Yanıt bekleyen talepleri bana bildir",
+          "text": "{{when}}, {{name}} size bu talepleri ve her biri için önerilen bir yanıtı içeren bir doğrudan mesaj gönderir."
+        },
+        "late": {
+          "title": "Geciken görevleri bana bildir",
+          "text": "{{when}}, {{name}} size bu görevleri, kimin ilgilendiğini ve ne kadar geciktiklerini içeren bir doğrudan mesaj gönderir."
+        },
+        "traffic": {
+          "title": "Sitemin durumunu bana bildir",
+          "text": "{{when}}, {{name}} size geçen haftanın rakamlarını ve önceki haftaya göre neyin değiştiğini içeren bir doğrudan mesaj gönderir."
+        },
+        "openPrs": {
+          "title": "İnceleme bekleyen PR'ları bana bildir",
+          "text": "{{when}}, {{name}} size bu PR'ları ve önce neye bakacağınızı içeren bir doğrudan mesaj gönderir."
+        },
+        "errors": {
+          "title": "Yeni hataları bana bildir",
+          "text": "{{when}}, {{name}} size bu hataları ve kodun neresinde oluştuklarını içeren bir doğrudan mesaj gönderir."
+        }
+      },
+      "picked": "seçtiğiniz ajan",
       "noAgent": "Yukarıda bir ajana erişim verin, bununla o ilgilensin.",
       "preparing": "Rutin hazırlanıyor…",
       "who": "Kim yapacak",
       "when": "Ne zaman",
-      "on": "{{name}} rutinini oluştur",
       "created": "Rutin oluşturuldu: {{name}}",
-      "createdDetail": "{{agent}} başladı: ilk özet doğrudan mesajınıza gelecek.",
+      "createdDetail": "{{agent}} başladı: ilk özet doğrudan mesajla gelecek.",
       "undo": "Geri al",
       "undone": "Rutin geri alındı",
       "notCreated": "Rutin oluşturulamadı. Rutinler'den oluşturabilirsiniz.",
@@ -17805,8 +18416,11 @@
     "url": "Veritabanı adresi",
     "urlPlaceholder": "postgres://user:password@host/db",
     "urlInvalid": "postgres:// ile başlayan bir adres yapıştırın ya da Gelişmiş altındaki alanları doldurun.",
+    "found_one": "Sunucuda {{count}} veritabanı var.",
+    "found_other": "Sunucuda {{count}} veritabanı var.",
     "scope": "Hangi veritabanları",
     "scopeOne": "Yalnızca bu veritabanı",
+    "scopeReads": "Ajanlar {{name}} veritabanını okuyacak.",
     "scopeAll": "Sunucudakilerin tümü",
     "scopeAllHelp": "Her müşteri için ayrı veritabanı olanlar için. Ajanlar listeyi görür ve her sorguda veritabanını seçer.",
     "prefix": "Yalnızca adı şununla başlayanlar",
@@ -17868,7 +18482,6 @@
       "no_databases": "Bu kullanıcı bu sunucudaki hiçbir veritabanını açamıyor. İzinlerini veya adın başını kontrol edin."
     },
     "connect": "Bağla",
-    "connectedToast": "{{name}} bağlandı.",
     "connectedToastAll_one": "{{name}} {{count}} veritabanıyla bağlandı.",
     "connectedToastAll_other": "{{name}} {{count}} veritabanıyla bağlandı.",
     "count_one": "{{count}} veritabanı",
@@ -17890,7 +18503,7 @@
       "databases": "Veritabanlarına bakılıyor…",
       "tables": "Tablolara bakılıyor…"
     },
-    "canWrite": "Bu kullanıcı verileri değiştirebilir. Ajanlar zaten yalnızca okur ama en güvenlisi salt okunur bir kullanıcıdır (nasıl oluşturulacağını 1. adımda görün).",
+    "canWrite": "Bu kullanıcı verileri değiştirebilir. Ajanlar zaten yalnızca okur ama en güvenlisi salt okunur bir kullanıcıdır.",
     "toolsLead": "Ajanların {{name}} içinde yapabilecekleri. Şimdilik yalnızca okurlar: veritabanında hiçbir şey değişmez.",
     "action": {
       "list_tables": {
@@ -17982,9 +18595,7 @@
     },
     "oauthText": "{{company}} hesabınızla giriş yapıp buraya geri dönersiniz.",
     "continueWith": "{{company}} ile bağlan",
-    "returned": "E-posta bağlandı. Şimdi ajanların neler yapabileceğini seçin.",
     "failed": "E-posta bağlanamadı. Tekrar deneyin.",
-    "connectedToast": "{{address}} bağlandı.",
     "imapText": {
       "icloud": "Ajanlar iCloud'unuza Apple şifrenizle değil, bir uygulama şifresiyle giriş yapar.",
       "gmail": "Ajanlar Gmail'inize Google şifrenizle değil, bir uygulama şifresiyle giriş yapar.",
@@ -18086,6 +18697,7 @@
       }
     },
     "whoLead": "Her ajanın kuralları (klasörler, gönderenler, kime gönderdiği) ajanın sayfasındadır.",
+    "whoReaches": "Ajanla konuşan herkes bu posta kutusunu onun aracılığıyla kullanabilir.",
     "status": {
       "pending": "Bağlanıyor",
       "active": "Etkin",
@@ -18111,7 +18723,6 @@
       "invalid": "Bir e-posta kullanın, örneğin merhaba@sirketiniz.com.",
       "newFrom": "Yeni e-postalar şu adresten gider",
       "newFromHelp": "Yanıtlar her zaman e-postanın gönderildiği adresten gider.",
-      "later": "Bunu daha sonra Adresler bölümünden değiştirebilirsiniz.",
       "saved": "{{address}} adresleri kaydedildi."
     },
     "agent": {
@@ -18300,6 +18911,8 @@
     "upload": "Dosya yükle",
     "uploading": "“{{name}}” yükleniyor…",
     "uploaded": "“{{name}}” Drive'da.",
+    "uploadedMany_one": "{{count}} dosya Drive'da.",
+    "uploadedMany_other": "{{count}} dosya Drive'da.",
     "uploadVersion": "Yeni sürüm yükle",
     "uploadingVersion": "Yükleniyor…",
     "tooLarge": "“{{name}}”, dosya başına sınır olan {{max}} değerini aşıyor.",
@@ -18420,6 +19033,7 @@
       "personNotMember": "{{personName}} bu kanalda değil ve kişi eklemeyi yalnızca kanalı oluşturan kişi ya da bir yönetici yapabilir. Önce {{personName}} kişisini eklemesi için birinden rica edin.",
       "personSelf": "Zaten bu aramadasınız.",
       "personMayNot": "{{name}} bu çalışma alanındaki aramalara katılamaz.",
+      "taskPeople": "Bu sohbette, görevini dışarıdan birine vermek için çok fazla kişi var.",
       "guestInvite": "Başkalarını yalnızca doğrudan sohbetteki kişiler çağırabilir ve ajanları onlar değiştirebilir.",
       "notIn": "Kaydetmek için önce aramaya katıl.",
       "recording": {
@@ -18474,6 +19088,7 @@
     },
     "said": {
       "gone": "Bu artık burada değil. Geri dönüp tekrar deneyin.",
+      "oldServer": "Bunun için buradakinden daha yeni bir agentes.chat sürümü gerekiyor. Güncellemeden sonra tekrar deneyin.",
       "alreadyDone": "Bu zaten yanıtlandı veya bitti. Durumu görmek için yeniden açın.",
       "changed": "Bu arada bu değişti. Yeniden açıp tekrar deneyin.",
       "tooLateUndo": "Bu artık geri alınamaz. Elle değiştirin.",
@@ -18555,7 +19170,15 @@
       "fileHeld": "Bu e-posta şu anda bekletiliyor, bu yüzden dosyaları açılamıyor.",
       "fileVirus": "Bu e-postada virüs var, bu yüzden dosyaları açılamıyor.",
       "fileTooLarge": "Bu dosya {{maxMb}} MB'tan büyük, burada açılamıyor. Gönderenden bir bağlantı iste.",
-      "serviceDown": "E-posta hizmeti şu anda yanıt vermiyor. Bir dakika sonra yeniden dene."
+      "serviceDown": "E-posta hizmeti şu anda yanıt vermiyor. Bir dakika sonra yeniden dene.",
+      "signature": {
+        "money": "Bu, para veya parola isteği gibi görünüyor, bu yüzden imzada yer alamaz. Kaydetmek için değiştirin.",
+        "poses": "Bu, başka bir şirkete veya kişiye ait gibi görünüyor, bu yüzden imzada yer alamaz. Kaydetmek için değiştirin.",
+        "link": "İmzada web adresi, e-posta adresi, telefon numarası veya QR kodu olamaz. Kaydetmek için çıkarın.",
+        "unsafe": "Bu, birini kırabilir veya ona zarar verebilir, bu yüzden imzada yer alamaz. Kaydetmek için değiştirin."
+      },
+      "signatureUnchecked": "Bunu şu anda denetleyemedik, bu yüzden hiçbir şey değişmedi. Bir dakika sonra yeniden deneyin.",
+      "signatureLocked": "Bu çalışma alanı tüm ajanlar için tek imza kullanıyor."
     },
     "emailDomain": {
       "invalid": "Kendine ait bir alan adı yaz, örneğin example.com.",
@@ -18605,6 +19228,8 @@
     "connector": {
       "labelTaken": "Bu ad başka bir uygulamada zaten var.",
       "labelInvalid": "Ad 1 ile 80 karakter arasında olmalı.",
+      "audiencePersonal": "Bu hesap kişiseldir ve yalnızca onu bağlayan kişiye özeldir.",
+      "notForYou": "Bu uygulamanın Erişimi olanlar listesinde değilsiniz. Uygulamaları yöneten kişi sizi ekleyebilir.",
       "otherAccount": "Başka bir hesaba giriş yaptınız. Onu bağlamak için Başka bir hesap ekle seçeneğini kullanın.",
       "accountUnknown": "Hangi hesaba giriş yaptığınızı doğrulayamadık. Tekrar deneyin.",
       "otherServer": "O hesap başka bir adreste.",
@@ -18620,6 +19245,8 @@
       "headersTooMany": "Bir sunucu en çok {{max}} başlık alır. Yenisini eklemek için birini kaldırın.",
       "headersWithSignIn": "Bu sunucu giriş istiyor ve giriş henüz başlık taşıyamıyor. Giriş yapmak için başlıkları kaldırın ya da API anahtarıyla bağlayın.",
       "headersUnreadable": "Kayıtlı başlıklar okunamadı. Yeniden yazın ya da kaldırın.",
+      "keyRefused": "Bu anahtar kabul edilmedi. Yeniden kopyalayın ya da yeni bir tane oluşturun.",
+      "keyUnchecked": "Hizmet yanıt vermedi, bu yüzden anahtar kontrol edilemedi. Birazdan tekrar deneyin.",
       "noOAuth": "MCP sunucusu OAuth ile giriş yapmıyor, bu yüzden kendi uygulamanı kabul etmez. Bir API anahtarıyla bağla.",
       "oauthDiscovery": "MCP sunucusu OAuth ile giriş yapıyor, ancak {{host}} adresindeki giriş bilgileri okunamadı. Birkaç dakika sonra yeniden dene.",
       "ownClientInUse": "Önceden kaydedilen uygulamayla giriş yapan hesaplar hâlâ var. Önce onların bağlantısını kes, sonra değiştir.",
@@ -18634,6 +19261,8 @@
     "wiki": {
       "githubNoNotes": "Bu bağlantıda Markdown notu yok.",
       "githubTooLarge": "Bağlantıdan okunamayacak kadar çok not var. Depoyu .zip olarak indirip Dosyalar'dan içe aktarın.",
+      "replacedByItself": "Başka bir sayfa seçin. Bir sayfa kendi yerine geçemez.",
+      "replacedByLimited": "Bu sayfayı okuyan herkes diğerini açamıyor. İkisine de aynı erişimi verip tekrar deneyin.",
       "noAccess": "Bu sayfaya erişiminiz yok.",
       "audienceForbidden": "Bir sayfayı kimin göreceğini yalnızca wiki'yi düzenleyen ve rolleri yöneten kişiler seçer.",
       "audienceExcludesYou": "Sayfayı görmeye devam etmek için kendinizi de ekleyin (rollerinizden biri ya da adınız).",
@@ -18643,6 +19272,7 @@
       "contextFull": "Zaten {{max}} sayfa her zaman ajanların bağlamında. Önce birini çıkar.",
       "restoreSlugTaken": "Artık başka bir sayfa bu adı taşıyor. Onu yeniden adlandır, sonra tekrar geri yükle.",
       "titleTaken": "“{{title}}” adında bir sayfa zaten var.",
+      "folderExists": "Burada bu ada sahip bir klasör zaten var.",
       "titleCharacters": "Başlıkta [ ] | veya # olamaz.",
       "titleNoLetters": "Başlıkta harf veya rakam olmalı.",
       "lockAdminsOnly": "Sayfaları yalnızca yöneticiler kilitler."
@@ -18742,6 +19372,7 @@
     "humanCheckBlocked": "Doğrulama yüklenmedi. Başka bir tarayıcı veya ağ deneyin.",
     "mission": {
       "notFound": "Misyon bulunamadı.",
+      "retired": "Misyonlar artık kullanılamıyor. Ajandan bir sohbette iste.",
       "notOwner": "Bunu yalnızca misyonun sahibi yapabilir.",
       "notAllowed": "Bu misyonda bunu yalnızca sahibi veya karar verebilen biri yapar.",
       "notParticipant": "Yalnızca misyona katılan kişiler görüş bildirebilir.",
@@ -18944,6 +19575,20 @@
       "draftFailed": "Beceri yazılamadı. Tekrar deneyin.",
       "draftEmpty": "İşin nasıl yapıldığını anlatın.",
       "changeEmpty": "Neyin değişeceğini yazın.",
+      "notResponsible": "Bunu yalnızca bu beceriden sorumlu kişi yapabilir.",
+      "notManager": "Bunu yalnızca bu beceriden sorumlu kişi veya ajanları yöneten biri yapabilir.",
+      "notDecider": "Buna yalnızca bu becerinin değişikliklerini onaylayanlar karar verir.",
+      "ownChange": "Kendi değişikliğinizi başka biri onaylar.",
+      "notEditor": "Bu becerideki değişiklikleriniz onay gerektirir.",
+      "notSuggester": "Bu beceriyi kullanabilirsiniz ama değiştiremezsiniz.",
+      "approverNotHere": "Onay için seçtiğiniz artık çalışma alanında değil. Yeniden seçin.",
+      "tooManyOpinions": "Bu değişikliği yeterince ajan okudu.",
+      "opinionOwn": "Bu değişikliği bu ajan yaptı. Başka birine sorun.",
+      "changeDecided": "Bu değişikliğe zaten karar verildi.",
+      "changeConflict": "Beceri aynı yerde değişti. Onaylamadan önce değişikliği düzenleyin.",
+      "tooManyWaiting": "Bu beceride çok fazla değişiklik bekliyor. Bazılarına karar verilmesini bekleyin.",
+      "versionGone": "Bu sürüm artık saklanmıyor.",
+      "responsibleNotMember": "Bir beceriden yalnızca çalışma alanındaki biri sorumlu olabilir.",
       "changedMeanwhile": "Bu beceri bu arada değişti. Neyin değiştiğine Değişiklikler'den bakıp tekrar deneyin.",
       "secret": "Bu bir parola ya da anahtar gibi görünüyor ve bir beceriye eklenemez.",
       "permissions": "Bir beceri izinleri veya onayları değiştiremez."
@@ -20629,10 +21274,22 @@
       "period": "{{from}} – {{to}}"
     },
     "change": {
+      "twoStep": {
+        "on": "İki adımlı girişi açtı",
+        "off": "İki adımlı girişi kapattı",
+        "codes": "Yeni kurtarma kodları oluşturdu",
+        "recovery": "Kurtarma koduyla giriş yaptı",
+        "ending": "Kimlik doğrulama uygulamasını kaybetti: iki adımlı giriş 7 gün sonra kapanacak",
+        "kept": "İki adımlı girişi açık tuttu",
+        "provider": "Giriş için {{provider}} bağladı",
+        "required": "İki adımlı girişi zorunlu kıldı",
+        "notRequired": "İki adımlı giriş zorunluluğunu kaldırdı"
+      },
       "mergedWithoutAsking": "{{repo}} içinde sormadan birleştirdi",
       "approvalRuleAdded": "Bir ajanın işlemini kalıcı olarak onayladı",
       "approvalRuleRemoved": "Bir ajanın işleminin yeniden onay istemesini sağladı",
       "accentChanged": "Çalışma alanının vurgu rengini değiştirdi",
+      "appAudience": "Bir uygulamayı kimlerin kullanabileceğini değiştirdi",
       "agentsPaused": "Tüm ajanları ve rutinleri duraklattı",
       "agentsResumed": "Tüm ajanları ve rutinleri sürdürdü",
       "publicLinkEnded": "Bir dosyanın herkese açık bağlantısı kapatıldı",
@@ -20666,6 +21323,14 @@
         "token_created": "{{app}} kişisel tokenını oluşturdu",
         "token_revoked": "{{app}} kişisel tokenını iptal etti",
         "message_sent": "{{app}} üzerinden mesaj gönderdi"
+      },
+      "skill": {
+        "access_changed": "Bir beceriyi kimlerin görüp düzenleyebileceğini değiştirdi",
+        "responsible_changed": "Bir becerinin sorumlusunu değiştirdi",
+        "change_approved": "Bir becerideki değişikliği onayladı",
+        "change_refused": "Bir becerideki değişikliği reddetti",
+        "change_withdrawn": "Bir becerideki kendi değişikliğini geri çekti",
+        "change_reopened": "Bir becerideki değişikliği yeniden beklemeye aldı"
       },
       "vault": {
         "item_created": "Vault'a bir öğe kaydetti",
@@ -20905,6 +21570,8 @@
       "rolesPersonal": "Buradaki her kişinin neler yapabileceği. Sahip her şeyi yapabilir."
     },
     "about": {
+      "serverId": "Sunucu kimliği",
+      "callsUpdate": "Aramaları kullanmak için bu sunucuyu güncelleyin.",
       "basedOn": "AGENTESCHAT, LLC tarafından geliştirilen <site>agentes.chat</site> tabanlı",
       "version": "Sürüm",
       "license": "<license>GNU Affero General Public License v3</license> kapsamında özgür yazılım, garantisi yoktur.",
@@ -20992,13 +21659,7 @@
           "ask": "Kaç tane kaldı?",
           "answer": "14 kaldı. Haber vereyim mi?",
           "go": "Haber verebilirsiniz.",
-          "send": "14 kliniğe gönderin.",
-          "sent": "14'üne de gönderildi.",
-          "new1": "9'u zaten onayladı.",
-          "new2": "Az önce 3 tane daha.",
-          "new3": "2 kaldı, yarın ararım.",
-          "new4": "Rapor Drive'da güncellendi.",
-          "newCount": "4 yeni"
+          "send": "14 kliniğe gönderin."
         },
         "wallpaper": {
           "title": "Arka plan",
@@ -21342,6 +22003,8 @@
     "api": "API anahtarı",
     "apiShare": "bütçenin {{percent}} kadarı",
     "apiSpent": "{{spent}} / {{budget}}",
+    "departmentLeft": "{{spent}} / {{budget}} · {{left}} kaldı",
+    "departmentOver": "{{spent}} / {{budget}} · {{over}} fazla",
     "apiPace": "ay sonunda ~{{value}}",
     "apiPaceShort": "{{day}} bütçeyi aşar",
     "responses_one": "{{n}} yanıt",
@@ -21955,14 +22618,14 @@
       "doing": "{{name}} {{doing}}",
       "yourApproval": "{{name}} onayınızı bekliyor",
       "yourAnswer": "{{name}} yanıtınızı bekliyor",
-      "helping": "{{to}}, {{from}} ajanına yardım ediyor",
+      "helping": "{{to}}, {{from}} için",
       "done": "{{to}} bitirdi. {{from}} yazıyor",
       "notDone": "{{to}} bitiremedi. {{from}} yazıyor",
       "handedOff": "{{to}}, {{from}} ajanının devrettiği iş üzerinde çalışıyor"
     },
     "consultLine": {
       "answering": "{{name}} ajanına yanıt veriyor",
-      "helping": "{{name}} ajanına yardım ediyor",
+      "helping": "{{name}} isteğiyle çalışıyor",
       "yourApproval": "Onayınızı bekliyor",
       "yourAnswer": "Yanıtınızı bekliyor",
       "waitingApproval": "Bir onay bekliyor",
@@ -22082,7 +22745,7 @@
       "talk": "{{name}} ile konuş",
       "missing": "Bu konuşma artık burada değil.",
       "missingWhy": "Silindi ya da istendiği yeri artık göremiyorsun.",
-      "helping": "{{name}} ajanına yardım ediyor",
+      "asked": "{{name}} isteğiyle",
       "see": "Konuşmayı gör",
       "whole": "Konuşmanın tamamını gör",
       "relay": "Yanıt ({{name}}): {{excerpt}}. Konuşmayı gör"
@@ -22511,6 +23174,8 @@
     "sayHiPerson": "{{name}} kişisine merhaba deyin",
     "sayHiChannel": "#{{channel}} kanalında merhaba deyin",
     "sayHiText": "Bir ajandan @ ile bahsedin, sohbete katılsın.",
+    "noAgentChannel": "#{{channel}} kanalında henüz ajan yok",
+    "noAgentText": "Burada yanıt almak için bir ajan ekleyin.",
     "readOnlyEmpty": "Mesajlar burada görünür",
     "suggestions": "Başlamak için öneriler",
     "suggest": {
@@ -22714,6 +23379,9 @@
       "surfaceUnlinked": "{{surface}} kimliği değiştiği için ayrıldı. Sensen Ayarlar'dan yeniden bağla.",
       "surfaceShared": "{{surface}} az önce başka bir agentes.chat hesabına da bağlandı. Senin bağlantın eskisi gibi çalışıyor. Sen değilsen bağlantını Ayarlar'dan kaldır.",
       "surfaceRelay": "{{name}} sana şunu söylememi istedi:",
+      "toldThereUnlinked": "Bu yalnızca burada: {{surface}} bağlantın artık yok. Orada yeniden almak için Ayarlar'dan bağla ve benden iste.",
+      "toldThereUnsent": "Sonuncusu yalnızca burada kaldı: {{surface}} onu almadı. Bana oradan bir mesaj gönder ya da durdurduysan START yaz, sonrakiler ulaşabilsin.",
+      "toldThereUnsentNow": "Bu yalnızca burada: {{surface}} onu almadı. Bana oradan bir mesaj gönder ya da durdurduysan START yaz, sonrakiler ulaşabilsin.",
       "surfaceVoiceDropped": "O sesli mesajı anlayamadım. Tekrar gönderebilir ya da yazabilir misin?",
       "surfacePlanHold": "Mesajını sakladım. {{org}} için bir plan seç, hemen burada yanıtlayayım.",
       "surfacePlanHoldAsk": "Mesajını sakladım. Bir sahip ya da yönetici uygulamada {{org}} için plan seçtiğinde burada yanıtlayacağım.",
@@ -23363,13 +24031,15 @@
       "helpingYou": "Siz yardım ediyorsunuz",
       "watch": "İzle",
       "continue": "Devam et",
-      "doneBy": "{{time}} saatinde {{name}} yaptı. {{agent}} sayfayı yeniden okudu ve devam etti.",
-      "doneByYou": "{{time}} saatinde siz yaptınız. {{agent}} sayfayı yeniden okudu ve devam etti.",
-      "doneAt": "{{time}} saatinde yapıldı. {{agent}} sayfayı yeniden okudu ve devam etti.",
-      "failed": "Olmadı.",
-      "expired": "Kimse zamanında açmadı. {{name}} durdu ve bunu bildirdi.",
-      "cancelled": "İstek iptal edildi.",
-      "withdrawn": "{{name}} artık buna ihtiyaç duymuyor.",
+      "doneBy": "{{name}} yaptı",
+      "doneByYou": "Siz yaptınız",
+      "done": "Yapıldı",
+      "failed": "Olmadı",
+      "expired": "Kimse zamanında açmadı",
+      "leftBy": "{{name}} açtı ve geri vermeden çıktı",
+      "leftByYou": "Açtınız ve geri vermeden çıktınız",
+      "cancelled": "İstek iptal edildi",
+      "withdrawn": "{{name}} artık buna ihtiyaç duymuyor",
       "busy": "Başka biri zaten yardım ediyor.",
       "openFailed": "Şu anda açılamadı. Tekrar deneyin."
     },
@@ -23794,7 +24464,7 @@
     "moving": "Planın {{name}} alanına taşınıyor. Yaklaşık bir dakika içinde orada olur."
   },
   "billing": {
-    "open": "Plan ve faturalandırmayı aç",
+    "open": "Faturalandırma sayfasını aç",
     "opening": "Açılıyor…",
     "failed": "Şu anda açılamadı. Birazdan tekrar deneyin.",
     "adminsOnly": "Çalışma alanının agentes.chat planını yalnızca sahipleri ve yöneticileri yönetir.",
@@ -23804,6 +24474,15 @@
     "plan": "Plan",
     "planMonth": "{{plan}}, aylık",
     "planYear": "{{plan}}, yıllık",
+    "nextCharge": "Sonraki ödeme",
+    "chargeOn": "{{date}} tarihinde {{amount}}",
+    "tax": "Geçerli olduğu yerlerde vergiler eklenir.",
+    "ends": "Planın bitişi",
+    "late": "Son ödeme gerçekleşmedi.",
+    "lateUntil": "Ajanlar {{date}} tarihine kadar çalışmaya devam eder.",
+    "latePayer": "Bu çalışma alanının ödemesini {{payer}} yapıyor ve ödemeyi güncelleyebilir.",
+    "lateAsk": "Bu çalışma alanının ödemesini yapan kişi ödemeyi güncelleyebilir.",
+    "onWeb": "Web'de, agentes.chat'te kartı değiştirin, faturaları alın veya aboneliği iptal edin.",
     "people": "Kişiler",
     "storage": "Depolama",
     "usedOf": "{{used}} / {{limit}}",
@@ -24019,10 +24698,7 @@
     "seeWhole": "Tüm ekranı gör",
     "card": {
       "group": "{{name}} bilgisayarda yardım istiyor",
-      "where": "{{name}} ekranında",
-      "doneBy": "{{time}} saatinde {{name}} tarafından yapıldı. {{agent}} ekrana yeniden baktı ve devam etti.",
-      "doneByYou": "{{time}} saatinde sizin tarafınızdan yapıldı. {{agent}} ekrana yeniden baktı ve devam etti.",
-      "doneAt": "{{time}} saatinde yapıldı. {{agent}} ekrana yeniden baktı ve devam etti."
+      "where": "{{name}} ekranında"
     },
     "after": {
       "titleNoSite": "Ekranı kullandı",
@@ -24637,7 +25313,6 @@
       "size": "Boyut",
       "remove": "Kaldır",
       "drag": "Taşımak için sürükleyin",
-      "fixed": "Sabit",
       "role": "taşınabilir widget",
       "help": "Boşluk veya Enter kartı alır, ok tuşları taşır, Boşluk veya Enter bırakır ve Esc iptal eder. Yalnızca ok tuşları onu bir sıra taşır.",
       "picked": "“{{title}}” widget'ını aldınız. Ok tuşları taşır, Boşluk bırakır, Esc iptal eder.",
@@ -24659,13 +25334,6 @@
       "lineAny": "Bir şeyler ters gidince uyar",
       "where": "“Sizi bekleyenler” bölümünde",
       "none": "Uyarı yok"
-    },
-    "cost": {
-      "day": "{{name}} bütçesinden günde ≈ {{amount}}",
-      "week": "{{name}} bütçesinden haftada ≈ {{amount}}",
-      "manual": "Yalnızca güncelleme istediğinizde harcar",
-      "plan": "{{name}} adlı ajanın planını kullanır",
-      "unknown": "Her güncelleme {{name}} bütçesini kullanır"
     },
     "exposure": "Panoyu gören kişi, verinin geldiği hesaplara erişimi olmasa bile ajanların getirdiklerini görür. Ajanlar da pano oluşturur. Bir panoyu isteyen kişiden daha fazla kişiye göstermek için önce “Sizi bekleyenler” bölümünde sorarlar.",
     "exposureShort": "Panoyu gören kişi bu verileri görür.",
@@ -27815,6 +28483,14 @@
       "inTurn": "Önce başka bir şeyi bitiriyorum. Bunu hemen ardından yapacağım.",
       "inChat": "Yanıt sohbette.",
       "askInChat": "Sohbete bir soru bıraktım.",
+      "own": {
+        "question": "{{question}} İkimizin konuşmasından yanıtlayabilirsin.",
+        "approval": "Devam etmeden önce ikimizin konuşmasında onayına ihtiyacım var.",
+        "input": "Devam etmeden önce ikimizin konuşmasında senden bir şeye ihtiyacım var.",
+        "noAi": "Şu anda çalışabileceğim bir yapay zekâ yok, bu yüzden bunu henüz yapamıyorum. Eksik olan ikimizin konuşmasında görünüyor.",
+        "inChat": "Yanıt ikimizin konuşmasında.",
+        "askInChat": "İkimizin konuşmasına bir soru bıraktım."
+      },
       "wait": {
         "plan": "Planım sınırına ulaştı. Sıfırlanır sıfırlanmaz bunu yapacağım.",
         "planAt": "Planım sınırına ulaştı. Sıfırlandığında, {{when}}, bunu yapacağım.",
@@ -27843,8 +28519,8 @@
       "asks": "Toplantıda benden istediklerinizi burada yanıtlıyorum."
     },
     "outside": {
-      "hello": "Merhaba, ben {{name}}, bir yapay zekâyım ve {{sender}} adına buradayım. Bu toplantıyı dinliyor ve {{sender}} için özetini yazıyorum. Çağrılmadıkça konuşmam: \"{{name}}\" deyip sorun. Beni göndermek için \"{{name}}, toplantıdan çık\" deyin.",
-      "helloNoSender": "Merhaba, ben {{name}}, bir yapay zekâyım. Bu toplantıyı dinliyor ve beni gönderen kişi için özetini yazıyorum. Çağrılmadıkça konuşmam: \"{{name}}\" deyip sorun. Beni göndermek için \"{{name}}, toplantıdan çık\" deyin."
+      "hello": "Merhaba, ben {{name}}, bir yapay zekâyım ve {{sender}} adına buradayım. Not alıyorum ve {{sender}} için bir özet yazacağım.",
+      "helloNoSender": "Merhaba, ben {{name}}, bir yapay zekâyım. Not alıyorum ve beni gönderen kişi için bir özet yazacağım."
     },
     "record": "Kaydet",
     "stopRecording": "Kaydı durdur",
@@ -27968,7 +28644,16 @@
     "decisions": "Kararlar",
     "summary": "Özet",
     "makeTasks": "Görev oluştur",
-    "tasksMade": "Görevler oluşturuldu",
+    "makeMore": "Daha fazla görev oluştur",
+    "createCount_one": "{{count}} görev oluştur",
+    "createCount_other": "{{count}} görev oluştur",
+    "takenOne": "#{{number}} numaralı görev zaten oluşturulmuştu.",
+    "taken_one": "{{count}} görev zaten oluşturulmuştu.",
+    "taken_other": "{{count}} görev zaten oluşturulmuştu.",
+    "beingMade": "Bu görev zaten oluşturuluyor.",
+    "tookOn": "Toplantıda üstlenen: {{name}}",
+    "notMade_one": "{{count}} görev oluşturulamadı.",
+    "notMade_other": "{{count}} görev oluşturulamadı.",
     "open": "Özeti aç",
     "recap": "Özet",
     "transcript": "Döküm",

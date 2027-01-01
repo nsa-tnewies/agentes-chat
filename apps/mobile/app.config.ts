@@ -145,6 +145,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     usesAppleSignIn: true,
     associatedDomains: [`applinks:${linkHost}`],
     config: { usesNonExemptEncryption: false },
+    // The clock and the battery take the look the app asks of them (`StatusBar`) through its controllers alone: iOS 27
+    // hears an app built with its SDK no other way (patches/expo-screen-orientation).
+    infoPlist: { UIViewControllerBasedStatusBarAppearance: true },
   },
   android: {
     package: `${appId}${suffix}`,
@@ -327,8 +330,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         widgets: [
           {
             name: "DashboardWidget",
-            displayName: "Dashboard widget",
-            description: "See the latest data from a dashboard.",
+            displayName: "Your team and dashboards",
+            description: "Your agents at work, or the latest data from a dashboard.",
             ios: { supportedFamilies: ["systemSmall", "systemMedium"] },
             android: null,
           },

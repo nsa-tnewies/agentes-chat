@@ -27,7 +27,7 @@ import {
 import { splitChannelRefs } from "@agenteschat/client/lib/channel-refs";
 import { type RunPosition, runPosition } from "@agenteschat/client/lib/chat";
 import { CHAT_RHYTHM, type ChatStyle, type ChatTextSize, type ChatTone } from "@agenteschat/client/lib/chat-look";
-import { choiceAnsweredBelow } from "@agenteschat/client/lib/choices";
+import { pickedOnCardAbove } from "@agenteschat/client/lib/choices";
 import type { ConsultPairItem } from "@agenteschat/client/lib/consult-group";
 import { agentsByAnyHandle } from "@agenteschat/client/lib/directory";
 import { capitalize } from "@agenteschat/client/lib/format";
@@ -37,6 +37,7 @@ import { issueWorkOf } from "@agenteschat/client/lib/issues";
 import { replyToWorkHere, type WorkLineView } from "@agenteschat/client/lib/long-work";
 import { detailsAt, indentOf, MENTION, nestLevel, type TableAlign, tableAt } from "@agenteschat/client/lib/markdown";
 import { messageMediaOf } from "@agenteschat/client/lib/media";
+import { MISSIONS_RETIRED } from "@agenteschat/client/lib/missions-retired";
 import {
   answeredNotices,
   isAgentOnlyNotice,
@@ -63,6 +64,7 @@ import { sameByline } from "@agenteschat/client/lib/via";
 import { voiceOf } from "@agenteschat/client/lib/voice";
 import { type ConversationWait, waitingBarOf } from "@agenteschat/client/lib/waiting";
 import { space } from "@agenteschat/tokens";
+import { LINK_END } from "@agenteschat/tokens/link-end";
 import { type AgentColorName, gradientOf, mentionTone, mixHex } from "@agenteschat/ui/agent/engine";
 import { WALLPAPER_LIFT } from "@agenteschat/ui/sky/wallpaper";
 import type { TFunction } from "i18next";
@@ -96,11 +98,11 @@ export const PAGE_FACE = 28;
 /** From the line that names the speaker to their words. */
 export const PAGE_UNDER_NAME = space[2];
 /**
- * How far down the face and the name's line start on that line, so they share one middle whatever the text size: the
+ * How far down the face and the name's line (`nameLine`, as drawn) start on that line, so they share one middle: the
  * smaller of the two stands in, and what wraps under the name never moves it off the face.
  */
-export function pageHeadOf(nameLine: number, fontScale: number): { face: number; words: number } {
-  const over = (PAGE_FACE - nameLine * Math.min(fontScale, CHAT_TEXT_MAX_SCALE)) / 2;
+export function pageHeadOf(nameLine: number): { face: number; words: number } {
+  const over = (PAGE_FACE - nameLine) / 2;
   return { face: Math.max(0, -over), words: Math.max(0, over) };
 }
 /** Where my own bubble may start on a page: it takes three quarters across, so mine never reads as a column of theirs. */
@@ -651,15 +653,22 @@ export type ChatRow =
       continued?: boolean;
       /** The message it groups under (what hangs under that one ends the run: `runAround`). */
       above?: Message;
-      /** A consulted agent's words no message of its asker quotes: its question's pair row in their place. */
+      /** A consulted agent's folded words: its question's pair row in their place. */
       standIn?: RunConsultation;
+      /** A consulted agent's files alone: its words stay in the two agents' conversation (`ConsultPlaces.wordless`). */
+      wordless?: true;
+      /** In a DM, right after another agent's message: its name, which the DM leaves out otherwise. */
+      named?: true;
+      /** The root of a thread opened for a coding session that holds others too: its card shows there, as theirs do. */
+      sharedRoot?: true;
       /** The works its run handed over whose cards it draws (`placeConsults`). */
       works?: readonly WorkView[];
       /** Its run's questions drawn elsewhere here, space-joined: its pair row leaves them out. */
       elsewhere?: string;
       /** Its tasks (`meta.tasks`) a hand-off card here follows, space-joined: no chip says them again. */
       linedTasks?: string;
-      answeredChoiceId?: string;
+      /** A pick on the choice card of the row above, which says it already (`pickedOnCardAbove`). */
+      onCard?: true;
       /** The exchanges right above that its first hand-off card stands for (`ConsultPlaces.earlier`). */
       before?: readonly ConsultPairItem[];
       /** Talk rows right before it folded into its one line ("Theo and Iris ⇄ Atlas"): every one it stands for. */
@@ -758,10 +767,7 @@ export function buildRows(
       (continuesReply(prev, m) ||
         (prev !== null && !alone && !lastAlone && !isTalkerReply(m.meta) && groupsAcross(prev, m, gap)));
     const last = rows.at(-1);
-    if (m.meta?.choiceReply && last?.kind === "message") {
-      const id = choiceAnsweredBelow(last.message, m);
-      if (id) last.answeredChoiceId = id;
-    }
+    const onCard = last?.kind === "message" && pickedOnCardAbove(last.message, m);
     const above = grouped && last?.kind === "message" ? last : undefined;
     if (above) above.continued = true;
     rows.push({
@@ -771,10 +777,12 @@ export function buildRows(
       grouped,
       ...(at !== m.createdAt && { placed: at }),
       ...(above && { above: above.message }),
+      ...(onCard && { onCard }),
     });
     lastAt = at;
     lastAlone = alone;
-    prev = m;
+    // It draws no name, so what its author writes next shows theirs, never read as the agent's words over it.
+    prev = onCard ? null : m;
   }
   return rows;
 }
@@ -1240,33 +1248,36 @@ export const bubbleInk = (tone: ChatTone, colors: Pick<AppColors, "onAction">) =
   tone === "ink" ? colors.onAction : tone === "strong" ? "#ffffff" : undefined;
 
 /**
- * An address's pill in a message's words (a known service's, any other site's: `LinkPillText`). Off a bubble, on the
- * sunken plate. On a bubble no plate, where its gray made a third gray on the bubble's (ADR 0259): its words take a
- * link's underline in its place, so it still reads as a link. Over a solid bubble of mine (`ink`, the bubble's words'
- * color) its words and icons take that color, as a mention's and code's do, and its underline that color at half, as
- * the web's: the page's ink vanished there.
+ * An address, a file's or a task's name among a message's words (`LinkPillText`, `FilePillText`, `IdRefText`): with a
+ * link's underline and no plate, for behind words that wrap a plate is a rectangle in steps (ADR 0259). Over a solid
+ * bubble of mine (`ink`, the bubble's words' color) its words and icons take that color, as a mention's and code's do,
+ * and its underline that color at half, as the web's: the page's ink vanished there.
  */
-export function pillLook(
-  bubbles: boolean,
-  colors: Pick<AppColors, "ink" | "muted" | "faint" | "sunken">,
-  ink?: string,
-) {
+export function namedLook(colors: Pick<AppColors, "ink" | "muted" | "faint">, ink?: string) {
+  const color = ink ?? colors.ink;
   const line = ink ? `${ink}80` : colors.faint;
   return {
-    pill: { backgroundColor: bubbles ? "transparent" : colors.sunken, color: ink ?? colors.ink },
-    words: bubbles ? { textDecorationLine: "underline" as const, textDecorationColor: line } : null,
+    color,
+    words: { color, textDecorationLine: "underline" as const, textDecorationColor: line },
     icon: ink ?? colors.muted,
   };
 }
 
 /**
- * A message's, a file's or an id's pill in a message's words: the page's ink on the sunken plate, and over a solid
- * bubble of mine (`ink`) the bubble's words' color on a plate of it, as a mention's (the web's `.channel-ref` there).
+ * A message's or a session's chip in a message's words: the page's ink on the sunken plate, and over a solid bubble of
+ * mine (`ink`) the bubble's words' color on a plate of it, as a mention's (the web's `.channel-ref` there).
+ * In any other bubble (`bubble`) the plate is code's: the sunken one is the page's, near black over a bubble in the dark
+ * theme and the gray bubble's own color in the light one.
  */
-export const refLook = (colors: Pick<AppColors, "ink" | "sunken">, ink?: string) =>
-  ink ? { backgroundColor: `${ink}26`, color: ink } : { backgroundColor: colors.sunken, color: colors.ink };
+export const refLook = (colors: Pick<AppColors, "ink" | "sunken" | "plate">, ink?: string, bubble = false) =>
+  ink
+    ? { backgroundColor: `${ink}26`, color: ink }
+    : { backgroundColor: bubble ? colors.plate : colors.sunken, color: colors.ink };
 
-/** A DM names the person or agent in the header. A second agent helping there needs its own byline. */
+/**
+ * A DM names the person or agent in the header. A second agent helping there needs its own byline, and so does the DM's
+ * agent right after it (`helping`: either).
+ */
 export const showBubbleAuthor = (names: boolean, helping: boolean) => names || helping;
 
 /** A flat, opaque surface, including over wallpaper and behind clipped words. */
@@ -1352,11 +1363,6 @@ export function askTitleOf(card: {
   if (card.heading) return "heading";
   if (ASKING.has(card.kind) && card.lead) return "lead";
   return card.headless ? null : "kind";
-}
-
-/** Answered in a conversation, a card with a receipt shows only it until opened; in the dock or a sheet it stays whole. */
-export function foldsToReceipt(receipt: unknown, answer: unknown, inRow: boolean) {
-  return Boolean(receipt && answer && inRow);
 }
 
 /** Keep the complete reason with an approval's decision, even when its sheet can show more. */
@@ -1522,11 +1528,17 @@ export function pinTarget(
 export const SLASH_COMMANDS = ["mission", "summary", "remind", "plan", "pause", "resume", "stop"] as const;
 export type SlashCommand = (typeof SLASH_COMMANDS)[number];
 
-export function parseSlash(text: string): { command: SlashCommand; arg: string } | null {
+/** What acts on the conversation's own mission. */
+const MISSION_COMMANDS: ReadonlySet<SlashCommand> = new Set(["plan", "pause", "resume", "stop"]);
+
+/** `inMission`: the conversation has one, which these commands drive. */
+export function parseSlash(text: string, inMission = false): { command: SlashCommand; arg: string } | null {
   const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
   if (!m) return null;
   const command = m[1] as SlashCommand;
   if (!SLASH_COMMANDS.includes(command)) return null;
+  // Missions are retired (ADR 0029): "/mission" and what drives one are plain words where there is none.
+  if (MISSIONS_RETIRED && (command === "mission" || (!inMission && MISSION_COMMANDS.has(command)))) return null;
   return { command, arg: (m[2] ?? "").trim() };
 }
 
@@ -1804,8 +1816,14 @@ const HAS_DIGIT = /\d/;
 const TRIM_URL_PUNCT = /[.,;:!?'"]/;
 // `*` and `_` open italic where they do on the web (`INLINE` in @agenteschat/ui/markdown): `2*3*4` stays as typed.
 // A link's words are bounded so that a run of "[" nothing closes doesn't read the rest of the text from each one.
-const INLINE_RE =
-  /(`[^`\n]+`)|(!?\[([^\]]{0,1000})\]\(([^)\s]*)\))|(\bhttps?:\/\/[^\s<>`]+)|(\*\*[^*\n]+\*\*)|((?<![\w*])\*(?!\s)[^*\n]+\*(?![\w*]))|(\b_(?!\s)[^_\n]+_\b)/g;
+const INLINE_RE = new RegExp(
+  [
+    /(`[^`\n]+`)|(!?\[([^\]]{0,1000})\]\(([^)\s]*)\))/.source,
+    `(\\bhttps?:\\/\\/[^\\s<>\`${LINK_END}]+)`,
+    /(\*\*[^*\n]+\*\*)|((?<![\w*])\*(?!\s)[^*\n]+\*(?![\w*]))|(\b_(?!\s)[^_\n]+_\b)/.source,
+  ].join("|"),
+  "g",
+);
 /** A link's words that carry a mark of their own. */
 const LABEL_TRIGGER = /[`*_]/;
 const INLINE_TRIGGER = /[`[*_]|https?:\/\//;
@@ -1979,6 +1997,12 @@ export function parseInline(text: string): Inline[] {
   marks(text, out, "text");
   return joined(out);
 }
+
+/** `parseInline` of a text whose start (`written`) is outside words, shown as they are: no mark or link is read there. */
+export const parseAfter = (written: string, text: string): Inline[] =>
+  written && text.startsWith(written)
+    ? [{ kind: "text", text: written }, ...parseInline(text.slice(written.length))]
+    : parseInline(text);
 
 /**
  * Blocks: collapsed `<details>` (outside fenced code), then in the text around them fenced code (with its language),

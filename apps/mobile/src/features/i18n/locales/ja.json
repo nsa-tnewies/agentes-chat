@@ -180,8 +180,8 @@
     "refused": "却下しました",
     "refusedSubF": "{{name}}は次回のために覚えておきます。",
     "refusedSubM": "{{name}}は次回のために覚えておきます。",
-    "alwaysUndoF": "取り消すには、プロフィールの「常に承認」を開いてください。",
-    "alwaysUndoM": "取り消すには、プロフィールの「常に承認」を開いてください。",
+    "alwaysUndoF": "取り消すには、プロフィールの「確認なしで実行」を開いてください。",
+    "alwaysUndoM": "取り消すには、プロフィールの「確認なしで実行」を開いてください。",
     "via": "経由",
     "answers": "「{{subject}}」に返信",
     "answersFrom": "「{{subject}}」に返信（{{from}}から）",
@@ -341,13 +341,13 @@
     "to": "宛先",
     "line": "よければ、ひとこと添えてください",
     "send": "{{name}}に送信",
-    "pick": "エージェントを選んでください",
+    "pick": "送信先を選択",
     "more": "+{{count}}",
     "firstTen": "このメッセージには最初の{{count}}個が入ります。",
     "waiting": "受信中…",
     "nothing": "共有するものがありません",
     "nothingHint": "送りたいものを開いて「共有」をタップしてください。",
-    "noneTakes": "ここにあなたのメッセージを受け取れるエージェントはいません",
+    "noneTakes": "ここにあなたのメッセージを受け取れる相手はいません",
     "noAgents": "まだエージェントがいません",
     "noAgentsHint": "作成すると、ここに表示されてすぐに受け取れます。",
     "createAgent": "エージェントを作成"
@@ -435,8 +435,6 @@
     "question": {
       "own": "自分の言葉で回答する",
       "placeholder": "あなたの回答",
-      "answered": "{{name}}の回答: {{answer}}",
-      "answeredByYou": "あなたの回答: {{answer}}",
       "taken": "この質問はすでに回答済みか、終了しています。",
       "closed": "回答がないまま終了しました。"
     },
@@ -937,11 +935,12 @@
       "routine_finished_other": "ルーティンが完了しました",
       "routine_failed_other": "ルーティンが失敗しました",
       "run_failed_other": "完了できませんでした",
-      "admin_ask_channel_agent": "{{names}} が {{agent}} を #{{label}} に追加するよう求めています",
+      "admin_ask_channel_agent_other": "{{names}} が {{agent}} を #{{label}} に追加するよう求めています",
       "admin_ask_create_agents": "{{names}} がエージェントを作成できるよう求めています",
-      "admin_ask_webhook": "{{names}} がルーティン用の {{service}} Webhook の設定を求めています",
-      "admin_ask_voice": "{{names}} がボイスメッセージをオンにするよう求めています",
-      "admin_ask_connector": "{{names}}さんが {{service}} の接続を依頼しています",
+      "admin_ask_webhook_other": "{{names}} がルーティン用の {{service}} Webhook の設定を求めています",
+      "admin_ask_voice_other": "{{names}} がボイスメッセージをオンにするよう求めています",
+      "admin_ask_connector_other": "{{names}}さんが {{service}} の接続を依頼しています",
+      "admin_ask_agent_ai_other": "{{names}}さんが、今答えられない{{agent}}にAIを用意するよう依頼しています",
       "routine_paused_other": "ルーティンが一時停止しました",
       "routine_script_other": "ルーティンが習慣になりました",
       "routine_stalled_other": "ルーティンがコンピューターを待っています",
@@ -1067,6 +1066,7 @@
       "members": "メンバー, チーム",
       "invites": "招待, 招待状, リンク",
       "roles": "権限, ロール",
+      "billing": "請求書、カード、解約、支払い、サブスクリプション、請求",
       "usage": "費用, 支出, プラン, トークン, 予算, AI 使用量グラフ, 消費量, モデル",
       "connectors": "連携, MCP, サービス, コネクタ, アプリストア",
       "skills": "スキル",
@@ -1170,6 +1170,10 @@
     "accountNoWorkspace": "ワークスペースはまだありません",
     "teamServerLeadShort": "ブラウザで開くものと同じです。",
     "teamServerQuestion": "サーバーのアドレスは？",
+    "twoStep": {
+      "noApp": "認証アプリが見つかりません。キーをお使いのアプリにコピーしてください。",
+      "share": "別の場所に保存"
+    },
     "computerSignIn": {
       "title": "コンピューターでサインイン",
       "stepOpen": "コンピューターで {{server}} を開きます。",
@@ -1250,8 +1254,6 @@
     "openImage": "画像を開く",
     "imageOf": "画像 {{index}}/{{count}}",
     "place": "{{index}}/{{count}}",
-    "previous": "前の画像",
-    "next": "次の画像",
     "noPreviewTitle": "プレビューなし",
     "noPreview": "このファイルはアプリでは開けません。別のアプリに送って開いてください。",
     "album": {
@@ -1283,7 +1285,7 @@
         "pdf": "ページを長押しして位置を指定します"
       },
       "pdfPage": "{{page}} / {{count}} ページ",
-      "pdfFailed": "このPDFを表示できませんでした。"
+      "pdfFailed": "このPDFを表示できませんでした"
     }
   },
   "issues": {
@@ -1986,6 +1988,7 @@
       "appShows": "ここに自動で表示されます。共有するまではあなただけが使えます。",
       "appWaiting": "あなたのコンピューターを待っています…",
       "appConnected": "接続しました: {{name}}",
+      "asServer": "{{name}}はサーバーとして動いています。スマートフォンには、アプリで接続したコンピューターが必要です。",
       "appLine": "アプリを入れられない場合は、ターミナルの1行を使う",
       "unix": "LinuxとmacOS",
       "windows": "Windows",
@@ -2039,6 +2042,7 @@
       "title": "このiPhoneを接続",
       "with": "{{host}}で接続",
       "noHost": "iPhoneは、あなたのMac経由で接続します。先にMacを接続してください。",
+      "connectMac": "Macを接続",
       "step1": "{{host}}につなぐ",
       "step2": "このiPhoneで「信頼」をタップ",
       "step2Text": "続けてパスコードを入力します。",
@@ -2284,7 +2288,8 @@
     "another": "別のAI",
     "whoUses": "このAIを使うエージェント",
     "useOn": "{{name}}で使う",
-    "useOn_female": "{{name}}で使う"
+    "useOn_female": "{{name}}で使う",
+    "chatgptCode": "<0>{{where}}</0>で、<1>{{name}}</1>をオンにしてください。"
   },
   "crash": {
     "text": "もう一度お試しください。",
@@ -2735,7 +2740,7 @@
       "screenIos": "ホーム画面の何もない場所を長押しします。「編集」から「ウィジェットを追加」を選ぶか、＋をタップします。agentes を検索し、ウィジェットを追加します。",
       "screenChoose": "表示する内容を選ぶには、ウィジェットを長押しして「ウィジェットを編集」をタップします。",
       "screenLatest": "このiPhoneには最後に許可したウィジェットが表示されます。",
-      "screenAndroid": "ホーム画面の何もない場所を長押しします。「ウィジェット」をタップし、agentes を検索してウィジェットを選んでください。"
+      "screenAndroid": "ホーム画面の何もない場所を長押しします。「ウィジェット」をタップし、agentes を検索してウィジェットを追加します。表示する内容を選ぶには、ウィジェットを長押しして設定を開きます。"
     },
     "example": {
       "stats1": "訪問者",
@@ -2843,7 +2848,7 @@
     },
     "threads": {
       "title": "話題ごとに別の会話で",
-      "text": "メッセージを長押しすると、スレッドで返信したりミッションにしたりできます。",
+      "text": "スレッドをフォローするか、スレッドでメンションされると、ここに表示されます。",
       "action": "チャットへ移動"
     },
     "chats": {
@@ -3151,7 +3156,7 @@
     "orderSub": "上限に達すると、エージェントは次のアカウントで続けます。",
     "orderGroup": "{{plan}} · {{computer}}",
     "keyFallback": "すべてのプランが上限に達したらAPIキーで続ける",
-    "keyFallbackHint": "最後のアカウントの後は、ワークスペースのAPIキー(従量課金)で続けます。ミッションはキーに切り替わりません。",
+    "keyFallbackHint": "最後のアカウントの後は、ワークスペースのAPIキー(従量課金)で続けます。",
     "keyFallbackLocked": "変更できるのは管理者だけです。",
     "limits": "上限",
     "usage": "エージェント別の利用",
@@ -3333,11 +3338,8 @@
       "actionItems": "次のアクション",
       "decisions": "決定事項",
       "summary": "概要",
-      "noOwner": "担当者なし",
-      "due": "期限 {{date}}",
+      "notStarted_other": "{{count}}件のタスクを作成しましたが、エージェントは開始しませんでした。",
       "task": "タスク #{{number}}",
-      "more_other": "まとめにあと{{count}}件",
-      "makeTasks": "タスクを作成",
       "open": "まとめを開く",
       "tabRecap": "まとめ",
       "tabTranscript": "文字起こし",

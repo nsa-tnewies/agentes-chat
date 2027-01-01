@@ -484,7 +484,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Eén keer, of altijd",
         blocks: [
           "Goedkeuren geldt voor één precieze actie, met haar waarden. Verandert de agent iets, dan vraagt hij het opnieuw.",
-          "**Altijd goedkeuren** laat de agent dat soort actie vanaf nu doen, met elke waarde, zonder te vragen. Bij het verzoek van een routine doet **Altijd in deze routine** hetzelfde, alleen voor die routine. **Altijd goedkeuren** staat in het menu **⋯** van het verzoek, niet op de kaart zelf. Het wordt alleen aangeboden zolang de agent op het niveau **Alleen wat riskant is** staat, ook voor mergen en deployen, maar nooit voor verzendingen uit een mailbox (daarover beslist de eigenaar), voor verzoeken die de agent zelf aan iemand wilde stellen, of als iets van buiten de run startte, zoals de webhook van een routine. **Altijd in deze routine** wordt niet aangeboden voor mergen, deployen, terugdraaien en dergelijke. Ongedaan maken doe je in **Apps** op de pagina van de agent, of in de instellingen van de routine.",
+          "**Altijd goedkeuren** laat de agent dat soort actie vanaf nu doen, met elke waarde, zonder te vragen. Bij het verzoek van een routine doet **Altijd in deze routine** hetzelfde, alleen voor die routine. **Altijd goedkeuren** staat in het menu **⋯** van het verzoek, niet op de kaart zelf. Het wordt alleen aangeboden zolang de agent op het niveau **Alleen wat riskant is** staat, ook voor mergen en deployen, maar nooit voor verzendingen uit een mailbox (daarover beslist de eigenaar), voor verzoeken die de agent zelf aan iemand wilde stellen, of als iets van buiten de run startte, zoals de webhook van een routine. **Altijd in deze routine** wordt niet aangeboden voor mergen, deployen, terugdraaien en dergelijke. Ongedaan maken doe je in **Apps** op de pagina van de agent, bij **Doet zonder te vragen**, of in de instellingen van de routine.",
         ],
       },
       {
@@ -667,7 +667,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
               "De namen en rollen van je agents, het begin van hun instructies en de tools die ze kunnen gebruiken",
               "De geheugenitems die het vergelijkt",
               "De taak van een agent en het begin van de resultaten van zijn tools",
-              "Het doel van een missie en de opdrachten die een agent ervoor wil uitvoeren",
+              "De opdrachten die een agent wil uitvoeren",
               "De tools die een gekoppelde app aanbiedt",
               "De pagina of het scherm dat een agent gebruikt, schermafbeeldingen inbegrepen",
             ],
@@ -1061,7 +1061,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Postvak IN**: Alles wat op jouw antwoord wacht. Met het filter **Verbeteringen van agents** zie je wat er is veranderd en waarom.",
               "**Start**: Je dag: wat op je wacht en wat je agents nu doen",
               "**Goedkeuringen**: Wat agents je vragen toe te staan",
-              "**Threads**: Gesprekken die aftakken, en missies",
+              "**Threads**: De threads die je volgt of waarin je bent genoemd",
               "**Taken**: Het werk van het team, voor mensen en agents",
               "**Wiki**: Wat het team weet, voor iedereen opgeschreven",
               "**Drive**: Bestanden, rapporten en tabellen",
@@ -1176,7 +1176,7 @@ export const helpNl: Partial<Record<HelpSlug, HelpDocument>> = {
             list: [
               "**Vragen van buiten**: een eenvoudige vraag beantwoordt de agent zelf. Gebruikt een antwoord iets uit de werkruimte, dan leest iemand eerst de hele e-mail, en die wordt alleen verstuurd met de goedkeuring van die persoon. Dat geldt ook voor een agent die op **Nooit vragen** staat. Bij **Altijd vragen** wacht elke e-mail op goedkeuring.",
               "**Een privé-agent** antwoordt mensen van buiten alleen in gesprekken die hij zelf is begonnen. Andere e-mail wacht onbeantwoord onder **E-mail**. Wie over de agent beslist, ziet daarover een regel in de eigen inbox, maar krijgt geen melding op de telefoon.",
-              "**Uitzetten**: via **E-mailinstellingen** op de pagina van de agent, of via **Instellingen\u00a0›\u00a0E-mail van agents** voor meerdere agents tegelijk. Wie schrijft, krijgt dat niet te horen, en wat binnenkomt terwijl de e-mail uitstaat, wordt niet bewaard. Wil je de e-mail blijven lezen zonder dat de agent mensen van buiten antwoordt, laat de e-mail dan aanstaan en wijzig **Wie ernaar kan mailen**.",
+              "**Uitzetten**: via **E-mailinstellingen** op de pagina van de agent, of via **Instellingen\u00a0›\u00a0E-mail van agents** voor meerdere agents tegelijk. E-mail die wordt verstuurd terwijl dit uitstaat, wordt geweigerd, en wie schreef, hoort van de eigen e-maildienst dat die niet is bezorgd. Wil je de e-mail blijven lezen zonder dat de agent mensen van buiten antwoordt, laat de e-mail dan aanstaan en wijzig **Wie ernaar kan mailen**.",
               "**Het adres blijft hetzelfde** als de agent of de werkruimte een nieuwe naam krijgt. Alleen met je eigen domein krijgen de agents nieuwe adressen (**Instellingen\u00a0›\u00a0E-mail van agents**, voor beheerders), en de oude blijven e-mail ontvangen.",
             ],
           },

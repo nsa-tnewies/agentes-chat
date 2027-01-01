@@ -33,12 +33,12 @@ import { setEgressProxy } from "./egress-relay";
 import { RUNNER_VERSION, RunnerError, toMachineError } from "./errors";
 import type { CacheFill, CloneSlots } from "./git";
 import { type HandlerContext, handleRequest } from "./handlers";
-import { currentProcess, isCompiled, selfCommand } from "./launch";
+import { currentProcess, inOwnFolder, isCompiled, selfCommand } from "./launch";
 import { readLines } from "./lines";
 import { McpBridge, type McpTaskInfo, mcpSocketPath, type WrittenCall } from "./mcp";
 import { type ParkedCli, parkedClis } from "./parked-clis";
 import { agentWorkspace } from "./paths";
-import { type FetchLike, PUSH_STEP_HEADER } from "./push";
+import { type FetchLike, PUSH_DIRECT_HEADER, PUSH_STEP_HEADER } from "./push";
 import { ENTER_MS, type ScopeKind, type Spawn, spawnGated } from "./scope-gate";
 import { type ActivatedSecret, agentSecrets, handleSecret, secretValue } from "./secrets";
 import { AGENTS_CGROUP, agentCgroup, systemdBooted } from "./service";
@@ -542,6 +542,7 @@ export class WorkerLink {
           name: headers.get("x-agentes-file-name") ?? "",
           sha256: headers.get("x-agentes-sha256") ?? "",
           ...(headers.has(PUSH_STEP_HEADER) ? { step: headers.get(PUSH_STEP_HEADER) ?? "" } : {}),
+          ...(headers.has(PUSH_DIRECT_HEADER) ? { direct: true } : {}),
         } satisfies WorkerLinkFrame),
       );
     });
@@ -589,7 +590,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
   const self = o.self ?? { command: selfCommand(currentProcess()), compiled: isCompiled(currentProcess()) };
   const secretsDir = path.join(home, "secrets");
   const socketPath = mcpSocketPath(home);
-  const mcpCommand = { socketPath, command: self.command };
+  const mcpCommand = { socketPath, command: inOwnFolder(self.command) };
   let state = NOTHING_ALLOWED;
   const link = new WorkerLink(o.input, o.output);
   link.onSecretInstall = (installId, agent, secret) => {
@@ -663,11 +664,15 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     readyRoom,
     log,
   });
+  const codexRateLimits = (account: string | null, rateLimits: unknown) => {
+    if (account) link.usage("codex", account, rateLimits);
+  };
   const voice = new VoiceBrains({
     root: path.join(home, "voice-brains"),
     accounts,
     ...(o.claudeCommand ? { claudeCommand: o.claudeCommand } : {}),
     ...(cli ? { spawn: cli } : {}),
+    onRateLimits: codexRateLimits,
     log,
   });
   const codexRuns = new Map<string, McpTaskInfo>();
@@ -675,9 +680,7 @@ export async function runWorker(o: WorkerOptions): Promise<number> {
     runs: codexRuns,
     ...codexLimits(),
     ...(cli ? { spawn: cli } : {}),
-    onRateLimits: (account, rateLimits) => {
-      if (account) link.usage("codex", account, rateLimits);
-    },
+    onRateLimits: codexRateLimits,
     log,
   });
   // Claude Code's own tools for a CLI root runs on a shared sign-in: nothing here until root opens a bridge.

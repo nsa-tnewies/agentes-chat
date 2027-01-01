@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 127;
+export const MACHINE_PROTOCOL_VERSION = 128;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -1150,9 +1150,19 @@ export const CLI_RELEASES_PROTOCOL = 122;
 /**
  * From this protocol on (ADR 0328), `push` may say `partSize`: a file larger than it goes in parts (`POST` the upload's
  * URL + `/parts`, `PUT` each `/parts/{number}`, `POST` `/finish`), read from the disk one part at a time. An older
- * runner reads the file whole and sends it in one request, so the server asks it for 256 MB at most.
+ * runner reads the file whole and sends it in one request, so the server asks it for 256 MB at most. Where the start's
+ * answer says `direct`, a runner that knows it asks for each part's `PartAddress` (`POST …/parts/{number}/address`) and
+ * sends the part there; one that doesn't, or whose computer can't reach the bucket, sends it to the server.
  */
 export const PUSH_PARTS_PROTOCOL = 123;
+/**
+ * Where one part goes in the server's bucket, and the headers its request carries besides the ones every request has:
+ * signed for that part's bytes and size alone, for minutes.
+ */
+export interface PartAddress {
+  url: string;
+  headers: Record<string, string>;
+}
 /**
  * From this protocol on, `brain.turn` and `brain.warm` read `voice`: an agent's spoken answer in a call, by a process
  * of its own that can use no tool. An older runner would run it as an ordinary turn, so the server never sends it one.
@@ -1176,6 +1186,13 @@ export const HELD_EXEC_PROTOCOL = 126;
  * that one command and deletes it after. An older runner would put the file in a variable, so it never gets one.
  */
 export const CERTIFICATE_PROTOCOL = 127;
+/**
+ * From this protocol on, Codex answers in a call from a process that stays open between answers, as Claude Code does
+ * from `VOICE_BRAIN_PROTOCOL` on: `brain.warm` with `voice` opens it, and it can decide who answers (`voice.yields`).
+ * Where this computer's Codex can't, `brain.warm` says it isn't open and an answer says `cold: "exec"`. An older runner
+ * starts Codex for each answer and opens nothing.
+ */
+export const VOICE_CODEX_PROTOCOL = 128;
 /** A form summary's bounds: its fields, its submit controls and one label, in characters. */
 export const CAPTCHA_FORM_LIMITS = { fields: 24, submits: 8, label: 120 } as const;
 /** The most UTF-8 bytes one serialized CAPTCHA challenge takes. */
@@ -3179,10 +3196,13 @@ export interface BrainTurnTimings {
   cold?: BrainColdCause;
   /**
    * What differed, by name and never by value: the parts of its launch on `settings` and `warm_settings` (the keys of
-   * the runner's `signature`; `repo`: the repository's own agents and skills; `switch`: the open process took no other
-   * model or effort), and on `warm_mismatch` the block of its system text (the server's to name, by `warmMismatchAt`).
+   * the runner's `signature`; `repo`: the repository's own agents and skills; `cli`: another version of the CLI;
+   * `switch`: the open process took no other model or effort), and on `warm_mismatch` the block of its system text (the
+   * server's to name, by `warmMismatchAt`).
    */
   changed?: string[];
+  /** The CLI's version, as the process that ran the turn said it (Claude Code's `init`). */
+  cli?: string;
   /**
    * Before the turn's own start, which every measure below counts from: how long the computer took to make room for it
    * (idle CLIs closing; left out when it had room at once), and in all from the server's ask to that start (the room, the
@@ -5101,6 +5121,11 @@ export type ServerFrame =
        * fetches past its image's copy for these alone. Absent (an older server): none.
        */
       released?: string[];
+      /**
+       * The CLIs the agents of a system-mode computer run at the runner's own copy, each with the newest version they
+       * may run (its pin's). One left out, and every CLI from an older server, they run at the computer's own copy.
+       */
+      agentClis?: Record<string, string>;
     }
   /** The server closes after sending this (bad token, revoked, outdated runner). */
   | { type: "refused"; reason: "invalid_token" | "revoked" | "outdated" | "replaced"; message: string };
@@ -5252,6 +5277,12 @@ export const MCP_ALWAYS_LOAD = "anthropic/alwaysLoad";
  * model writes it (ADR 0341 §7). Only calls of a tool listed with it are ever sent `open`.
  */
 export const MCP_LIVE = "agentes/live";
+
+/**
+ * A tool's `_meta` key the runner reads: the tool only reads, so it is listed to the CLI as MCP's `readOnlyHint` and
+ * the calls of one step run at the same time (ADR 0109, addendum of 2026-12-28). An older runner passes it on as is.
+ */
+export const MCP_READ_ONLY = "agentes/readOnly";
 
 /** Most tools one `mcp.tools` frame carries. */
 export const MCP_TOOLS_MAX = 200;
@@ -5689,6 +5720,7 @@ function turnTimingsOf(v: unknown): BrainTurnTimings | undefined {
       ? { cold: v.cold as BrainColdCause }
       : {}),
     ...(!v.warm && changed.length > 0 ? { changed } : {}),
+    ...(isString(v.cli) && /^\d[\w.+-]{0,39}$/.test(v.cli) ? { cli: v.cli } : {}),
     ...Object.fromEntries(measures),
     ...(evidence.length > 0 ? { evidence } : {}),
   };
@@ -6231,6 +6263,7 @@ export function parseServerFrame(raw: string): ServerFrame | null {
   ) {
     return null;
   }
+  if (f.type === "clis.pins" && f.agentClis !== undefined && !isObject(f.agentClis)) return null;
   if (f.type === "browser.handoff" && (!isString(f.agentId) || (f.handoff !== null && !isObject(f.handoff)))) {
     return null;
   }
